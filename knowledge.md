@@ -1452,6 +1452,38 @@ the owner's decision after GRANTS-1 landed.
   flaked on the scan-ab reload race (`serializeAllProgress is not defined` on the first poll) —
   re-run pending, and PERF-2 claims no time anyway.
 
+## 2026-11-28 — issue #18 implemented; upstream 11.14 port planned (plan written, port pending)
+
+Issue [#18](https://github.com/Sucotasch/Imagus-Mass-Download-Mod/issues/18) (kuzn123): live
+banner counters, tab cleanup, export size, a release on IR 2026.11.14. The full analysis + port
+plan: `Docs/UPSTREAM_1114_PORT_PLAN_2026-11-28.md` (grounded in live diagnostics, not guesses):
+
+* **Banner root cause measured live on artuntamed** (probe.mjs, logged-in profile, popup trigger):
+  the banner updated only at `itemsScanned % 20 === 0` — on a slow site that is minutes of one
+  static text (their screenshot: "Filtering complete. Found 224 items to process."). The scan
+  itself did NOT stall in a control run — it crawled (walk 20→60/142 in 34 s, downloads streaming,
+  the tail poller already rendering live counters) — the repeating `[rule 55] … 'dateCreated'`
+  error is artuntamed's own sieve drift.
+* **#18-1 fixed (`7092e02`)**: the session poller is the only banner writer, started at the scan's
+  first second; the walk publishes its position via updateStatus -> `mdLastWalkStatus` -> compact
+  `walkStatus`; "Filtering complete…" and the %20 banner writes are gone; counter spans 18px/700.
+  Verified live: the line changes every 1–3 s through every phase.
+* **#18-2 (`29cf674`)**: the muted "Filtered out" tile removed from the primary row; the
+  rolling-window explanation paragraphs moved into Details; the phase line kept (it IS the live
+  "D of N").
+* **#18-3 (`29cf674`)**: the export carries the sieve (~900 KB) only with the new "Include sieve
+  rules" checkbox (default off = upstream-small, matching IR 2026.11.14 whose export has no
+  sieve keys). Verified live: unchecked = 6 keys/no sieve; checked = full backup with `_CivitAI`.
+* **Upstream 11.14 port: PLAN READY, implementation pending** (one turn on its own): 19 commits;
+  upstream fixed #164's TOGGLE side only (grantsAdd stores `origin + "/"`, grantsRemove matches
+  both host and origin) — our GRANTS-1 matcher reconciles via `host[:port]` parsing (plan §2);
+  upstream also implemented #165 (image copy action) and fixed two of OUR 10.31 ports (dragging,
+  wheel direction). `scan-ab`'s reload-race flake recorded to harness feedback.
+* Lab lesson (2026-11-28): the popup trigger needs `chrome.windows.update(focused: true)` before
+  the click — `handleDownloadAll` targets `currentWindow`, and an unfocused lab window sent the
+  scan into a foreign tab silently ("Scan initiated" with no scan). Real popup use is unaffected
+  (the popup's window is always focused).
+
 ## 2026-11-05 — RELEASED: `v2026.11.05.1` (upstream 10.31 port + GRANTS-1/2 + TRIAGE C1/C3/B + #17 items)
 
 Owner verified Work A manually on .red (popup + model album). Release contents: the upstream
