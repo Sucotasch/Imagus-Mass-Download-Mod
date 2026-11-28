@@ -1452,7 +1452,7 @@ the owner's decision after GRANTS-1 landed.
   flaked on the scan-ab reload race (`serializeAllProgress is not defined` on the first poll) —
   re-run pending, and PERF-2 claims no time anyway.
 
-## 2026-11-28 — issue #18 implemented; upstream 11.14 port planned (plan written, port pending)
+## 2026-11-28 — issue #18 implemented; upstream 11.14 PORTED
 
 Issue [#18](https://github.com/Sucotasch/Imagus-Mass-Download-Mod/issues/18) (kuzn123): live
 banner counters, tab cleanup, export size, a release on IR 2026.11.14. The full analysis + port
