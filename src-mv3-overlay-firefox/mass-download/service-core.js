@@ -105,6 +105,7 @@ function mdSessionPhase() {
 // Zero the ledger. Called on every new session start — ONE place, so the four
 // counters and the per-url map can never get out of step.
 function mdResetOutcomes() {
+    mdLastWalkStatus = ''; // #18-1: a new session starts with a clean line
     MD_OUTCOME_KEYS.forEach(function (k) { mdSessionOutcomes[k] = 0; });
     mdOutcomeByUrl.clear();
 }
@@ -667,6 +668,7 @@ function mdRecordSendStats(raw) {
 }
 
 function handleUpdateStatus(msg) {
+    mdLastWalkStatus = String(msg.status || ''); // #18-1: the poller's line lives on this
     mdRecordSendStats(msg.sendStats);
     sendToProgressTab(msg);
     if (msg.done) {
@@ -1109,6 +1111,10 @@ var mdRecoveredInfo = null;
 // here changes scheduling, queues or concurrency.
 var mdScanDiagnostics = null;
 var mdScanPhases = Object.create(null);
+// #18-1 (2026-11-28): the walk's own "Scanning X/Y…" text, fed by
+// handleUpdateStatus and rendered by the session poller — the single banner
+// writer — through the compact answer's walkStatus field.
+var mdLastWalkStatus = '';
 
 function mdPhaseStamp(name) {
     if (mdScanPhases[name] == null) mdScanPhases[name] = Date.now();
@@ -1957,6 +1963,10 @@ function handleGetDownloadStatus(msg, sendResponse) {
         stats: downloadStats,
         maxRecords: maxRecords,
         sessionStart: sessionStartTime,
+        // #18-1: the walk's position text, so the session poller can render
+        // "Scanning X/Y elements…" every second instead of the walk's own
+        // once-per-20-items banner writes.
+        walkStatus: mdLastWalkStatus,
         worker: workerMarker(),
         // The half of the picture every other number omits: what is NOT done yet
         // (see mdPendingSnapshot). A frozen queue and a finished session used to

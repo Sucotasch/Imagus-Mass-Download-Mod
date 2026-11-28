@@ -1249,6 +1249,9 @@
                     const span = doc.createElement('span');
                     const color = _mdStatusColor(part && part.kind);
                     if (color) span.style.color = color;
+                    // #18 (2026-11-28): the counters read at a glance — bigger, bold.
+                    span.style.fontSize = '18px';
+                    span.style.fontWeight = '700';
                     // The unit rule travels with the number (not HTML — a title
                     // attribute on the node), so the doubt "why so many failed?"
                     // is answered where it appears.
@@ -1332,12 +1335,13 @@
         // five seconds after the scan and the rest of the downloads ran with
         // nothing on screen (319.4 s in the live log 2026-09-14 07:35).
         mdEnterTail: function (scanDoneText) {
+            // #18-1: no banner write here — the session poller has owned the
+            // line since the scan started; scanDoneText is kept for callers.
             if (PVI.downloadAllAudioEl) {
                 PVI.downloadAllAudioEl.pause();
                 PVI.downloadAllAudioEl.remove();
                 PVI.downloadAllAudioEl = null;
             }
-            PVI._updateDownloadAllStatus(scanDoneText);
             PVI.mdPollSessionStatus(true);
         },
 
@@ -1473,13 +1477,18 @@
 
             const safe = _mdTabSafeToClose(resp.pending);
             const current = resp.current ? String(resp.current) : '';
-            const lineParts = _mdTailCounterParts(resp.outcomes, resp.pending);
+            // #18-1: during the scan the line leads with the walk's own
+            // position text (walkStatus); in the tail it is counters first.
+            const walk = resp.phase === 'scan' && resp.walkStatus ? String(resp.walkStatus) : '';
+            const lineParts = (walk ? [{ text: walk }] : []).concat(_mdTailCounterParts(resp.outcomes, resp.pending));
             // The file being fetched right now is not an outcome — it stays white.
             if (current) lineParts.push({ text: 'now: ' + current, kind: '' });
-            const line = _mdTailCounters(resp.outcomes, resp.pending) + (current ? ' · now: ' + current : '');
+            const line = (walk ? walk + ' · ' : '') + _mdTailCounters(resp.outcomes, resp.pending) + (current ? ' · now: ' + current : '');
             PVI._updateDownloadAllStatus(line, {
                 lineParts: lineParts,
-                warning: safe
+                warning: resp.phase === 'scan'
+                    ? 'For long scans (hundreds of images), switching to another tab may stop the download. Short scans finish on their own.'
+                    : safe
                     ? 'Downloads are still running — this tab can be closed.'
                     : 'Downloads are still running — keep this tab open.',
                 hint: safe
@@ -1626,8 +1635,10 @@
 
                     Port.send({ cmd: 'updateFilterStats', found: elementsToFilter.length, filtered: PVI.downloadAllFiltered });
 
-                    const finalMessage = `Filtering complete. Found ${PVI.downloadAllTotal} items to process.`;
-                    PVI._updateDownloadAllStatus(finalMessage);
+                    // #18-1: the static filter text is gone from the banner —
+                    // the poller owns the line, and the walk starting below
+                    // publishes 'Scanning 0/N…' through updateStatus within a
+                    // second.
                     PVI.processNextInQueue();
                 }
             };
@@ -1641,11 +1652,11 @@
                 return;
             }
             PVI.downloadAllActive = true;
-            // A new scan owns the panel from here on: whatever the previous
-            // session's tail poll was showing, it stops now (it is the scan's
-            // own status that must be on screen, and a stale poll would fight
-            // it for the same element).
-            PVI.mdStopSessionPoll();
+            // #18-1: the session poller is the ONLY banner writer now (the
+            // walk no longer writes the line itself), so instead of stopping
+            // it we RESTART it here — the panel is owned by the poller from
+            // the first second of the scan to the terminal state.
+            PVI.mdPollSessionStatus(true);
             PVI.mdSessionConfirmShown = false;
             PVI.mdSessionPollNote = '';
             PVI._mdDiagInit();
@@ -1754,24 +1765,12 @@
             const itemsScanned = PVI.downloadAllTotal - itemsLeft;
 
             if (itemsScanned % 20 === 0) {
-                const statusText = `Scanning ${itemsScanned}/${PVI.downloadAllTotal} elements…`;
-                Port.send({ cmd: 'updateStatus', status: `Scanning ${itemsScanned}/${PVI.downloadAllTotal}…`, done: false });
-                // Live outcomes next to the scan progress (issue #17): the SW
-                // already knows what the streaming downloads finished with, so
-                // one compact counters request per banner refresh answers it.
-                // The sequence token keeps a late answer from overwriting a
-                // newer banner line.
-                const seq = (PVI.mdScanBannerSeq = (PVI.mdScanBannerSeq || 0) + 1);
-                const pendingReq = Port.send({ cmd: 'getDownloadStatus', compact: true }, function (resp) {
-                    if (!resp || !resp.phase || seq !== PVI.mdScanBannerSeq) return;
-                    const parts = _mdTailCounterParts(resp.outcomes, resp.pending);
-                    const counters = _mdTailCounters(resp.outcomes, resp.pending);
-                    PVI._updateDownloadAllStatus(counters ? statusText + ' · ' + counters : statusText, {
-                        lineParts: [{ text: statusText }].concat(parts),
-                        warning: 'For long scans (hundreds of images), switching to another tab may stop the download. Short scans finish on their own.'
-                    });
-                });
-                if (pendingReq && typeof pendingReq.catch === 'function') pendingReq.catch(() => {});
+                // #18-1: the walk only PUBLISHES its position now (updateStatus
+                // -> mdLastWalkStatus -> compact walkStatus); the banner line is
+                // rendered by the session poller every second, together with the
+                // live download counters — no once-per-20-items cadence, no
+                // stale "Filtering complete…" text on slow sites (issue #18).
+                Port.send({ cmd: 'updateStatus', status: `Scanning ${itemsScanned}/${PVI.downloadAllTotal} elements…`, done: false });
             }
 
             const original_set = PVI.set;
