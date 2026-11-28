@@ -1474,7 +1474,23 @@ plan: `Docs/UPSTREAM_1114_PORT_PLAN_2026-11-28.md` (grounded in live diagnostics
 * **#18-3 (`29cf674`)**: the export carries the sieve (~900 KB) only with the new "Include sieve
   rules" checkbox (default off = upstream-small, matching IR 2026.11.14 whose export has no
   sieve keys). Verified live: unchecked = 6 keys/no sieve; checked = full backup with `_CivitAI`.
-* **Upstream 11.14 port: PLAN READY, implementation pending** (one turn on its own): 19 commits;
+* **Upstream 11.14 port: IMPLEMENTED the same day (`d6fca04`)** — engine (copy-image action, popup
+  message box, RESIZE_MODE, custom filenames via d.m[3], video-pause coverage, capWrapByDef persist,
+  wheel fix, the shortcut.key [key, composed] contract), service.js (their #164 toggle fix reconciled
+  with our GRANTS-1: mdGrantHostRule parses host[:port]; download-completion answers for single
+  saves; scriptMessages + _(key) || key fallback; the toolbar migration hardened to be
+  version-agnostic after the lab showed pv=2026.10.28.1 in the profile), SieveUI (! invert,
+  bad-regex red feedback — verified live via options.html#sieve, dragging fix), ace mode-regex,
+  locales ×14 (port-parity merge: upstream values for upstream keys, our divergent wording kept
+  where upstream didn't change the key). 17/17 gates; live stands: the popup renders on civitai.red
+  (hover → resolve → media), the toolbar honors hideControlsDelay, the migration verified
+  end-to-end (set-old → reload → mapped). **Harness lessons:** (1) a mouseAt must be a CSS
+  selector — the engine follows the REAL cursor, synthetic mousemove/mouseover on an element does
+  not aim it (the hover matched the nav link under the real pointer instead); (2) the auto-arm
+  before key steps closes an open popup (mouse: false to opt out); (3) toasts (#imagus-message)
+  live inside PVI.DIV whose transform makes position:fixed resolve against the popup box — they
+  are not reliably captured by viewport shots; (4) never `git checkout HEAD -- <file>` mid-port:
+  it wiped the uncommitted Chrome service.js port (recovered from the FF tree + re-patch).
   upstream fixed #164's TOGGLE side only (grantsAdd stores `origin + "/"`, grantsRemove matches
   both host and origin) — our GRANTS-1 matcher reconciles via `host[:port]` parsing (plan §2);
   upstream also implemented #165 (image copy action) and fixed two of OUR 10.31 ports (dragging,
