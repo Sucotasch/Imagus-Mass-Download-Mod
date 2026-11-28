@@ -234,10 +234,6 @@
         <div class="stat-value" id="stats-failed">0</div>
         <div class="stat-label">Failed</div>
       </div>
-      <div class="stat-item stat-muted">
-        <div class="stat-value" id="stats-filteredout">0</div>
-        <div class="stat-label">Filtered out (not errors)</div>
-      </div>
     </div>
     <p id="mdPhaseLine"></p>
     <details id="stats-details">
@@ -272,18 +268,18 @@
         <div class="stat-label">Canceled</div>
       </div>
       </div>
+      <p id="listNote"></p>
+      <p id="pendingNote"></p>
     </details>
     <!-- 2026-09-12: the grid counts the ROWS SHOWN, the list is a rolling
          window (da.maxProgressRecords), and the scan totals live in the Saved
          Log. Without this line "17 completed" next to seventy failures reads as
          a broken page instead of a capped list. -->
-    <p id="listNote" style="text-align: center; font-size: 0.9em; color: #6c757d; margin: 8px 0 0;"></p>
-    <!-- 2026-09-14: the counters above all count what is DONE, so a stalled queue
+        <!-- 2026-09-14: the counters above all count what is DONE, so a stalled queue
          and a finished session looked identical: live 2026-09-13 21:52 the owner
          saw a pause, read it as "the downloads are over", and 68 items were still
          queued. This line is the worker's own unfinished counts (mdPendingSnapshot). -->
-    <p id="pendingNote" style="text-align: center; font-size: 0.9em; color: #495057; margin: 4px 0 0;"></p>
-    <!-- 2026-09-14: the REAL totals of the run that just ended, from the worker's
+        <!-- 2026-09-14: the REAL totals of the run that just ended, from the worker's
          outcome ledger (mdSessionSummary) — the grid above counts rows, and rows
          are evicted. Live log 2026-09-14 07:35: 185 files downloaded, 8 completed
          rows on screen; this line is the one that reports the run, not the window.

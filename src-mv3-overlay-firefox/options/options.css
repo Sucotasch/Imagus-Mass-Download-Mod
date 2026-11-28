@@ -914,6 +914,14 @@ section.warning {
 .menu_dropdown > button + button {
     border-top: 1px solid #eee;
 }
+.menu_check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    font-size: 13px;
+    cursor: pointer;
+}
 
 /* === Mass Download Settings === */
 [data-lng="DA_MASS_DOWNLOAD"] {

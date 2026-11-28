@@ -21,7 +21,6 @@
     // 2026-11-05 (#17-C): the primary row is counter-driven (see mdPhaseTick).
     const statsActiveEl = document.getElementById('stats-active');
     const statsFailedLedgerEl = document.getElementById('stats-failed');
-    const statsFilteredOutEl = document.getElementById('stats-filteredout');
     const mdPhaseLineEl = document.getElementById('mdPhaseLine');
     const refreshBtn = document.getElementById('refreshBtn');
     const saveLogBtn = document.getElementById('saveLogBtn');
@@ -601,9 +600,6 @@
         if (document.hidden) return;
         chrome.runtime.sendMessage({ cmd: 'getDownloadStatus', compact: true }, function (resp) {
             if (chrome.runtime.lastError || !resp || !resp.phase) return;
-            const st = resp.stats || {};
-            if (statsFilteredOutEl) statsFilteredOutEl.textContent =
-                (Number(st.prefiltered) || 0) + (Number(st.skipped) || 0);
             const out = resp.outcomes || {};
             const pd = resp.pending || {};
             if (statsDownloadedEl) statsDownloadedEl.textContent = Number(out.completed) || 0;

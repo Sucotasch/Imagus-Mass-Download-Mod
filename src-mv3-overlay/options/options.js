@@ -464,9 +464,13 @@ var download = function (data, filename, exportAsText) {
     }, 1000);
 };
 
-var prefs = function (data, options, ev) {
+var prefs = function (data, options, ev, includeSieve) {
     var i,
-        pref_keys = ["hz", "keys", "tls", "grants", "grantUrls", "da", "sieve", "sieveUpdateLast", "sieveRepository"];
+        pref_keys = ["hz", "keys", "tls", "grants", "grantUrls", "da"];
+    // #18-3 (2026-11-28): the sieve (~900 KB) rides in the backup only when
+    // the export asks for it — the default backup is upstream-small, while
+    // the checkbox carries the local `_` rules across machines.
+    if (includeSieve) pref_keys = pref_keys.concat(["sieve", "sieveUpdateLast", "sieveRepository"]);
     if (typeof data === "object") {
         if (JSON.stringify(data) === "{}") return false;
         if ((options || {}).clear) Port.send({ cmd: "cfg_del", keys: Object.keys(data) });
@@ -762,7 +766,7 @@ window.addEventListener(
                     ImprtHandler(_("SC_PREFS"), prefs, { overwrite: 1 });
                     break;
                 case "prefs-export":
-                    prefs(0, 0, e);
+                    prefs(0, 0, e, !!document.getElementById("prefs_export_sieve")?.checked);
                     break;
                 case "prefs-reset":
                     if (!window.confirm(_("RESET_CONFIRM"))) {
