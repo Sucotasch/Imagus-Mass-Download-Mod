@@ -42,7 +42,7 @@
 		"message": "Formato inválido!"
 	},
 	"BUTTON_RESET": {
-		"message": "Redefinir configurações"
+		"message": "Redefinir tudo"
 	},
 	"BUTTON_SAVE": {
 		"message": "Salvar"
@@ -393,10 +393,10 @@
 		"message": "pressionamento longo"
 	},
 	"HZ_SC_SAVE": {
-		"message": "Salvar conteúdo do pop-up"
+		"message": "salvar conteúdo do pop-up"
 	},
 	"HZ_SC_COPY": {
-		"message": "Copiar URL, ou pressione duas vezes para copiar texto da legenda"
+		"message": "copiar URL (prima duas vezes para copiar o álbum inteiro)"
 	},
 	"SIV_CACHERES": {
 		"message": "Conteúdo de cache"
@@ -546,7 +546,7 @@
 		"message": "Ir para / Pesquisar"
 	},
 	"GRNT_ELEMENT": {
-		"message": "Regras de imagem/link:"
+		"message": "Regras de imagem/link (ignorar elemento):"
 	},
 	"GRNT_WEBSITE": {
 		"message": "Regras do site:"
@@ -564,7 +564,7 @@
 		"message": "Botões da barra de ferramentas"
 	},
 	"HZ_HIDECONTROLSDELAY": {
-		"message": "Os controles são ocultados após (ms, 0 = sempre visíveis)"
+		"message": "Os controles ficam ocultos depois"
 	},
 	"HZ_MEDIA": {
 		"message": "Mídia"
@@ -582,7 +582,7 @@
 		"message": "Nunca faça loop"
 	},
 	"HZ_TOOLBAR_BTNS_TIP": {
-		"message": "Botões possíveis:\n<b>X</b> - ocultar barra de ferramentas\n<b>S</b> - salvar (baixar)\n<b>O</b> - abrir em nova aba/janela\n<b>C</b> - copiar URL (ou álbum)\n<b>T</b> - copiar texto da legenda\n<b>G</b> - modo galeria\n<b>I</b> - ir para / pesquisar\n<b>R</b> - girar\n<b>P</b> - abrir preferências\n\nPadrão: XSOCGIRP"
+		"message": "Botões possíveis:\n<b>X</b> - ocultar barra de ferramentas\n<b>S</b> - salvar (baixar)\n<b>O</b> - abrir em nova aba/janela\n<b>C</b> - copiar URL (ou álbum)\n<b>T</b> - copiar texto da legenda\n<b>I</b> - copiar imagem ou fotograma de vídeo\n<b>G</b> - modo galeria\n<b>#</b> - ir para / pesquisar\n<b>R</b> - girar\n<b>P</b> - abrir preferências\n\nPadrão: XSOCTIG#RP"
 	},
 	"IGNORE_ELEMENT": {
 		"message": "Ignorar elemento..."
@@ -630,7 +630,7 @@
 		"message": "Em geral"
 	},
 	"RESET_CONFIRM": {
-		"message": "Redefinir todas as configurações para o padrão?"
+		"message": "Redefinir todas as configurações e peneirar para o padrão?"
 	},
 	"SIV_RULES_CNT": {
 		"message": "Contagem total de regras (contagem de ativas)"
@@ -639,16 +639,16 @@
 		"message": "Ajustar a ambos"
 	},
 	"HZ_SC_FRAMESTEP": {
-		"message": "Avançar/voltar um quadro"
+		"message": "Retroceder/avançar um quadro"
 	},
 	"HZ_INVERTWHEEL": {
-		"message": "Inverter direção da roda do mouse (volume e linha do tempo)"
+		"message": "Inverter a direção da roda do rato (volume e linha do tempo)"
 	},
 	"HZ_HIDECONTROLS_TIP": {
-		"message": "<b>-1</b> — sempre oculto\n<b>0</b> — sempre visível\n<b>&gt;0</b> — ocultar após o tempo especificado (ms)\n\nTambém visível ao pausar e ao segurar Espaço. Alternar via Shift+Espaço."
+		"message": "<b>-1</b> - sempre oculto\n<b>0</b> - sempre visível\n<b>&gt;0</b> - ocultar após o tempo especificado (ms)\n\nTambém visível quando a reprodução está em pausa e enquanto a barra de espaço estiver pressionada. Pode ser alternado com Shift+Espaço."
 	},
 	"HZ_SC_CLEAR": {
-		"message": "to clear a focused hotkey on this page"
+		"message": "para limpar uma tecla de atalho focada nesta página"
 	},
 	"HZ_SAVEDIR": {
 		"message": "Pasta em Downloads para guardar"
@@ -720,7 +720,7 @@
 		"message": "Todas as regras"
 	},
 	"SEARCH_TIP": {
-		"message": "Expressões regulares podem ser usadas.\nTermine com um espaço para pesquisar também nas notas.\nTermine com dois espaços para pesquisar em todos os campos.\nDigite um número para encontrar a regra por índice."
+		"message": "Expressões regulares podem ser usadas.\nTermine com um espaço para pesquisar também nas notas.\nTermine com dois espaços para pesquisar em todos os campos.\nDigite um número para encontrar a regra por índice.\nComece com <b>!</b> para inverter a pesquisa."
 	},
 	"HZ_MEDIAVOLORIENT": {
 		"message": "Orientação do controle de volume"
@@ -730,5 +730,35 @@
 	},
 	"HZ_MEDIAVOLORIENT_HORIZONTAL": {
 		"message": "Horizontal"
+	},
+	"COPY_CAPTION_DONE": {
+		"message": "Texto da legenda copiado"
+	},
+	"COPY_IMG": {
+		"message": "Copiar imagem"
+	},
+	"COPY_IMG_DONE": {
+		"message": "Imagem copiada"
+	},
+	"COPY_IMG_FAIL": {
+		"message": "Falha na cópia da imagem"
+	},
+	"COPY_IMG_START": {
+		"message": "Cópia de imagem..."
+	},
+	"COPY_URLS_DONE": {
+		"message": "Todos os URLs copiados"
+	},
+	"COPY_URL_DONE": {
+		"message": "URL copiado"
+	},
+	"DOWNLOAD_DONE": {
+		"message": "Download concluído"
+	},
+	"DOWNLOAD_START": {
+		"message": "Baixando..."
+	},
+	"SC_COPY_IMG": {
+		"message": "copiar imagem ou quadro de vídeo para a área de transferência"
 	}
 }

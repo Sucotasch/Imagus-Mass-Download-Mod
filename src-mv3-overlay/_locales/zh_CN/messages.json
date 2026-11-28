@@ -42,7 +42,7 @@
 		"message": "无效的格式！"
 	},
 	"BUTTON_RESET": {
-		"message": "重置设置"
+		"message": "全部重置"
 	},
 	"BUTTON_SAVE": {
 		"message": "保存"
@@ -396,7 +396,7 @@
 		"message": "保存弹出视图的内容"
 	},
 	"HZ_SC_COPY": {
-		"message": "复制 URL，或连按两次保存标题文字"
+		"message": "复制链接（按两次复制标题文字）"
 	},
 	"SIV_CACHERES": {
 		"message": "缓存已处理的内容"
@@ -546,7 +546,7 @@
 		"message": "转到/搜索"
 	},
 	"GRNT_ELEMENT": {
-		"message": "图片/链接规则："
+		"message": "图像/链接（忽略元素）规则："
 	},
 	"GRNT_WEBSITE": {
 		"message": "网站规则："
@@ -582,7 +582,7 @@
 		"message": "永不循环"
 	},
 	"HZ_TOOLBAR_BTNS_TIP": {
-		"message": "可用按钮：\n<b>X</b> - 隐藏工具栏\n<b>S</b> - 保存（下载）\n<b>O</b> - 在新标签页/窗口中打开\n<b>C</b> - 复制链接（或相册）\n<b>T</b> - 复制标题文字\n<b>G</b> - 图库模式\n<b>I</b> - 转到/搜索\n<b>R</b> - 旋转\n<b>P</b> - 打开设置\n\n默认：XSOCGIRP"
+		"message": "可用按钮：\n<b>X</b> - 隐藏工具栏\n<b>S</b> - 保存（下载）\n<b>O</b> - 在新标签页/窗口中打开\n<b>C</b> - 复制链接（或相册）\n<b>T</b> - 复制标题文字\n<b>I</b> - 复制图像或视频帧\n<b>G</b> - 图库模式\n<b>#</b> - 转到/搜索\n<b>R</b> - 旋转\n<b>P</b> - 打开设置\n\n默认：XSOCTIG#RP"
 	},
 	"IGNORE_ELEMENT": {
 		"message": "忽略元素..."
@@ -630,7 +630,7 @@
 		"message": "一般的"
 	},
 	"RESET_CONFIRM": {
-		"message": "将所有设置重置为默认值？"
+		"message": "将所有设置和筛子重置为默认值？"
 	},
 	"SIV_RULES_CNT": {
 		"message": "规则总数（活动规则数）"
@@ -639,16 +639,16 @@
 		"message": "适应宽高"
 	},
 	"HZ_SC_FRAMESTEP": {
-		"message": "逐帧前进/后退"
+		"message": "后退/前进一帧"
 	},
 	"HZ_INVERTWHEEL": {
-		"message": "反转鼠标滚轮方向（音量和时间线）"
+		"message": "反转鼠标滚轮方向（音量和时间轴）"
 	},
 	"HZ_HIDECONTROLS_TIP": {
-		"message": "<b>-1</b> — 始终隐藏\n<b>0</b> — 始终显示\n<b>&gt;0</b> — 指定时间后隐藏（毫秒）\n\n暂停和按住空格时也会显示。通过 Shift+空格 切换。"
+		"message": "<b>-1</b> - 始终隐藏\n<b>0</b> - 始终显示\n<b>&gt;0</b> - 在指定时间后隐藏（毫秒）\n\n暂停时以及按住 Space 键时也会显示。可使用 Shift+Space 切换。"
 	},
 	"HZ_SC_CLEAR": {
-		"message": "to clear a focused hotkey on this page"
+		"message": "清除此页面上的聚焦热键"
 	},
 	"HZ_SAVEDIR": {
 		"message": "用于保存的下载文件夹"
@@ -720,7 +720,7 @@
 		"message": "所有规则"
 	},
 	"SEARCH_TIP": {
-		"message": "可以使用正则表达式。\n以一个空格结尾可同时在备注中搜索。\n以两个空格结尾可在所有字段中搜索。\n输入数字可按索引匹配规则。"
+		"message": "可以使用正则表达式。\n以一个空格结尾可同时在备注中搜索。\n以两个空格结尾可在所有字段中搜索。\n输入数字可按索引匹配规则。\n以 <b>!</b> 开头以反转搜索。"
 	},
 	"HZ_MEDIAVOLORIENT": {
 		"message": "音量控件方向"
@@ -730,5 +730,35 @@
 	},
 	"HZ_MEDIAVOLORIENT_HORIZONTAL": {
 		"message": "水平"
+	},
+	"COPY_CAPTION_DONE": {
+		"message": "已复制标题文字"
+	},
+	"COPY_IMG": {
+		"message": "复制图像"
+	},
+	"COPY_IMG_DONE": {
+		"message": "图像已复制"
+	},
+	"COPY_IMG_FAIL": {
+		"message": "图像复制失败"
+	},
+	"COPY_IMG_START": {
+		"message": "图像复制..."
+	},
+	"COPY_URLS_DONE": {
+		"message": "复制所有网址"
+	},
+	"COPY_URL_DONE": {
+		"message": "已复制网址"
+	},
+	"DOWNLOAD_DONE": {
+		"message": "下载完成"
+	},
+	"DOWNLOAD_START": {
+		"message": "正在下载..."
+	},
+	"SC_COPY_IMG": {
+		"message": "将图像或视频帧复制到剪贴板"
 	}
 }

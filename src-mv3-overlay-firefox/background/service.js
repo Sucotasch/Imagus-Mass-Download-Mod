@@ -70,10 +70,11 @@ const _ = function (msg) {
 
 const scriptMessages = {
     "INVALID_URL": "", "DOWNLOAD_FAILED": "", "HIDE_TOOLBAR": "", "SAVE": "", "OPEN_IN_NEW_TAB": "", "GALLERY": "", "GOTO_SEARCH": "", "ROTATE_RIGHT": "",
-    "PREFERENCES": "", "CANNOT_FIND_URL": "", "ADD_TO_IGNORE_LIST": "", "COPY_URL": "", "COPY_CAPTION": ""
+    "PREFERENCES": "", "CANNOT_FIND_URL": "", "ADD_TO_IGNORE_LIST": "", "COPY_URL": "", "COPY_CAPTION": "", "DOWNLOAD_START": "", "DOWNLOAD_DONE": "",
+    "COPY_IMG": "", "COPY_IMG_START": "", "COPY_IMG_DONE": "", "COPY_IMG_FAIL": "", "COPY_URL_DONE": "", "COPY_URLS_DONE": "", "COPY_CAPTION_DONE": ""
 };
 for (let key in scriptMessages) {
-    scriptMessages[key] = _(key);
+    scriptMessages[key] = _(key) || key;
 }
 
 var cfg = {
@@ -1127,6 +1128,9 @@ chrome.downloads.onChanged.addListener(function (delta) {
 
     if (delta.state?.current === "complete") {
         cleanup();
+        // upstream 11.14: the single-save sender learns the outcome (the page
+        // shows the popup message); MD rows never reach this branch.
+        if (typeof msg.sendResponse === "function") msg.sendResponse({ cmd: "download_done" });
         return;
     }
 
@@ -1459,26 +1463,26 @@ async function grantUrlAdd(str) {
 // disable Imagus on the given URL
 async function grantsAdd(url) {
     if (!url) return;
-    const host = new URL(url).host;
-    if (!host) return;
+    const origin = new URL(url).origin;
+    if (!origin) return;
     let { grants } = await cfg.get("grants");
     grants ||= [];
 
-    grants.push({ op: "!", url: host + "/" });
+    grants.push({ op: "!", url: origin + "/" });
     await updatePrefs({ grants: grants });
 }
 
 // enable Imagus on the given URL
 async function grantsRemove(url) {
     if (!url) return;
-    const host = new URL(url).host;
-    if (!host) return;
+    url = new URL(url);
+    if (!url.host) return;
     let { grants } = await cfg.get("grants");
     grants ||= [];
 
     grants = grants.filter(grant =>
         !grant || typeof grant.op !== "string" || typeof grant.url !== "string" ||
-        grant.url !== host + "/" ||
+        grant.url !== url.host + "/" && grant.url !== url.origin + "/" ||
         grant.op.length > 1 ||
         grant.op[0] !== "!"
     );
@@ -1551,6 +1555,19 @@ chrome.runtime.onInstalled.addListener(function (e) {
     mdDropSessionSnapshot();
     if (e.reason === "update") {
         registerContentScripts();
+        // upstream 11.14 (a62847b-style migration, hardened): the toolbar
+        // default gained the I (copy image) and # (goto) buttons. Fires on
+        // EVERY update - the exact old default strings are the guard, so
+        // customized toolbars never match, and the migration is idempotent
+        // (a mapped toolbar no longer matches). Upstream pinned their
+        // previousVersion; we have users across several release lines
+        // (2026.10.28.1 stored "XSOCTGIRP", 2026.11.05.1 "XSOCGIRP").
+        cfg.get("hz", ({ hz }) => {
+            if (hz?.toolbarButtons === "XSOCGIRP" || hz?.toolbarButtons === "XSOCTGIRP") {
+                hz.toolbarButtons = "XSOCTIG#RP";
+                updatePrefs({ hz });
+            }
+        });
         // upstream 9.6 (ce1072b): add the "C" (copy URL) toolbar button for
         // users migrating from the 8.20 line. We match the whole line with
         // startsWith because our releases are 2026.8.20.9/.10, not the

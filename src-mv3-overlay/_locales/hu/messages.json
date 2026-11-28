@@ -45,7 +45,7 @@
 		"message": "Helytelen formátum!"
 	},
 	"BUTTON_RESET": {
-		"message": "Beállítások visszaállítása"
+		"message": "Összes visszaállítása"
 	},
 	"BUTTON_SAVE": {
 		"message": "Mentés"
@@ -417,10 +417,10 @@
 		"message": "hosszan-tartással"
 	},
 	"HZ_SC_SAVE": {
-		"message": "Felugró tartalmának mentése"
+		"message": "felugró tartalmának mentése"
 	},
 	"HZ_SC_COPY": {
-		"message": "URL másolása vágólapra, vagy dupla leütéssel a fejlécszöveg másolása"
+		"message": "URL másolása (nyomja meg kétszer a felirat szövegének másolásához)"
 	},
 	"SIV_CACHERES": {
 		"message": "Feldolgozott tartalom gyorsítótározása"
@@ -546,7 +546,7 @@
 		"message": "Ugrás / Keresés"
 	},
 	"GRNT_ELEMENT": {
-		"message": "Kép/link szabályok:"
+		"message": "Kép/link (elem figyelmen kívül hagyása) szabályai:"
 	},
 	"GRNT_WEBSITE": {
 		"message": "A weboldal szabályai:"
@@ -564,7 +564,7 @@
 		"message": "Az eszköztár gombjai"
 	},
 	"HZ_HIDECONTROLSDELAY": {
-		"message": "A vezérlők elrejtése után (ms, 0 = mindig látható)"
+		"message": "A vezérlők elrejtőznek utána"
 	},
 	"HZ_MEDIA": {
 		"message": "Média"
@@ -582,7 +582,7 @@
 		"message": "Soha ne hurkoljon"
 	},
 	"HZ_TOOLBAR_BTNS_TIP": {
-		"message": "Lehetséges gombok:\n<b>X</b> - eszköztár elrejtése\n<b>S</b> - mentés (letöltés)\n<b>O</b> - megnyitás új lapon/ablakban\n<b>C</b> - URL (vagy album) másolása\n<b>T</b> - felirat szövegének másolása\n<b>G</b> - galéria mód\n<b>I</b> - ugrás / keresés\n<b>R</b> - forgatás\n<b>P</b> - beállítások megnyitása\n\nAlapértelmezett: XSOCGIRP"
+		"message": "Lehetséges gombok:\n<b>X</b> - eszköztár elrejtése\n<b>S</b> - mentés (letöltés)\n<b>O</b> - megnyitás új lapon/ablakban\n<b>C</b> - URL (vagy album) másolása\n<b>T</b> - felirat szövegének másolása\n<b>I</b> - kép vagy videóképkocka másolása\n<b>G</b> - galéria mód\n<b>#</b> - ugrás / keresés\n<b>R</b> - forgatás\n<b>P</b> - beállítások megnyitása\n\nAlapértelmezett: XSOCTIG#RP"
 	},
 	"IGNORE_ELEMENT": {
 		"message": "Elem figyelmen kívül hagyása..."
@@ -630,7 +630,7 @@
 		"message": "Általános"
 	},
 	"RESET_CONFIRM": {
-		"message": "Visszaállítja az összes beállítást az alapértelmezettre?"
+		"message": "Visszaállítja az összes beállítást és a szitát az alapértelmezettre?"
 	},
 	"SIV_RULES_CNT": {
 		"message": "A szabályok teljes száma (aktívak száma)"
@@ -639,16 +639,16 @@
 		"message": "Igazítás mindkettőhöz"
 	},
 	"HZ_SC_FRAMESTEP": {
-		"message": "Egy képpel előre/hátra lépés"
+		"message": "Egy képkockát hátra/előre"
 	},
 	"HZ_INVERTWHEEL": {
-		"message": "Egérkerék irányának megfordítása (hangerő és idővonal)"
+		"message": "Egérgörgő irányának megfordítása (hangerő és idővonal)"
 	},
 	"HZ_HIDECONTROLS_TIP": {
-		"message": "<b>-1</b> — mindig rejtett\n<b>0</b> — mindig látható\n<b>&gt;0</b> — elrejtés megadott idő után (ms)\n\nSzünet közben és a Szóköz nyomva tartásakor is látható. Váltás: Shift+Szóköz."
+		"message": "<b>-1</b> - mindig rejtve\n<b>0</b> - mindig látható\n<b>&gt;0</b> - elrejtés a megadott idő után (ms)\n\nSzüneteltetéskor és a Szóköz lenyomva tartásakor is látható. A Shift+Szóköz billentyűkombinációval kapcsolható."
 	},
 	"HZ_SC_CLEAR": {
-		"message": "to clear a focused hotkey on this page"
+		"message": "egy fókuszált gyorsbillentyű törléséhez ezen az oldalon"
 	},
 	"HZ_SAVEDIR": {
 		"message": "Mappa a Letöltésekben a mentéshez"
@@ -720,7 +720,7 @@
 		"message": "Minden szabály"
 	},
 	"SEARCH_TIP": {
-		"message": "Reguláris kifejezések használhatók.\nFejezze be egy szóközzel a jegyzetekben való kereséshez is.\nFejezze be két szóközzel az összes mezőben való kereséshez.\nAdjon meg egy számot a szabály index szerinti megkereséséhez."
+		"message": "Reguláris kifejezések használhatók.\nFejezze be egy szóközzel a jegyzetekben való kereséshez is.\nFejezze be két szóközzel az összes mezőben való kereséshez.\nAdjon meg egy számot a szabály index szerinti megkereséséhez.\nKezdje <b>!</b> jellel a keresés megfordításához."
 	},
 	"HZ_MEDIAVOLORIENT": {
 		"message": "A hangerőszabályozás tájolása"
@@ -730,5 +730,35 @@
 	},
 	"HZ_MEDIAVOLORIENT_HORIZONTAL": {
 		"message": "Vízszintes"
+	},
+	"COPY_CAPTION_DONE": {
+		"message": "A felirat szövege másolva"
+	},
+	"COPY_IMG": {
+		"message": "Kép másolása"
+	},
+	"COPY_IMG_DONE": {
+		"message": "Kép másolva"
+	},
+	"COPY_IMG_FAIL": {
+		"message": "A képmásolás nem sikerült"
+	},
+	"COPY_IMG_START": {
+		"message": "Képmásolás..."
+	},
+	"COPY_URLS_DONE": {
+		"message": "Minden URL másolva"
+	},
+	"COPY_URL_DONE": {
+		"message": "URL másolva"
+	},
+	"DOWNLOAD_DONE": {
+		"message": "Letöltés kész"
+	},
+	"DOWNLOAD_START": {
+		"message": "Letöltés..."
+	},
+	"SC_COPY_IMG": {
+		"message": "másolja a képet vagy a videókockát a vágólapra"
 	}
 }

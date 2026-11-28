@@ -45,7 +45,7 @@
 		"message": "Ungültiges Format!"
 	},
 	"BUTTON_RESET": {
-		"message": "Einstellungen zurücksetzen"
+		"message": "Alles zurücksetzen"
 	},
 	"BUTTON_SAVE": {
 		"message": "Speichern"
@@ -405,7 +405,7 @@
 		"message": "Pop-up-Inhalte speichern"
 	},
 	"HZ_SC_COPY": {
-		"message": "URL kopieren oder zweimal drücken, um Untertiteltext zu kopieren"
+		"message": "URL kopieren (zweimal drücken, um den Beschriftungstext zu kopieren)"
 	},
 	"SIV_CACHERES": {
 		"message": "Aufgelöste Inhalte im Cache speichern"
@@ -546,7 +546,7 @@
 		"message": "Gehe zu / Suchen"
 	},
 	"GRNT_ELEMENT": {
-		"message": "Bild-/Linkregeln:"
+		"message": "Bild-/Link-Regeln (Element ignorieren):"
 	},
 	"GRNT_WEBSITE": {
 		"message": "Website-Regeln:"
@@ -564,7 +564,7 @@
 		"message": "Schaltflächen in der Symbolleiste"
 	},
 	"HZ_HIDECONTROLSDELAY": {
-		"message": "Steuerelemente werden ausgeblendet nach (ms, 0 = immer sichtbar)"
+		"message": "Die Steuerelemente werden danach ausgeblendet"
 	},
 	"HZ_MEDIA": {
 		"message": "Medien"
@@ -582,7 +582,7 @@
 		"message": "Niemals eine Schleife machen"
 	},
 	"HZ_TOOLBAR_BTNS_TIP": {
-		"message": "Mögliche Schaltflächen:\n<b>X</b> - Symbolleiste ausblenden\n<b>S</b> - Speichern (herunterladen)\n<b>O</b> - In neuem Tab/Fenster öffnen\n<b>C</b> - URL (oder Album) kopieren\n<b>T</b> - Beschriftungstext kopieren\n<b>G</b> - Galerie-Modus\n<b>I</b> - Gehe zu / Suchen\n<b>R</b> - Drehen\n<b>P</b> - Einstellungen öffnen\n\nStandard: XSOCGIRP"
+		"message": "Mögliche Schaltflächen:\n<b>X</b> - Symbolleiste ausblenden\n<b>S</b> - Speichern (herunterladen)\n<b>O</b> - In neuem Tab/Fenster öffnen\n<b>C</b> - URL (oder Album) kopieren\n<b>T</b> - Beschriftungstext kopieren\n<b>I</b> - Bild oder Videobild kopieren\n<b>G</b> - Galerie-Modus\n<b>#</b> - Gehe zu / Suchen\n<b>R</b> - Drehen\n<b>P</b> - Einstellungen öffnen\n\nStandard: XSOCTIG#RP"
 	},
 	"IGNORE_ELEMENT": {
 		"message": "Element ignorieren..."
@@ -630,7 +630,7 @@
 		"message": "Allgemein"
 	},
 	"RESET_CONFIRM": {
-		"message": "Alle Einstellungen auf Standard zurücksetzen?"
+		"message": "Alle Einstellungen und Sieb auf Standard zurücksetzen?"
 	},
 	"SIV_RULES_CNT": {
 		"message": "Gesamtzahl der Regeln (Anzahl der aktiven)"
@@ -639,16 +639,16 @@
 		"message": "An beides anpassen"
 	},
 	"HZ_SC_FRAMESTEP": {
-		"message": "Einen Frame vor/zurück springen"
+		"message": "Ein Bild vor/zurück"
 	},
 	"HZ_INVERTWHEEL": {
-		"message": "Mausradrichtung umkehren (Lautzeitachse und Zeitachse)"
+		"message": "Richtung des Mausrads umkehren (Lautstärke und Zeitleiste)"
 	},
 	"HZ_HIDECONTROLS_TIP": {
-		"message": "<b>-1</b> — immer versteckt\n<b>0</b> — immer sichtbar\n<b>&gt;0</b> — nach angegebener Zeit (ms) verstecken\n\nAuch sichtbar bei Pause und beim Halten der Leertaste. Umschalten mit Umschalt+Leertaste."
+		"message": "<b>-1</b> - immer ausgeblendet\n<b>0</b> - immer sichtbar\n<b>&gt;0</b> - nach der angegebenen Zeit ausblenden (ms)\n\nAuch sichtbar bei pausierter Wiedergabe und solange die Leertaste gedrückt wird. Kann mit Shift+Leertaste umgeschaltet werden."
 	},
 	"HZ_SC_CLEAR": {
-		"message": "to clear a focused hotkey on this page"
+		"message": "um einen fokussierten Hotkey auf dieser Seite zu löschen"
 	},
 	"HZ_SAVEDIR": {
 		"message": "Ordner in Downloads zum Speichern"
@@ -720,7 +720,7 @@
 		"message": "Alle Regeln"
 	},
 	"SEARCH_TIP": {
-		"message": "Reguläre Ausdrücke können verwendet werden.\nMit einem Leerzeichen enden, um auch in Notizen zu suchen.\nMit zwei Leerzeichen enden, um in allen Feldern zu suchen.\nGeben Sie eine Zahl ein, um eine Regel nach Index zu finden."
+		"message": "Reguläre Ausdrücke können verwendet werden.\nMit einem Leerzeichen enden, um auch in Notizen zu suchen.\nMit zwei Leerzeichen enden, um in allen Feldern zu suchen.\nGeben Sie eine Zahl ein, um eine Regel nach Index zu finden.\nMit <b>!</b> beginnen, um die Suche zu invertieren."
 	},
 	"HZ_MEDIAVOLORIENT": {
 		"message": "Ausrichtung der Lautstärkeregelung"
@@ -730,5 +730,35 @@
 	},
 	"HZ_MEDIAVOLORIENT_HORIZONTAL": {
 		"message": "Horizontal"
+	},
+	"COPY_CAPTION_DONE": {
+		"message": "Untertiteltext kopiert"
+	},
+	"COPY_IMG": {
+		"message": "Bild kopieren"
+	},
+	"COPY_IMG_DONE": {
+		"message": "Bild kopiert"
+	},
+	"COPY_IMG_FAIL": {
+		"message": "Das Kopieren des Bildes ist fehlgeschlagen"
+	},
+	"COPY_IMG_START": {
+		"message": "Bild wird kopiert..."
+	},
+	"COPY_URLS_DONE": {
+		"message": "Alle URLs kopiert"
+	},
+	"COPY_URL_DONE": {
+		"message": "URL kopiert"
+	},
+	"DOWNLOAD_DONE": {
+		"message": "Download abgeschlossen"
+	},
+	"DOWNLOAD_START": {
+		"message": "Herunterladen..."
+	},
+	"SC_COPY_IMG": {
+		"message": "Bild oder Videobild in die Zwischenablage kopieren"
 	}
 }

@@ -45,7 +45,7 @@
 		"message": "Nieprawidłowy format!"
 	},
 	"BUTTON_RESET": {
-		"message": "Zresetuj ustawienia"
+		"message": "Zresetuj wszystko"
 	},
 	"BUTTON_SAVE": {
 		"message": "Zapisz"
@@ -399,10 +399,10 @@
 		"message": "przy przytrzymaniu przycisku myszy"
 	},
 	"HZ_SC_SAVE": {
-		"message": "Zapisz zawartość okienka z podglądem"
+		"message": "zapisz zawartość okienka z podglądem"
 	},
 	"HZ_SC_COPY": {
-		"message": "Kopiuj URL. Wciśnij dwukrotnie aby skopiować tekst opisu."
+		"message": "kopiuj URL (naciśnij dwukrotnie, aby skopiować tekst podpisu)"
 	},
 	"SIV_CACHERES": {
 		"message": "Zawartość pamięci podręcznej"
@@ -546,7 +546,7 @@
 		"message": "Przejdź do / Wyszukaj"
 	},
 	"GRNT_ELEMENT": {
-		"message": "Zasady dotyczące obrazów/linków:"
+		"message": "Reguły obrazu/linku (ignoruj ​​element):"
 	},
 	"GRNT_WEBSITE": {
 		"message": "Regulamin serwisu:"
@@ -564,7 +564,7 @@
 		"message": "Przyciski paska narzędzi"
 	},
 	"HZ_HIDECONTROLSDELAY": {
-		"message": "Elementy sterujące ukryj po (ms, 0 = zawsze widoczne)"
+		"message": "Sterowanie ukryj po"
 	},
 	"HZ_MEDIA": {
 		"message": "Media"
@@ -582,7 +582,7 @@
 		"message": "Nigdy nie pętluj"
 	},
 	"HZ_TOOLBAR_BTNS_TIP": {
-		"message": "Możliwe przyciski:\n<b>X</b> - ukryj pasek narzędzi\n<b>S</b> - zapisz (pobierz)\n<b>O</b> - otwórz w nowej karcie/oknie\n<b>C</b> - kopiuj URL (lub album)\n<b>T</b> - kopiuj tekst podpisu\n<b>G</b> - tryb galerii\n<b>I</b> - przejdź do / szukaj\n<b>R</b> - obróć\n<b>P</b> - otwórz preferencje\n\nDomyślnie: XSOCGIRP"
+		"message": "Możliwe przyciski:\n<b>X</b> - ukryj pasek narzędzi\n<b>S</b> - zapisz (pobierz)\n<b>O</b> - otwórz w nowej karcie/oknie\n<b>C</b> - kopiuj URL (lub album)\n<b>T</b> - kopiuj tekst podpisu\n<b>I</b> - kopiuj obraz lub klatkę wideo\n<b>G</b> - tryb galerii\n<b>#</b> - przejdź do / szukaj\n<b>R</b> - obróć\n<b>P</b> - otwórz preferencje\n\nDomyślnie: XSOCTIG#RP"
 	},
 	"IGNORE_ELEMENT": {
 		"message": "Ignoruj ​​element..."
@@ -630,7 +630,7 @@
 		"message": "Ogólny"
 	},
 	"RESET_CONFIRM": {
-		"message": "Zresetować wszystkie ustawienia do domyślnych?"
+		"message": "Zresetować wszystkie ustawienia i sito do ustawień domyślnych?"
 	},
 	"SIV_RULES_CNT": {
 		"message": "Całkowita liczba reguł (liczba aktywnych)"
@@ -639,16 +639,16 @@
 		"message": "Dopasuj do obu"
 	},
 	"HZ_SC_FRAMESTEP": {
-		"message": "Przeskocz o jedną klatkę do przodu/tyłu"
+		"message": "Do tyłu/do przodu o jedną klatkę"
 	},
 	"HZ_INVERTWHEEL": {
 		"message": "Odwróć kierunek kółka myszy (głośność i oś czasu)"
 	},
 	"HZ_HIDECONTROLS_TIP": {
-		"message": "<b>-1</b> — zawsze ukryte\n<b>0</b> — zawsze widoczne\n<b>&gt;0</b> — ukryj po podanym czasie (ms)\n\nWidoczne również na pauzie i przy przytrzymywaniu Spacji. Przełączanie za pomocą Shift+Spacja."
+		"message": "<b>-1</b> - zawsze ukryte\n<b>0</b> - zawsze widoczne\n<b>&gt;0</b> - ukryj po określonym czasie (ms)\n\nWidoczne również podczas wstrzymania odtwarzania oraz po przytrzymaniu klawisza Spacja. Można przełączać za pomocą Shift+Spacja."
 	},
 	"HZ_SC_CLEAR": {
-		"message": "to clear a focused hotkey on this page"
+		"message": "aby wyczyścić aktywny klawisz skrótu na tej stronie"
 	},
 	"HZ_SAVEDIR": {
 		"message": "Folder w Pobranych do zapisania"
@@ -720,7 +720,7 @@
 		"message": "Wszystkie zasady"
 	},
 	"SEARCH_TIP": {
-		"message": "Można używać wyrażeń regularnych.\nZakończ jedną spacją, aby szukać również w notatkach.\nZakończ dwoma spacjami, aby szukać we wszystkich polach.\nWprowadź liczbę, aby dopasować regułę według indeksu."
+		"message": "Można używać wyrażeń regularnych.\nZakończ jedną spacją, aby szukać również w notatkach.\nZakończ dwoma spacjami, aby szukać we wszystkich polach.\nWprowadź liczbę, aby dopasować regułę według indeksu.\nZacznij od <b>!</b>, aby odwrócić wyszukiwanie."
 	},
 	"HZ_MEDIAVOLORIENT": {
 		"message": "Orientacja regulacji głośności"
@@ -730,5 +730,35 @@
 	},
 	"HZ_MEDIAVOLORIENT_HORIZONTAL": {
 		"message": "Pozioma"
+	},
+	"COPY_CAPTION_DONE": {
+		"message": "Tekst podpisu skopiowany"
+	},
+	"COPY_IMG": {
+		"message": "Skopiuj obraz"
+	},
+	"COPY_IMG_DONE": {
+		"message": "Obraz skopiowany"
+	},
+	"COPY_IMG_FAIL": {
+		"message": "Kopiowanie obrazu nie powiodło się"
+	},
+	"COPY_IMG_START": {
+		"message": "Kopiowanie obrazu..."
+	},
+	"COPY_URLS_DONE": {
+		"message": "Wszystkie adresy URL zostały skopiowane"
+	},
+	"COPY_URL_DONE": {
+		"message": "Adres URL skopiowany"
+	},
+	"DOWNLOAD_DONE": {
+		"message": "Pobieranie zakończone"
+	},
+	"DOWNLOAD_START": {
+		"message": "Ściąganie..."
+	},
+	"SC_COPY_IMG": {
+		"message": "skopiuj obraz lub klatkę wideo do schowka"
 	}
 }

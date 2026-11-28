@@ -45,7 +45,7 @@
 		"message": "¡Formato no válido!"
 	},
 	"BUTTON_RESET": {
-		"message": "Restablecer configuración"
+		"message": "Restablecer todo"
 	},
 	"BUTTON_SAVE": {
 		"message": "Guardar"
@@ -417,10 +417,10 @@
 		"message": "una pulsación larga"
 	},
 	"HZ_SC_SAVE": {
-		"message": "Guardar el contenido del visor"
+		"message": "guardar el contenido del visor"
 	},
 	"HZ_SC_COPY": {
-		"message": "Copiar la URL, o presionar dos veces para copiar el texto de la leyenda"
+		"message": "copiar URL (pulsar dos veces para copiar el texto del pie de foto)"
 	},
 	"SIV_CACHERES": {
 		"message": "Almacenar en caché las direcciones resueltas (res)"
@@ -546,7 +546,7 @@
 		"message": "Ir a / Buscar"
 	},
 	"GRNT_ELEMENT": {
-		"message": "Reglas de imagen/enlace:"
+		"message": "Reglas de imagen/enlace (ignorar elemento):"
 	},
 	"GRNT_WEBSITE": {
 		"message": "Reglas del sitio web:"
@@ -564,7 +564,7 @@
 		"message": "Botones de la barra de herramientas"
 	},
 	"HZ_HIDECONTROLSDELAY": {
-		"message": "Los controles se ocultan después (ms, 0 = siempre visible)"
+		"message": "Los controles se ocultan después"
 	},
 	"HZ_MEDIA": {
 		"message": "Medios"
@@ -582,7 +582,7 @@
 		"message": "Nunca bucle"
 	},
 	"HZ_TOOLBAR_BTNS_TIP": {
-		"message": "Botones posibles:\n<b>X</b> - ocultar barra de herramientas\n<b>S</b> - guardar (descargar)\n<b>O</b> - abrir en nueva pestaña/ventana\n<b>C</b> - copiar URL (o álbum)\n<b>T</b> - copiar texto del pie de foto\n<b>G</b> - modo galería\n<b>I</b> - ir a / buscar\n<b>R</b> - rotar\n<b>P</b> - abrir preferencias\n\nPredeterminado: XSOCGIRP"
+		"message": "Botones posibles:\n<b>X</b> - ocultar barra de herramientas\n<b>S</b> - guardar (descargar)\n<b>O</b> - abrir en nueva pestaña/ventana\n<b>C</b> - copiar URL (o álbum)\n<b>T</b> - copiar texto del pie de foto\n<b>I</b> - copiar imagen o fotograma de vídeo\n<b>G</b> - modo galería\n<b>#</b> - ir a / buscar\n<b>R</b> - rotar\n<b>P</b> - abrir preferencias\n\nPredeterminado: XSOCTIG#RP"
 	},
 	"IGNORE_ELEMENT": {
 		"message": "Ignorar elemento..."
@@ -630,7 +630,7 @@
 		"message": "General"
 	},
 	"RESET_CONFIRM": {
-		"message": "¿Restablecer todas las configuraciones a los valores predeterminados?"
+		"message": "¿Restablecer todas las configuraciones y el tamiz a los valores predeterminados?"
 	},
 	"SIV_RULES_CNT": {
 		"message": "Recuento total de reglas (recuento de activas)"
@@ -639,16 +639,16 @@
 		"message": "Ajustar a ambos"
 	},
 	"HZ_SC_FRAMESTEP": {
-		"message": "Avanzar/retroceder un fotograma"
+		"message": "Avanzar/atrás un fotograma"
 	},
 	"HZ_INVERTWHEEL": {
-		"message": "Invertir dirección de la rueda del ratón (volumen y línea de tiempo)"
+		"message": "Invertir la dirección de la rueda del ratón (volumen y línea de tiempo)"
 	},
 	"HZ_HIDECONTROLS_TIP": {
-		"message": "<b>-1</b> — siempre oculto\n<b>0</b> — siempre visible\n<b>&gt;0</b> — ocultar después del tiempo especificado (ms)\n\nTambién visible en pausa y al mantener Space. Alternar con Mayús+Espacio."
+		"message": "<b>-1</b> - siempre oculto\n<b>0</b> - siempre visible\n<b>&gt;0</b> - ocultar después del tiempo especificado (ms)\n\nTambién visible al pausar y mientras se mantiene pulsada la barra espaciadora. Se puede alternar con Shift+Espacio."
 	},
 	"HZ_SC_CLEAR": {
-		"message": "to clear a focused hotkey on this page"
+		"message": "para borrar una tecla de acceso rápido enfocada en esta página"
 	},
 	"HZ_SAVEDIR": {
 		"message": "Carpeta en Descargas para guardar"
@@ -720,7 +720,7 @@
 		"message": "Todas las reglas"
 	},
 	"SEARCH_TIP": {
-		"message": "Se pueden usar expresiones regulares.\nTermine con un espacio para buscar también en las notas.\nTermine con dos espacios para buscar en todos los campos.\nIntroduzca un número para buscar la regla por índice."
+		"message": "Se pueden usar expresiones regulares.\nTermine con un espacio para buscar también en las notas.\nTermine con dos espacios para buscar en todos los campos.\nIntroduzca un número para buscar la regla por índice.\nComience con <b>!</b> para invertir la búsqueda."
 	},
 	"HZ_MEDIAVOLORIENT": {
 		"message": "Orientación del control de volumen"
@@ -730,5 +730,35 @@
 	},
 	"HZ_MEDIAVOLORIENT_HORIZONTAL": {
 		"message": "Horizontal"
+	},
+	"COPY_CAPTION_DONE": {
+		"message": "Texto del título copiado"
+	},
+	"COPY_IMG": {
+		"message": "Copiar imagen"
+	},
+	"COPY_IMG_DONE": {
+		"message": "Imagen copiada"
+	},
+	"COPY_IMG_FAIL": {
+		"message": "Error al copiar la imagen"
+	},
+	"COPY_IMG_START": {
+		"message": "Copiando imagen..."
+	},
+	"COPY_URLS_DONE": {
+		"message": "Todas las URL copiadas"
+	},
+	"COPY_URL_DONE": {
+		"message": "URL copiada"
+	},
+	"DOWNLOAD_DONE": {
+		"message": "Descarga completa"
+	},
+	"DOWNLOAD_START": {
+		"message": "Descargando..."
+	},
+	"SC_COPY_IMG": {
+		"message": "copiar fotograma de imagen o vídeo al portapapeles"
 	}
 }

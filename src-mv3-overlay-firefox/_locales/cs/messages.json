@@ -45,7 +45,7 @@
 		"message": "Neplatný formát!"
 	},
 	"BUTTON_RESET": {
-		"message": "Obnovit nastavení"
+		"message": "Resetovat vše"
 	},
 	"BUTTON_SAVE": {
 		"message": "Uložit"
@@ -417,10 +417,10 @@
 		"message": "dlouhé kliknutí"
 	},
 	"HZ_SC_SAVE": {
-		"message": "Uložit obsah náhledu"
+		"message": "uložit obsah náhledu"
 	},
 	"HZ_SC_COPY": {
-		"message": "Jedním stiskem zkopírovat URL, dvojím stiskem zkopírovat text titulku"
+		"message": "kopírovat URL (stisknutím dvakrát zkopírujete text titulku)"
 	},
 	"SIV_CACHERES": {
 		"message": "Cachovat vypočítaný obsah"
@@ -546,7 +546,7 @@
 		"message": "Přejít / Hledat"
 	},
 	"GRNT_ELEMENT": {
-		"message": "Pravidla pro obrázky/odkazy:"
+		"message": "Pravidla obrázku/odkazu (ignorovat prvek):"
 	},
 	"GRNT_WEBSITE": {
 		"message": "Pravidla webu:"
@@ -564,7 +564,7 @@
 		"message": "Tlačítka na panelu nástrojů"
 	},
 	"HZ_HIDECONTROLSDELAY": {
-		"message": "Ovládací prvky skrýt po (ms, 0 = vždy viditelné)"
+		"message": "Ovládací prvky se skryjí po"
 	},
 	"HZ_MEDIA": {
 		"message": "Média"
@@ -582,7 +582,7 @@
 		"message": "Nikdy smyčka"
 	},
 	"HZ_TOOLBAR_BTNS_TIP": {
-		"message": "Možná tlačítka:\n<b>X</b> - skrýt panel nástrojů\n<b>S</b> - uložit (stáhnout)\n<b>O</b> - otevřít v novém panelu/okně\n<b>C</b> - zkopírovat URL (nebo album)\n<b>T</b> - zkopírovat text titulku\n<b>G</b> - režim galerie\n<b>I</b> - přejít na / hledat\n<b>R</b> - otočit\n<b>P</b> - otevřít nastavení\n\nVýchozí: XSOCGIRP"
+		"message": "Možná tlačítka:\n<b>X</b> - skrýt panel nástrojů\n<b>S</b> - uložit (stáhnout)\n<b>O</b> - otevřít v novém panelu/okně\n<b>C</b> - zkopírovat URL (nebo album)\n<b>T</b> - zkopírovat text titulku\n<b>I</b> - kopírovat obrázek nebo snímek videa\n<b>G</b> - režim galerie\n<b>#</b> - přejít na / hledat\n<b>R</b> - otočit\n<b>P</b> - otevřít nastavení\n\nVýchozí: XSOCTIG#RP"
 	},
 	"IGNORE_ELEMENT": {
 		"message": "Ignorovat prvek..."
@@ -630,7 +630,7 @@
 		"message": "Generál"
 	},
 	"RESET_CONFIRM": {
-		"message": "Obnovit všechna nastavení na výchozí?"
+		"message": "Obnovit všechna nastavení a síto na výchozí?"
 	},
 	"SIV_RULES_CNT": {
 		"message": "Celkový počet pravidel (počet aktivních)"
@@ -639,16 +639,16 @@
 		"message": "Přizpůsobit obojímu"
 	},
 	"HZ_SC_FRAMESTEP": {
-		"message": "Posunout o jeden snímek vpřed/vzad"
+		"message": "O jeden snímek zpět/vpřed"
 	},
 	"HZ_INVERTWHEEL": {
-		"message": "Invertovat směr kolečka myši (hlasitost a časová osa)"
+		"message": "Obrátit směr kolečka myši (hlasitost a časová osa)"
 	},
 	"HZ_HIDECONTROLS_TIP": {
-		"message": "<b>-1</b> — vždy skryté\n<b>0</b> — vždy viditelné\n<b>&gt;0</b> — skrýt po zadaném čase (ms)\n\nTaké viditelné při pozastavení a podržení mezerníku. Přepínání přes Shift+Mezerník."
+		"message": "<b>-1</b> - vždy skryté\n<b>0</b> - vždy viditelné\n<b>&gt;0</b> - skrýt po zadané době (ms)\n\nTaké viditelné při pozastavení a při podržení mezerníku. Lze přepínat pomocí Shift+Space."
 	},
 	"HZ_SC_CLEAR": {
-		"message": "to clear a focused hotkey on this page"
+		"message": "pro vymazání aktivní klávesové zkratky na této stránce"
 	},
 	"HZ_SAVEDIR": {
 		"message": "Složka v Downloads pro uložení"
@@ -720,7 +720,7 @@
 		"message": "Všechna pravidla"
 	},
 	"SEARCH_TIP": {
-		"message": "Lze použít regulární výrazy.\nZakončete jednou mezerou pro vyhledávání také v poznámkách.\nZakončete dvěma mezerami pro vyhledávání ve všech polích.\nZadejte číslo pro vyhledání pravidla podle indexu."
+		"message": "Lze použít regulární výrazy.\nZakončete jednou mezerou pro vyhledávání také v poznámkách.\nZakončete dvěma mezerami pro vyhledávání ve všech polích.\nZadejte číslo pro vyhledání pravidla podle indexu.\nZačněte s <b>!</b> pro invertování vyhledávání."
 	},
 	"HZ_MEDIAVOLORIENT": {
 		"message": "Orientace ovládání hlasitosti"
@@ -730,5 +730,35 @@
 	},
 	"HZ_MEDIAVOLORIENT_HORIZONTAL": {
 		"message": "Vodorovná"
+	},
+	"COPY_CAPTION_DONE": {
+		"message": "Text titulku zkopírován"
+	},
+	"COPY_IMG": {
+		"message": "Kopírovat obrázek"
+	},
+	"COPY_IMG_DONE": {
+		"message": "Obrázek zkopírován"
+	},
+	"COPY_IMG_FAIL": {
+		"message": "Kopírování obrázku se nezdařilo"
+	},
+	"COPY_IMG_START": {
+		"message": "Kopírování obrázku..."
+	},
+	"COPY_URLS_DONE": {
+		"message": "Všechny adresy URL byly zkopírovány"
+	},
+	"COPY_URL_DONE": {
+		"message": "Adresa URL byla zkopírována"
+	},
+	"DOWNLOAD_DONE": {
+		"message": "Stahování dokončeno"
+	},
+	"DOWNLOAD_START": {
+		"message": "Stahování..."
+	},
+	"SC_COPY_IMG": {
+		"message": "zkopírujte snímek nebo snímek videa do schránky"
 	}
 }

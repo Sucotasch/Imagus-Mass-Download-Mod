@@ -45,7 +45,7 @@
 		"message": "Incorrect formaat!"
 	},
 	"BUTTON_RESET": {
-		"message": "Instellingen resetten"
+		"message": "Alles resetten"
 	},
 	"BUTTON_SAVE": {
 		"message": "Opslaan"
@@ -417,10 +417,10 @@
 		"message": "ingedrukt houden"
 	},
 	"HZ_SC_SAVE": {
-		"message": "Sla pop-up content op"
+		"message": "sla pop-up content op"
 	},
 	"HZ_SC_COPY": {
-		"message": "Kopieër URL, of dubbel-klik om onderschrift te kopieëren."
+		"message": "URL kopiëren (tweemaal drukken om de bijschrifttekst te kopiëren)"
 	},
 	"SIV_CACHERES": {
 		"message": "Cache opgeloste content"
@@ -546,7 +546,7 @@
 		"message": "Ga naar / Zoeken"
 	},
 	"GRNT_ELEMENT": {
-		"message": "Regels voor afbeeldingen/links:"
+		"message": "Regels voor afbeeldingen/links (element negeren):"
 	},
 	"GRNT_WEBSITE": {
 		"message": "Websiteregels:"
@@ -564,7 +564,7 @@
 		"message": "Knoppen op de werkbalk"
 	},
 	"HZ_HIDECONTROLSDELAY": {
-		"message": "Besturingselementen verbergen na (ms, 0 = altijd zichtbaar)"
+		"message": "Bedieningselementen verbergen zich daarna"
 	},
 	"HZ_MEDIA": {
 		"message": "Media"
@@ -582,7 +582,7 @@
 		"message": "Nooit een lus maken"
 	},
 	"HZ_TOOLBAR_BTNS_TIP": {
-		"message": "Mogelijke knoppen:\n<b>X</b> - werkbalk verbergen\n<b>S</b> - opslaan (downloaden)\n<b>O</b> - openen in nieuw tabblad/venster\n<b>C</b> - URL (of album) kopiëren\n<b>T</b> - bijschrifttekst kopiëren\n<b>G</b> - galerijmodus\n<b>I</b> - ga naar / zoeken\n<b>R</b> - roteren\n<b>P</b> - voorkeuren openen\n\nStandaard: XSOCGIRP"
+		"message": "Mogelijke knoppen:\n<b>X</b> - werkbalk verbergen\n<b>S</b> - opslaan (downloaden)\n<b>O</b> - openen in nieuw tabblad/venster\n<b>C</b> - URL (of album) kopiëren\n<b>T</b> - bijschrifttekst kopiëren\n<b>I</b> - afbeelding of videoframe kopiëren\n<b>G</b> - galerijmodus\n<b>#</b> - ga naar / zoeken\n<b>R</b> - roteren\n<b>P</b> - voorkeuren openen\n\nStandaard: XSOCTIG#RP"
 	},
 	"IGNORE_ELEMENT": {
 		"message": "Element negeren..."
@@ -630,7 +630,7 @@
 		"message": "Algemeen"
 	},
 	"RESET_CONFIRM": {
-		"message": "Alle instellingen terugzetten naar standaard?"
+		"message": "Alle instellingen resetten en naar standaard zeven?"
 	},
 	"SIV_RULES_CNT": {
 		"message": "Totaal aantal regels (aantal actieve regels)"
@@ -639,16 +639,16 @@
 		"message": "Aan beide aanpassen"
 	},
 	"HZ_SC_FRAMESTEP": {
-		"message": "Een frame vooruit/achteruit springen"
+		"message": "Eén frame achteruit/vooruit"
 	},
 	"HZ_INVERTWHEEL": {
-		"message": "Muiswielrichting omkeren (volume en tijdlijn)"
+		"message": "Richting van het muiswiel omkeren (volume en tijdlijn)"
 	},
 	"HZ_HIDECONTROLS_TIP": {
-		"message": "<b>-1</b> — altijd verborgen\n<b>0</b> — altijd zichtbaar\n<b>&gt;0</b> — verbergen na opgegeven tijd (ms)\n\nOok zichtbaar bij pauze en vasthouden van Spatie. Wisselen via Shift+Spatie."
+		"message": "<b>-1</b> - altijd verborgen\n<b>0</b> - altijd zichtbaar\n<b>&gt;0</b> - verbergen na de opgegeven tijd (ms)\n\nOok zichtbaar tijdens pauzeren en wanneer de spatiebalk wordt ingedrukt gehouden. Kan worden in- of uitgeschakeld met Shift+Spatie."
 	},
 	"HZ_SC_CLEAR": {
-		"message": "to clear a focused hotkey on this page"
+		"message": "om een ​​gerichte sneltoets op deze pagina te wissen"
 	},
 	"HZ_SAVEDIR": {
 		"message": "Map in Downloads om op te slaan"
@@ -720,7 +720,7 @@
 		"message": "Alle regels"
 	},
 	"SEARCH_TIP": {
-		"message": "Reguliere expressies kunnen worden gebruikt.\nEindig met één spatie om ook in notities te zoeken.\nEindig met twee spaties om in alle velden te zoeken.\nVoer een nummer in om een regel op index te vinden."
+		"message": "Reguliere expressies kunnen worden gebruikt.\nEindig met één spatie om ook in notities te zoeken.\nEindig met twee spaties om in alle velden te zoeken.\nVoer een nummer in om een regel op index te vinden.\nBegin met <b>!</b> om de zoekopdracht om te keren."
 	},
 	"HZ_MEDIAVOLORIENT": {
 		"message": "Oriëntatie van de volumeregeling"
@@ -730,5 +730,35 @@
 	},
 	"HZ_MEDIAVOLORIENT_HORIZONTAL": {
 		"message": "Horizontaal"
+	},
+	"COPY_CAPTION_DONE": {
+		"message": "Onderschrifttekst gekopieerd"
+	},
+	"COPY_IMG": {
+		"message": "Kopieer afbeelding"
+	},
+	"COPY_IMG_DONE": {
+		"message": "Afbeelding gekopieerd"
+	},
+	"COPY_IMG_FAIL": {
+		"message": "Kopiëren van afbeelding mislukt"
+	},
+	"COPY_IMG_START": {
+		"message": "Afbeelding kopiëren..."
+	},
+	"COPY_URLS_DONE": {
+		"message": "Alle URL's gekopieerd"
+	},
+	"COPY_URL_DONE": {
+		"message": "URL gekopieerd"
+	},
+	"DOWNLOAD_DONE": {
+		"message": "Downloaden voltooid"
+	},
+	"DOWNLOAD_START": {
+		"message": "Downloaden..."
+	},
+	"SC_COPY_IMG": {
+		"message": "kopieer afbeelding of videoframe naar klembord"
 	}
 }

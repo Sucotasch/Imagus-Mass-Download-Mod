@@ -45,7 +45,7 @@
 		"message": "Format invalide !"
 	},
 	"BUTTON_RESET": {
-		"message": "Réinitialiser les paramètres"
+		"message": "Tout réinitialiser"
 	},
 	"BUTTON_SAVE": {
 		"message": "Sauvegarder"
@@ -417,10 +417,10 @@
 		"message": "clic prolongé"
 	},
 	"HZ_SC_SAVE": {
-		"message": "Enregistrer le contenu de l'aperçu"
+		"message": "enregistrer le contenu de l'aperçu"
 	},
 	"HZ_SC_COPY": {
-		"message": "Copier l'URL, ou appuyer deux fois pour copier la légende"
+		"message": "copier l'URL (appuyer deux fois pour copier le texte de la légende)"
 	},
 	"SIV_CACHERES": {
 		"message": "Mettre le contenu traité dans le cache"
@@ -546,7 +546,7 @@
 		"message": "Aller à / Rechercher"
 	},
 	"GRNT_ELEMENT": {
-		"message": "Règles d'image/lien :"
+		"message": "Règles d'image/lien (ignorer l'élément) :"
 	},
 	"GRNT_WEBSITE": {
 		"message": "Règles du site :"
@@ -564,7 +564,7 @@
 		"message": "Boutons de la barre d'outils"
 	},
 	"HZ_HIDECONTROLSDELAY": {
-		"message": "Les contrôles se cachent après (ms, 0 = toujours visible)"
+		"message": "Les contrôles se cachent après"
 	},
 	"HZ_MEDIA": {
 		"message": "Médias"
@@ -582,7 +582,7 @@
 		"message": "Ne jamais boucler"
 	},
 	"HZ_TOOLBAR_BTNS_TIP": {
-		"message": "Boutons possibles :\n<b>X</b> - masquer la barre d'outils\n<b>S</b> - enregistrer (télécharger)\n<b>O</b> - ouvrir dans un nouvel onglet/fenêtre\n<b>C</b> - copier l'URL (ou l'album)\n<b>T</b> - copier le texte de la légende\n<b>G</b> - mode galerie\n<b>I</b> - aller à / rechercher\n<b>R</b> - faire pivoter\n<b>P</b> - ouvrir les préférences\n\nPar défaut : XSOCGIRP"
+		"message": "Boutons possibles :\n<b>X</b> - masquer la barre d'outils\n<b>S</b> - enregistrer (télécharger)\n<b>O</b> - ouvrir dans un nouvel onglet/fenêtre\n<b>C</b> - copier l'URL (ou l'album)\n<b>T</b> - copier le texte de la légende\n<b>I</b> - copier une image ou une image vidéo\n<b>G</b> - mode galerie\n<b>#</b> - aller à / rechercher\n<b>R</b> - faire pivoter\n<b>P</b> - ouvrir les préférences\n\nPar défaut : XSOCTIG#RP"
 	},
 	"IGNORE_ELEMENT": {
 		"message": "Ignorer l'élément..."
@@ -630,7 +630,7 @@
 		"message": "Général"
 	},
 	"RESET_CONFIRM": {
-		"message": "Réinitialiser tous les paramètres par défaut ?"
+		"message": "Réinitialiser tous les paramètres et filtrer par défaut ?"
 	},
 	"SIV_RULES_CNT": {
 		"message": "Nombre total de règles (nombre de règles actives)"
@@ -639,16 +639,16 @@
 		"message": "Ajuster aux deux"
 	},
 	"HZ_SC_FRAMESTEP": {
-		"message": "Avancer/reculer d'une image"
+		"message": "Reculer/avancer d’une image"
 	},
 	"HZ_INVERTWHEEL": {
-		"message": "Inverser la direction de la molette (volume et chronologie)"
+		"message": "Inverser le sens de la molette de la souris (volume et barre de lecture)"
 	},
 	"HZ_HIDECONTROLS_TIP": {
-		"message": "<b>-1</b> — toujours masqué\n<b>0</b> — toujours visible\n<b>&gt;0</b> — masquer après le temps spécifié (ms)\n\nAussi visible en pause et lors de la maintenance de la barre d'espace. Basculer via Maj+Espace."
+		"message": "<b>-1</b> - toujours masqué\n<b>0</b> - toujours visible\n<b>&gt;0</b> - masquer après le délai spécifié (ms)\n\nÉgalement visible lorsque la lecture est en pause et lorsque la barre d'espace est maintenue enfoncée. Peut être activé ou désactivé avec Maj+Espace."
 	},
 	"HZ_SC_CLEAR": {
-		"message": "to clear a focused hotkey on this page"
+		"message": "pour effacer un raccourci clavier ciblé sur cette page"
 	},
 	"HZ_SAVEDIR": {
 		"message": "Dossier dans Téléchargements pour enregistrer"
@@ -720,7 +720,7 @@
 		"message": "Toutes les règles"
 	},
 	"SEARCH_TIP": {
-		"message": "Les expressions régulières peuvent être utilisées.\nTerminez par un espace pour rechercher également dans les notes.\nTerminez par deux espaces pour rechercher dans tous les champs.\nEntrez un numéro pour trouver une règle par son index."
+		"message": "Les expressions régulières peuvent être utilisées.\nTerminez par un espace pour rechercher également dans les notes.\nTerminez par deux espaces pour rechercher dans tous les champs.\nEntrez un numéro pour trouver une règle par son index.\nCommencez par <b>!</b> pour inverser la recherche."
 	},
 	"HZ_MEDIAVOLORIENT": {
 		"message": "Orientation du contrôle du volume"
@@ -730,5 +730,35 @@
 	},
 	"HZ_MEDIAVOLORIENT_HORIZONTAL": {
 		"message": "Horizontale"
+	},
+	"COPY_CAPTION_DONE": {
+		"message": "Texte de légende copié"
+	},
+	"COPY_IMG": {
+		"message": "Copier l'image"
+	},
+	"COPY_IMG_DONE": {
+		"message": "Image copiée"
+	},
+	"COPY_IMG_FAIL": {
+		"message": "Échec de la copie de l'image"
+	},
+	"COPY_IMG_START": {
+		"message": "Copie d'images..."
+	},
+	"COPY_URLS_DONE": {
+		"message": "Toutes les URL copiées"
+	},
+	"COPY_URL_DONE": {
+		"message": "URL copiée"
+	},
+	"DOWNLOAD_DONE": {
+		"message": "Téléchargement terminé"
+	},
+	"DOWNLOAD_START": {
+		"message": "Téléchargement..."
+	},
+	"SC_COPY_IMG": {
+		"message": "copier une image ou une image vidéo dans le presse-papiers"
 	}
 }

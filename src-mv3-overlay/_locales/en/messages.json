@@ -45,7 +45,7 @@
 		"message": "Invalid format!"
 	},
 	"BUTTON_RESET": {
-		"message": "Reset settings"
+		"message": "Reset all"
 	},
 	"BUTTON_SAVE": {
 		"message": "Save"
@@ -341,6 +341,9 @@
 	"PREF_EXPORT": {
 		"message": "Export settings"
 	},
+	"PREF_EXPORT_SIEVE": {
+		"message": "Include sieve rules"
+	},
 	"HZ_PRELOAD_MINIMAL": {
 		"message": "minimal"
 	},
@@ -354,7 +357,7 @@
 		"message": "Show toolbar"
 	},
 	"HZ_TOOLBAR_BTNS_TIP": {
-		"message": "Possible buttons:\n<b>X</b> - hide toolbar\n<b>S</b> - save(download)\n<b>O</b> - open in new tab/window\n<b>C</b> - Copy URL (or album)\n<b>T</b> - Copy caption text\n<b>G</b> - gallery mode\n<b>I</b> - goto/search\n<b>R</b> - rotate\n<b>P</b> - open preferences\n\nDefault: XSOCGIRP"
+		"message": "Possible buttons:\n<b>X</b> - hide toolbar\n<b>S</b> - save(download)\n<b>O</b> - open in new tab/window\n<b>C</b> - copy URL (or album)\n<b>T</b> - copy caption text\n<b>I</b> - copy image or video frame\n<b>G</b> - gallery mode\n<b>#</b> - goto/search\n<b>R</b> - rotate\n<b>P</b> - open preferences\n\nDefault: XSOCTIG#RP"
 	},
 	"HZ_FZTOOLBAR_BTNS": {
 		"message": "Toolbar buttons"
@@ -525,10 +528,10 @@
 		"message": "long-press"
 	},
 	"HZ_SC_SAVE": {
-		"message": "Save pop-up content"
+		"message": "save pop-up content"
 	},
 	"HZ_SC_COPY": {
-		"message": "Copy URL, or press twice to copy caption-text"
+		"message": "copy URL (press twice to copy the caption text)"
 	},
 	"SIV_CACHERES": {
 		"message": "Cache resolved content"
@@ -552,7 +555,7 @@
 		"message": "Website rules:"
 	},
 	"GRNT_ELEMENT": {
-		"message": "Image/Link rules:"
+		"message": "Image/Link (ignore element) rules:"
 	},
 	"IGNORE_ELEMENT": {
 		"message": "Ignore element..."
@@ -624,7 +627,7 @@
 		"message": "To continue you have to enable Developer Mode on <a href=\"#\">Extensions page</a>. Then get back here."
 	},
 	"APP_READY": {
-		"message": "Great! \"Imagus Reborn MD\" is ready now."
+		"message": "Great! \"Imagus\" is ready now."
 	},
 	"ALLOW_USER_SCRIPTS_FF": {
 		"message": "To continue you have to <a href=\"#\">allow User Scripts</a>."
@@ -639,7 +642,7 @@
 		"message": "General"
 	},
 	"RESET_CONFIRM": {
-		"message": "Reset all settings to default?"
+		"message": "Reset all settings and sieve to default?"
 	},
 	"HZ_ACTIVATION": {
 		"message": "Activation"
@@ -723,7 +726,7 @@
 		"message": "All rules"
 	},
 	"SEARCH_TIP": {
-		"message": "Regular expressions can be used.\nEnd with one space to search also in notes.\nEnd with two spaces to search in all fields.\nEnter a number to match rule by index."
+		"message": "Regular expressions can be used.\nEnd with one space to search also in notes.\nEnd with two spaces to search in all fields.\nEnter a number to match rule by index.\nStart with <b>!</b> to invert the search."
 	},
 	"HZ_MEDIAVOLORIENT": {
 		"message": "Volume control orientation"
@@ -733,5 +736,35 @@
 	},
 	"HZ_MEDIAVOLORIENT_HORIZONTAL": {
 		"message": "Horizontal"
+	},
+	"COPY_URL_DONE": {
+		"message": "URL copied"
+	},
+	"COPY_URLS_DONE": {
+		"message": "All URLs copied"
+	},
+	"SC_COPY_IMG": {
+		"message": "copy image or video frame to clipboard"
+	},
+	"COPY_IMG": {
+		"message": "Copy image"
+	},
+	"COPY_IMG_START": {
+		"message": "Image copying..."
+	},
+	"COPY_IMG_DONE": {
+		"message": "Image copied"
+	},
+	"COPY_IMG_FAIL": {
+		"message": "Image copy failed"
+	},
+	"COPY_CAPTION_DONE": {
+		"message": "Caption text copied"
+	},
+	"DOWNLOAD_START": {
+		"message": "Downloading..."
+	},
+	"DOWNLOAD_DONE": {
+		"message": "Download complete"
 	}
 }
