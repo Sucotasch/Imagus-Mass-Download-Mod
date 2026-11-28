@@ -1094,6 +1094,13 @@ chrome.downloads.onChanged.addListener(function (delta) {
         // attempt (and a second page-fetch fallback beside it).
         cleanup();
 
+        // upstream 11.14: when the retry itself is the terminal failure (the
+        // alterDownload pass already ran), the single-save sender learns it;
+        // the first failure stays silent and falls through to the retry.
+        if (msg.alterDownload && typeof msg.sendResponse === "function") {
+            msg.sendResponse({ cmd: "download_failed" });
+        }
+
         const fallBackToPageFetch = () => {
             msg.alterDownload = true;
             // Fix E (pixiv 403, 2026-09-10): a SERVER_FORBIDDEN interrupt on a
@@ -1363,7 +1370,12 @@ function mdCompileGrants(grants) {
 function mdGrantHostRule(grant) {
     if (grant._host !== undefined) return grant;
     const slash = grant.url.indexOf("/");
-    grant._host = (slash === -1 ? grant.url : grant.url.slice(0, slash)).toLowerCase();
+    const head = (slash === -1 ? grant.url : grant.url.slice(0, slash)).toLowerCase();
+    // upstream 11.14 (a62847b): toggles store the ORIGIN, so a port-site rule
+    // is "localhost:8080/" - the port must not leak into the hostname anchor.
+    const colon = head.indexOf(":");
+    grant._host = colon === -1 ? head : head.slice(0, colon);
+    grant._port = colon === -1 ? "" : head.slice(colon + 1);
     grant._path = slash === -1 ? "" : grant.url.slice(slash).toLowerCase();
     return grant;
 }
@@ -1377,10 +1389,14 @@ function mdGrantMatches(grant, url) {
     }
     const g = mdGrantHostRule(grant);
     if (!g._host) return url.indexOf(grant.url) > -1; // degenerate rule ("/path") — legacy behaviour
-    let host = "";
-    try { host = new URL(url).hostname.toLowerCase(); } catch (e) { return false; }
-    return (host === g._host || host.endsWith("." + g._host)) &&
-           (!g._path || url.toLowerCase().includes(g._path));
+    let u;
+    try { u = new URL(url); } catch (e) { return false; }
+    const host = u.hostname.toLowerCase();
+    if (!(host === g._host || host.endsWith("." + g._host))) return false;
+    // upstream 11.14: a port rule matches only that port (a no-port rule
+    // matches any port, as before).
+    if (g._port && u.port !== g._port) return false;
+    return !g._path || url.toLowerCase().includes(g._path);
 }
 
 // check if Imagus is disabled on the given URL

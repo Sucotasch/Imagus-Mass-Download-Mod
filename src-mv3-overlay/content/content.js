@@ -1576,6 +1576,13 @@
                 pageDomain,
                 linkDomain,
                 fileDomain,
+            }, function (resp) {
+                // upstream 11.14: the SW answers the single save when its
+                // chrome.downloads entry reaches a terminal state (the
+                // onChanged hook holds the original sendResponse). The USER_
+                // cancel answers {error} only - deliberately silent here.
+                if (resp && resp.cmd === "download_done") PVI.showMsg(_("DOWNLOAD_DONE"));
+                else if (resp && resp.cmd === "download_failed") PVI.showMsg(_("DOWNLOAD_FAILED"));
             });
         }
     }

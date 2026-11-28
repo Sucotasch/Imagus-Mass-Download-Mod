@@ -4011,6 +4011,15 @@ return mdGrantMatches;`)();
         `GRANTS-1: ${tree} — double-char ops stay user-authored regexes`);
     assert.strictEqual(matcher({ op: '!', url: '*' }, 'https://anything.example/'), true,
         `GRANTS-1: ${tree} — the '*' wildcard keeps matching everything`);
+    // GRANTS-PORT (2026-11-28, upstream 11.14 a62847b): toggles store the
+    // ORIGIN, so a port-site rule is "localhost:8080/" — the hostname anchor
+    // must strip the port and the port must match exactly.
+    assert.strictEqual(matcher({ op: '!', url: 'localhost:8080/' }, 'http://localhost:8080/app'), true,
+        `GRANTS-PORT: ${tree} — a port rule matches its own port`);
+    assert.strictEqual(matcher({ op: '!', url: 'localhost:8080/' }, 'http://localhost/app'), false,
+        `GRANTS-PORT: ${tree} — a port rule must not match the bare host`);
+    assert.strictEqual(matcher({ op: '!', url: 'x.com/' }, 'https://x.com:443/a'), true,
+        `GRANTS-PORT: ${tree} — a no-port rule matches any port (default-port URLs included)`);
     const grantsContent = readNorm(tree, 'content/content.js');
     assert.ok(grantsContent.includes('GRANTS-1 (2026-11-05, upstream #164)'),
         `GRANTS-1: ${tree} — isUrlIgnored must carry the host-anchor fix`);
