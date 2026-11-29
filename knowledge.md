@@ -1780,3 +1780,29 @@ it should stay open until the release, then be answered point by point and close
   ~18 s vs ~22 s, but today's lab timings are polluted: e-hentai/hath downloads fail at the host
   (the user reported network trouble), so the reliable evidence is the counters (denominator,
   group count, "all 2 candidate URLs failed" showing the fallback), not the wall clock.
+
+## 2026-11-29 — rule34 A/B: the prefilter change is REVERTED (data, not opinion)
+
+A fresh rule34 scan after `ab60754` resolved to empty groups; the prefilter was the suspect. The old
+release cannot be launched in the lab (`Port is not defined` — its userScripts registration under the
+persistent profile), so the comparison toggled the prefilter on the current build with **every other
+change of the day active** (sendNow, poll, hover-off, banner, resolver). All runs: one worker
+generation before and after — no worker death.
+
+| variant | candidates | groups | empty groups | files | failed | sample+original pairs | walk |
+|---|---|---|---|---|---|---|---|
+| old prefilter (release element set), run 1 | 454 | 82 | 16 | **34** | 6 | 18 | 19.7 s |
+| old prefilter, run 2 | 386 | 82 | 26 | **37** | 0 | 0 | 19.9 s |
+| old prefilter + page retry | 292 | 81 | 24 | **34** | 6 | 21 | 19.7 s |
+| new prefilter (`ab60754`) | 42–48 | 41–47 | ~40 | **0–5** | — | 0 | 9–13 s |
+| new + page-context retry (same-origin XHR, one per empty answer) | 44 | 43 | 27 | **12** | 0 | 0 | 10.8 s |
+| new + 450 ms page pacing + retry | 61 | 60 | 42 | **12** | 2 | 0 | 20.5 s |
+| media-only prefilter (own image, drop nav) | 42 | 41 | 25 | **11** | 0 | 0 | 10.3 s |
+
+**Decision: `ab60754` reverted (`a1cd867`); the page-context retry prototype is not kept.** It does not
+recover the reliability (12 of 43) and adds a request per empty page. Why exactly the old element set
+works — duplicate attempts per post vs the related-post links among the nav anchors vs its natural
+pacing — is **not isolated yet**; the media-only variant shows it is not simply "keep the thumbnails".
+A dedicated design is required, not another quick patch. The rule34 page-fetch challenge itself is
+still an open issue (the worker's cookieless copy of the post page), and the old element set works
+around it by accident, not by design.
