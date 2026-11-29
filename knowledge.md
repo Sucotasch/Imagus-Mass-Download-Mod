@@ -1780,3 +1780,24 @@ it should stay open until the release, then be answered point by point and close
   ~18 s vs ~22 s, but today's lab timings are polluted: e-hentai/hath downloads fail at the host
   (the user reported network trouble), so the reliable evidence is the counters (denominator,
   group count, "all 2 candidate URLs failed" showing the fallback), not the wall clock.
+
+## 2026-11-29 — rule34.xxx on the current build (4 fresh scans + hover)
+
+* **Worker death: NOT reproduced.** Every run started and ended in worker generation 1
+  (`mdWorkerStarts`/`mdGenerationEnds`), no abrupt ends. The historical deaths were intermittent and in
+  much longer sessions; a 25–30 s rule34 scan does not trigger it today.
+* **Prefilter defect found and fixed.** `find(..., srcOnly)` returned the element's bare href after
+  the rule loop, so every navigation/filter/ad anchor became a walk candidate; the walk then ran the
+  full find on it and counted it unresolved. Rule34 listing: **765 candidates → 42** after the fix;
+  e-hentai gallery page 92 → 36 with the same found items (33 direct + 20 groups vs 34 + 20). Lock
+  `the mass prefilter rejects bare navigation links`, G35.
+* **Variants behave.** Post groups carry `['#hd','sample']`; validation picks one; in the runs that
+  resolved, 0 sample+original duplicate pairs and 7–12 samples only where the HD failed.
+* **OPEN BLOCKER (not fixed): fresh rule34 scans intermittently resolve to EMPTY groups.** The
+  worker's page fetch for a post URL comes back as a Cloudflare-challenged page; the rule's
+  og:image/sample regexes find nothing and the group is `["",""]` → no download. Evidence: a run logged
+  `[r34-groups] 47 {"urls":["",""]}` + `[r34-pick] n:0 no-candidates` and 0 rows; another resolved the
+  first 5 posts to real URLs and left 46 empty. A hover of a post DID show the full image, so the page
+  is reachable — the burst of cookieless worker fetches is what gets challenged. Next: a page-context
+  fetch fallback (credentials + referer, one retry) when a page-rule answer is empty, then re-run
+  rule34 for 42/42.

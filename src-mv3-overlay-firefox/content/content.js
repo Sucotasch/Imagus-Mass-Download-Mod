@@ -2849,7 +2849,14 @@
             }
 
             const urlToIgnore = URL || ret;
-            if (srcOnly) return urlToIgnore;
+            // No rule matched. The bare href is NOT a resolvable target: the
+            // full walk would follow it and come back empty. Returning it here
+            // made the mass prefilter accept every navigation/filter/ad link —
+            // measured on a rule34 listing: 677 of 765 "candidates" produced
+            // nothing and burned the whole walk. Only an element that carries
+            // its own media (a nested <img> src or a background-image) stays a
+            // candidate; rule matches returned earlier, above.
+            if (srcOnly) return (imgs && (imgs.imgSRC || imgs.imgBG)) ? urlToIgnore : false;
             if (isUrlIgnored(urlToIgnore)) return false;
 
             if (rule && rule.loop && typeof ret === "string" && rule.loop & (use_img ? 2 : 1)) {
