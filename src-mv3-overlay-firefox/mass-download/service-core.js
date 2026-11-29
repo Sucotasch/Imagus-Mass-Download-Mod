@@ -617,6 +617,13 @@ function handleDownloadMass(msg, sender) {
     // canceled by the filter guards. Only handleOpenDownloadProgress (session
     // start) and handleRetryDownload (explicit user action) may set it.
     ensureSessionKeepalive();
+    // A lazy album page resolves to the rule's variant pair, so the page hands
+    // us the preferred rendition AND the other one as a fallback: the normal
+    // URL usually works while a '#' original may need a login. The group path
+    // validates before queueing; this path relies on the download's own
+    // advanceToNextCandidate chain, so the payload is sanitized here (it comes
+    // from a page) and capped.
+    const candidates = mdNormalizeCandidates(msg.candidates);
     filterQueue.push({
         url: ensureAbsoluteUrl(msg.url),
         referer: msg.referer,
@@ -625,10 +632,28 @@ function handleDownloadMass(msg, sender) {
         isHd: !!msg.isHd,
         elementInfo: msg.elementInfo || null,
         _order: ++mdPageOrder,
-        _session: sessionId
+        _session: sessionId,
+        _candidates: candidates,
+        _candidateCount: candidates.length ? candidates.length + 1 : null
     });
     processFilterQueue();
     mdSchedulePersist();
+}
+
+function mdNormalizeCandidates(raw) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    for (let i = 0; i < raw.length && out.length < 8; i++) {
+        const item = raw[i];
+        let url = typeof item === 'string' ? item : (item && typeof item.url === 'string' ? item.url : '');
+        if (!url) continue;
+        const hashHd = url.charAt(0) === '#';
+        if (hashHd) url = url.slice(1);
+        if (!/^(?:https?:)?\/\//i.test(url)) continue;
+        const isHd = item && typeof item === 'object' ? item.isHd === true : hashHd;
+        if (!out.some(function (o) { return o.url === url; })) out.push({ url, isHd });
+    }
+    return out;
 }
 
 function handleResolveGroups(msg, sender) {

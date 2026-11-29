@@ -1772,5 +1772,11 @@ it should stay open until the release, then be answered point by point and close
   unique items after dedupe with the page's thumbnails. The lab's image downloads still fail at the
   host level (`FILE_FAILED` on `/fullimg/…` and hath candidates — the same URLs a thumbnail
   produces), so the fix is proven at the resolver/item level, not by a saved file. Lock
-  `lazy album page links become walk steps`. Cost: each lazy page costs one resolve (~150–300 ms), so
-  a 500-item album extends the walk by roughly 1.5–2.5 minutes — visible in the position line.
+  `lazy album page links become walk steps`. Cost after the same-day optimisation: 20 of 53
+  album pages were already visible anchors and are now skipped (walk denominator 125 vs 142), and
+  a page's `['#hd','normal']` answer is picked here (20 groups instead of 73) with the other
+  rendition carried as a download-stage fallback (`handleDownloadMass.candidates` →
+  `_candidates`) — the `#` original can need a login while the normal URL works. Live walk end
+  ~18 s vs ~22 s, but today's lab timings are polluted: e-hentai/hath downloads fail at the host
+  (the user reported network trouble), so the reliable evidence is the counters (denominator,
+  group count, "all 2 candidate URLs failed" showing the fallback), not the wall clock.

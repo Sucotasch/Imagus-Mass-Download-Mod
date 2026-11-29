@@ -138,6 +138,23 @@
         return false;
     };
 
+    // A lazy album PAGE resolves to the rule's own variant pair
+    // ['#<hd>', '<normal>'] — the same picture in two renditions, not two
+    // different candidates. Picking it here (like PVI.set does) keeps the
+    // item out of the worker's group validation: the old non-lazy sieve
+    // returned the normal url directly and paid no validation at all.
+    var _mdPickVariant = function (urls, hiRes) {
+        if (!Array.isArray(urls) || !urls.length) return null;
+        var hd = null, first = null;
+        for (var i = 0; i < urls.length; i++) {
+            var u = urls[i];
+            if (typeof u !== 'string' || !u) continue;
+            if (u.charAt(0) === '#') { if (!hd) hd = u; }
+            else if (!first) first = u;
+        }
+        return (hiRes && hd) || first || hd || null;
+    };
+
     // === Gallery Save: select items in gallery mode + Select all / Save ===
     // Runs via setTimeout(0): PVI does not exist yet while this section
     // executes. Design notes (all consequences verified):
@@ -1066,6 +1083,9 @@
         // _mdAlbumItemNeedsResolve) — a Set so two album answers on one page
         // cannot queue the same page twice.
         mdAlbumQueued: null,
+        // The page urls already waiting in the walk (visible anchors): an
+        // album that lists them again must not resolve them a second time.
+        mdQueuedHrefs: null,
         // The element the walk is currently waiting for (see resolve(): only it
         // skips the shared hover debounce during a scan).
         mdScanResolveFor: null,
@@ -1716,6 +1736,15 @@
                 } else {
                     PVI.downloadAllQueue = filteredElements;
                     PVI.downloadAllTotal = filteredElements.length;
+                    // The visible anchors are about to be resolved by the walk
+                    // itself; an album answer naming the same page urls (on
+                    // e-hentai the thumbnails ARE the album's /s/ pages) must
+                    // not resolve them a second time.
+                    PVI.mdQueuedHrefs = new Set();
+                    filteredElements.forEach(function (qe) {
+                        var qh = qe && typeof qe.href === 'string' ? qe.href : '';
+                        if (qh) PVI.mdQueuedHrefs.add(_normalizeUrlKey(qh));
+                    });
                     PVI.downloadAllFound = 0;
                     if (PVI.downloadAllDiag) {
                         PVI.downloadAllDiag.candidates = filteredElements.length;
@@ -1928,10 +1957,14 @@
                             if (Array.isArray(aUrl)) {
                                 // [[sd, hd], cap] — variants inside one item;
                                 // pick per the hiRes preference like PVI.set
-                                const hd = aUrl.find(u => typeof u === 'string' && u[0] === '#');
-                                aUrl = (cfg.hz.hiRes && hd) || aUrl.find(u => typeof u === 'string' && u[0] !== '#') || aUrl[0];
+                                aUrl = _mdPickVariant(aUrl, cfg.hz.hiRes) || aUrl[0];
                             }
                             if (typeof aUrl !== 'string' || !aUrl) continue;
+                            // Already a visible anchor in this walk? The DOM
+                            // element resolves it anyway; resolving the album
+                            // copy too is pure latency (20 of 53 pages on an
+                            // e-hentai gallery page were exactly these).
+                            if (PVI.mdQueuedHrefs && PVI.mdQueuedHrefs.has(_normalizeUrlKey(aUrl))) continue;
                             // Lazy album item: the rule resolves this PAGE only
                             // when it is viewed, so the downloader would save
                             // HTML. Queue it as an ordinary walk step — the rule
@@ -1976,6 +2009,48 @@
                             ? `Scanning ${itemsScanned}/${PVI.downloadAllTotal} elements…`
                             : `Found ${PVI.downloadAllFound} items (album)... (${itemsScanned}/${PVI.downloadAllTotal})`, done: false });
                         setTimeout(PVI.processNextInQueue, 150);
+                        return;
+                    }
+                    // A lazy album PAGE answers with the rule's variant pair
+                    // ['#<hd>', '<normal>'] — one picture in two renditions, not
+                    // two candidates. The old non-lazy sieve returned the normal
+                    // url directly; re-creating the pair as a group cost a
+                    // worker validation round per album page (~0.38 s). Pick it
+                    // here exactly like PVI.set: normal by default, HD when the
+                    // preference asks for it.
+                    if (synthetic && Array.isArray(result) && result.length > 1
+                        && result.every(u => typeof u === 'string')
+                        && result.some(u => u.charAt(0) === '#')) {
+                        const picked = _mdPickVariant(result, cfg.hz.hiRes);
+                        if (picked) {
+                            const pIsHd = picked.charAt(0) === '#';
+                            const pUrl = _resolveUrl(picked.replace(/^#/, ''));
+                            const pKey = _normalizeUrlKey(pUrl);
+                            if (pKey && !PVI.downloadAllUniqueUrls.has(pKey)) {
+                                PVI.downloadAllUniqueUrls.add(pKey);
+                                PVI.downloadAllFound++;
+                                // The other rendition is a real fallback: a '#'
+                                // original can need a login while the normal URL
+                                // works. The group path validated both; the
+                                // download pipeline's candidate chain does the
+                                // same without a pre-fetch round.
+                                const pCands = [];
+                                for (const u of result) {
+                                    const cUrl = _resolveUrl(String(u).replace(/^#/, ''));
+                                    if (!cUrl || cUrl === pUrl) continue;
+                                    if (!/^(?:https?:)?\/\//i.test(cUrl)) continue;
+                                    pCands.push({ url: cUrl, isHd: String(u).charAt(0) === '#' });
+                                }
+                                Port.send({
+                                    cmd: 'downloadMass',
+                                    url: pUrl,
+                                    referer: window.location.href,
+                                    isHd: pIsHd,
+                                    candidates: pCands
+                                });
+                            }
+                        }
+                        setTimeout(PVI.processNextInQueue, 100);
                         return;
                     }
                     if (Array.isArray(result) && result.length > 1) {

@@ -4628,8 +4628,47 @@ return _mdAlbumItemNeedsResolve;`)({ sieve: [{ link: /^e-hentai\.org\/s\//, res:
         `ALBUM: ${tree} — a synthetic { href } has no box: the walk must not call load()`);
     assert.ok(/albumLazy\s*\?\s*`Scanning \$\{itemsScanned\}\/\$\{PVI\.downloadAllTotal\} elements…/.test(c),
         `ALBUM: ${tree} — a lazy album must not report its found count before the pages resolve`);
+
+    // Variant pair: ['#hd', 'normal'] is ONE picture. Picking it here keeps an
+    // album page out of the worker's group validation (~0.38 s per page).
+    const pick = new Function(`
+${cutVarFn(c, '_mdPickVariant')}
+return _mdPickVariant;`)();
+    assert.strictEqual(pick(['#https://h/1.png', 'https://h/2.jpg'], false), 'https://h/2.jpg',
+        `ALBUM: ${tree} — the normal rendition is the default pick`);
+    assert.strictEqual(pick(['#https://h/1.png', 'https://h/2.jpg'], true), '#https://h/1.png',
+        `ALBUM: ${tree} — hiRes picks the #rendition`);
+    assert.strictEqual(pick(['https://h/a.jpg', 'https://h/b.jpg'], true), 'https://h/a.jpg',
+        `ALBUM: ${tree} — a real group keeps its first candidate (no #marker)`);
+    assert.strictEqual(pick([], false), null,
+        `ALBUM: ${tree} — an empty list has no pick`);
+
+    assert.ok(/PVI\.mdQueuedHrefs = new Set\(\);/.test(c)
+        && /PVI\.mdQueuedHrefs\.has\(_normalizeUrlKey\(aUrl\)\)/.test(c),
+        `ALBUM: ${tree} — an album page already visible as a walk anchor must be skipped`);
+    assert.ok(/synthetic && Array\.isArray\(result\)/.test(c)
+        && /_mdPickVariant\(result, cfg\.hz\.hiRes\)/.test(c),
+        `ALBUM: ${tree} — a synthetic album page's variant pair is one item, not a validation group`);
+    assert.ok(/candidates: pCands/.test(c),
+        `ALBUM: ${tree} — the other rendition must travel with the pick as a fallback`);
+
+    const core = readNorm(tree, 'mass-download/service-core.js');
+    const normCands = new Function(`
+${cutFnFrom(core, 'mdNormalizeCandidates')}
+return mdNormalizeCandidates;`)();
+    assert.deepStrictEqual(
+        normCands([{ url: '#https://a/1.png', isHd: true }, { url: 'https://a/2.jpg' }, 'https://a/2.jpg', 'javascript:x']),
+        [{ url: 'https://a/1.png', isHd: true }, { url: 'https://a/2.jpg', isHd: false }],
+        `ALBUM: ${tree} — the fallback payload is stripped, deduped and limited to http(s)`);
+    assert.deepStrictEqual(normCands('nope'), [],
+        `ALBUM: ${tree} — a non-array fallback is ignored`);
+    assert.strictEqual(normCands(Array.from({ length: 12 }, (_, i) => ({ url: 'https://a/' + i }))).length, 8,
+        `ALBUM: ${tree} — the fallback list is capped`);
+    assert.ok(/_candidates: candidates/.test(core) && /_candidateCount: candidates\.length/.test(core),
+        `ALBUM: ${tree} — handleDownloadMass must queue the fallback chain for the download stage`);
 }
 console.log('md-unit-smoke: lazy album page links become walk steps (both trees)');
+console.log('md-unit-smoke: a lazy album pick carries its other rendition as a fallback (both trees)');
 
 console.log('md-unit-smoke: post-11.14 fix locks hold (single-save routing, grants parity, walkStatus key, resizeMode, urlHost, toast host, dead-reply removal)');
 
