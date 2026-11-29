@@ -328,6 +328,7 @@ var load = function () {
             fld_type = fld.getAttribute("type") || "text";
             if (fld.type !== fld_type) fld_type = fld.type;
             if (fld_type === "checkbox") fld.checked = fld.defChecked = !!prefs[pref[0]][pref[1]];
+            else if (fld_type === "radio") fld.checked = fld.defChecked = String(prefs[pref[0]][pref[1]]) === fld.value;
             else {
                 fld.value = fld.defValue = prefs[pref[0]][pref[1]];
                 if (fld_type === "range") {
@@ -422,6 +423,7 @@ var save = async function () {
         } else if (prefs[pref[0]]) {
             fldType = fld.getAttribute("type");
             if (fldType === "checkbox") prefs[pref[0]][pref[1]] = fld.checked;
+            else if (fldType === "radio") { if (fld.checked) prefs[pref[0]][pref[1]] = fld.value; }
             else if (fldType === "range" || fldType === "number" || fld.classList.contains("number")) {
                 let val = parseFloat(fld.value);
                 if (isNaN(val)) val = parseFloat(fld.defaultValue) || 0;
@@ -884,3 +886,17 @@ function showErrorMsg(error) {
     }
     msg.style.display = "block";
 }
+
+// Keep the album-mode radios in step with the popup's select: both write the
+// same da.albumMode pref, and the popup's save reaches chrome.storage.local.
+try {
+    chrome.storage.onChanged.addListener(function (changes, area) {
+        if (area !== "local" || !changes.da) return;
+        let next = changes.da.newValue;
+        try { if (typeof next === "string") next = JSON.parse(next); } catch (_) { return; }
+        if (!next || typeof next.albumMode !== "string") return;
+        document.querySelectorAll('input[name="da_albumMode"]').forEach(function (r) {
+            r.checked = r.value === next.albumMode;
+        });
+    });
+} catch (_) { /* the options page still loads the pref on open */ }

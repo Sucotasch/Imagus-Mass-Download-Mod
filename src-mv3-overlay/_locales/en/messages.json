@@ -719,6 +719,33 @@
 	"DA_MAX_PROGRESS_RECORDS": {
 		"message": "Max Progress Records"
 	},
+	"DA_ALBUM_MODE": {
+		"message": "Album expansion"
+	},
+	"DA_ALBUM_MODE_VISIBLE": {
+		"message": "Visible only"
+	},
+	"DA_ALBUM_MODE_VISIBLE_HINT": {
+		"message": "Scans only the elements on this page. Fastest; albums and their other pages are not expanded."
+	},
+	"DA_ALBUM_MODE_CURRENT": {
+		"message": "Current gallery"
+	},
+	"DA_ALBUM_MODE_CURRENT_HINT": {
+		"message": "Expands the album of the gallery you are viewing, including all its pages. Links to other galleries (front page, listings) are ignored. Recommended."
+	},
+	"DA_ALBUM_MODE_ALL": {
+		"message": "All albums on this page"
+	},
+	"DA_ALBUM_MODE_ALL_HINT": {
+		"message": "Expands every album on the page, including other galleries and scroll-loaded pages. Can queue thousands of images; you can stop the scan anytime."
+	},
+	"DA_ALBUM_MODE_NOTE": {
+		"message": "Hover albums and Gallery Save always use the full album; this setting affects the mass scan only."
+	},
+	"DA_ALBUM_MODE_NEXT_SCAN": {
+		"message": "Applies to the next scan while one is running."
+	},
 	"COPY_URL": {
 		"message": "Copy URL\nDouble click: copy whole album"
 	},

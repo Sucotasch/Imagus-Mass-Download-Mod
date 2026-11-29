@@ -103,6 +103,14 @@ Adding an item: give it a stable ID (`MAIN-xx` / `RES-xx`), a **symptom** (what 
 Оптимизация: уже видимые ссылки не резолвятся повторно (125 элементов вместо 142), пара
 `['#hd','normal']` идёт одним элементом с fallback-кандидатом (20 групп вместо 73).
 
+**Режимы альбомов — 2026-11-29 (`Docs/PLAN_ALBUM_MODE_2026-11-29.md`).** `da.albumMode`
+(`visible` / `current` / `all`, дефолт `current`): только видимые элементы, альбом текущей
+галереи (тот же pathname) или все альбомы страницы. Options — radio-карточки с описаниями,
+popup — select под «Download All Media», один pref с live-синком. Альбомные страницы идут
+отдельной фазой «Expanding albums N/M…» после видимого walk (вкладка всё ещё нужна), без
+глобальных капов; ховер и Gallery Save не затронуты. Гейты G36–G42, живые стенды: галерея
+visible 21 / current 54, фронт current 159 / all 328, rule34 без изменений.
+
 ---
 
 ## Where the plan stands — 2026-11-05

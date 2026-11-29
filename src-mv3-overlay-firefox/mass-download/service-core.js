@@ -715,7 +715,7 @@ function handleScanDiagnostics(msg) {
     const d = msg.diag;
     const content = { endPhase: typeof d.endPhase === 'string' ? d.endPhase : null };
     ['elements', 'candidates', 'prefiltered', 'covered', 'unresolved', 'timeouts',
-        'albums', 'groups', 'tCollectMs', 'tPrefilterMs', 'tWalkMs', 'totalMs'].forEach(function (k) {
+        'albums', 'groups', 'albumItems', 'tCollectMs', 'tPrefilterMs', 'tWalkMs', 'tAlbumMs', 'totalMs'].forEach(function (k) {
         const raw = d[k];
         // Explicit null/''/undefined mean "never measured" — NOT zero. Printing 0
         // there would be a fact we do not have (Number(null) is 0!).

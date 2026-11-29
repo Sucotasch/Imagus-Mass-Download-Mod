@@ -600,6 +600,15 @@ function handleMessage(message, sender, sendResponse) {
         case "savePrefs":
             updatePrefs(msg.prefs, function (err) {
                 context.postMessage(err ? { error: err.message || String(err) } : {});
+                // The album mode is read by the content at scan start; a popup
+                // change must reach open tabs without a page reload.
+                if (!err && msg.prefs && msg.prefs.da && typeof msg.prefs.da.albumMode === "string") {
+                    chrome.tabs.query({ url: "<all_urls>" }).then(function (tabs) {
+                        tabs.forEach(function (tab) {
+                            chrome.tabs.sendMessage(tab.id, { cmd: "prefsChanged", da: { albumMode: msg.prefs.da.albumMode } }).catch(function () { });
+                        });
+                    }).catch(function () { });
+                }
             }).catch(function (e) {
                 context.postMessage({ error: (e && e.message) || "Save failed" });
             });

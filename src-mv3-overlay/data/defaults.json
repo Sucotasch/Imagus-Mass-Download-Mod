@@ -111,6 +111,7 @@
 		"excludedKeywords": "ad, banner, icon, logo, avatar, profile, user",
 		"downloadOnUnknown": true,
 		"resolutionTimeout": 8,
+		"albumMode": "current",
 		"showProgressTab": true,
 		"maxProgressRecords": 100
 	},

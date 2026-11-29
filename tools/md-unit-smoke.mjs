@@ -4619,8 +4619,8 @@ return _mdAlbumItemNeedsResolve;`)({ sieve: [{ link: /^e-hentai\.org\/s\//, res:
     assert.strictEqual(needs('https://other.example/page/1'), false,
         `ALBUM: ${tree} — no matching rule means no extra resolve`);
     assert.ok(/if \(_mdAlbumItemNeedsResolve\(aUrl\)\) \{/.test(c)
-        && /PVI\.downloadAllQueue\.push\(\{ href: aUrl \}\);/.test(c),
-        `ALBUM: ${tree} — the album branch must queue the page as a walk step`);
+        && /PVI\.mdAlbumQueue\.push\(\{ href: aUrl \}\);/.test(c),
+        `ALBUM: ${tree} — the album branch must queue the page for the album phase`);
     assert.ok(/PVI\.mdAlbumQueued = new Set\(\);/.test(c)
         && /PVI\.mdAlbumQueued\.has\(aUrl\)/.test(c),
         `ALBUM: ${tree} — a page shared by two album answers is queued once`);
@@ -4685,6 +4685,77 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         `RETRY: ${tree} — the measured retry delay is 200 ms`);
 }
 console.log('md-unit-smoke: the mass walk retries an empty page link once (200 ms)');
+
+// --- Album expansion mode: pref, predicate and both UI surfaces --------------
+// da.albumMode (visible/current/all, default current) must exist in the
+// defaults, in the options radios and in the popup select, and the content's
+// predicate must implement the same-path "current gallery" contract.
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const defs = JSON.parse(readFileSync(join(repoRoot, tree, 'data/defaults.json'), 'utf8'));
+    assert.strictEqual(defs.da.albumMode, 'current',
+        `ALBUM-MODE: ${tree} — the default is Current gallery`);
+    const opts = readFileSync(join(repoRoot, tree, 'options/options.html'), 'utf8');
+    for (const v of ['visible', 'current', 'all']) {
+        assert.ok(opts.includes(`name="da_albumMode" value="${v}"`),
+            `ALBUM-MODE: ${tree} — the options radio ${v} is missing`);
+    }
+    assert.ok(/DA_ALBUM_MODE_NOTE/.test(opts), `ALBUM-MODE: ${tree} — the hover/Save note is missing`);
+    const pop = readFileSync(join(repoRoot, tree, 'options/popup.html'), 'utf8');
+    assert.ok(/<select id="albumMode">/.test(pop) && pop.includes('value="visible"')
+        && pop.includes('value="current"') && pop.includes('value="all"'),
+        `ALBUM-MODE: ${tree} — the popup select must offer all three modes`);
+    const c = readNorm(tree, 'content/content.js');
+    const allows = new Function(`
+${cutVarFn(c, '_mdAlbumModeAllows')}
+return _mdAlbumModeAllows;`)();
+    const page = 'https://e-hentai.org/g/1/abc/';
+    assert.strictEqual(allows('visible', 'https://e-hentai.org/g/1/abc/', page), false,
+        `ALBUM-MODE: ${tree} — Visible only expands no album`);
+    assert.strictEqual(allows('current', 'https://e-hentai.org/g/1/abc/?p=3', page), true,
+        `ALBUM-MODE: ${tree} — Current gallery expands the page's own album (pagination ignored)`);
+    assert.strictEqual(allows('current', 'https://e-hentai.org/g/2/def/', page), false,
+        `ALBUM-MODE: ${tree} — Current gallery ignores another gallery's album`);
+    assert.strictEqual(allows('current', 'https://e-hentai.org/g/1/abc/', 'https://e-hentai.org/'), false,
+        `ALBUM-MODE: ${tree} — a front page does not expand linked galleries`);
+    assert.strictEqual(allows('current', 'https://other.example/g/1/abc/', page), false,
+        `ALBUM-MODE: ${tree} — a cross-origin album is not the page's own`);
+    assert.strictEqual(allows('all', 'https://e-hentai.org/g/2/def/', page), true,
+        `ALBUM-MODE: ${tree} — All albums expands everything`);
+    assert.strictEqual(allows('nonsense', 'https://e-hentai.org/g/1/abc/', page), false,
+        `ALBUM-MODE: ${tree} — an unknown mode fails closed`);
+    assert.strictEqual(allows('current', null, page), false,
+        `ALBUM-MODE: ${tree} — a missing album url fails closed`);
+}
+console.log('md-unit-smoke: album expansion mode is wired end to end');
+console.log('md-unit-smoke: album expansion mode predicate holds');
+
+// --- Album expansion is its own phase; the mode is one live pref ------------
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const c = readNorm(tree, 'content/content.js');
+    assert.ok(/PVI\.downloadAllQueue = PVI\.mdAlbumQueue;/.test(c)
+        && /PVI\.mdAlbumTotal = PVI\.downloadAllQueue\.length;/.test(c),
+        `ALBUM-PHASE: ${tree} — the album queue becomes its own phase after the walk`);
+    assert.ok(/Expanding albums 0\/\$\{PVI\.mdAlbumTotal\}…/.test(c)
+        && /Expanding albums \$\{itemsScanned\}\/\$\{PVI\.mdAlbumTotal\}…/.test(c),
+        `ALBUM-PHASE: ${tree} — the album phase has its own visible counter`);
+    assert.ok(/PVI\.mdAlbumQueue = \[\];/.test(c) && /PVI\.mdAlbumPhase = false;/.test(c),
+        `ALBUM-PHASE: ${tree} — the phase and its queue are reset per scan/cancel`);
+    const optsJs = readFileSync(join(repoRoot, tree, 'options/options.js'), 'utf8');
+    assert.ok(/chrome\.storage\.onChanged\.addListener/.test(optsJs) && /da_albumMode/.test(optsJs),
+        `ALBUM-PHASE: ${tree} — options radios follow the shared pref live`);
+    const popJs = readFileSync(join(repoRoot, tree, 'options/popup.js'), 'utf8');
+    assert.ok(/albumMode/.test(popJs) && /savePrefs/.test(popJs),
+        `ALBUM-PHASE: ${tree} — the popup select saves the same pref`);
+    assert.ok(/typeof da === 'string'/.test(popJs) && /JSON\.parse\(da\)/.test(popJs),
+        `ALBUM-PHASE: ${tree} — the popup parses the JSON-string prefs in chrome.storage.local`);
+    assert.ok(/typeof next === "string"/.test(optsJs) && /JSON\.parse\(next\)/.test(optsJs),
+        `ALBUM-PHASE: ${tree} — the options storage listener parses the JSON-string prefs`);
+    assert.ok(/getDownloadStatus/.test(popJs) && /albumNextScan/.test(popJs),
+        `ALBUM-PHASE: ${tree} — the popup says a change applies to the next scan`);
+    assert.ok(/d\.cmd === ["']prefsChanged["']/.test(c),
+        `ALBUM-PHASE: ${tree} — the content accepts a live pref change`);
+}
+console.log('md-unit-smoke: album expansion is its own phase and the mode is a live pref');
 
 console.log('md-unit-smoke: post-11.14 fix locks hold (single-save routing, grants parity, walkStatus key, resizeMode, urlHost, toast host, dead-reply removal)');
 

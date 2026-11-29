@@ -178,6 +178,24 @@
     // NOTE: _getMediaExt removed (Audit N-09) — its result fed only the
     // `ext`/`priorityExt` task fields that the service worker never read.
 
+    // Album expansion mode: 'visible' = no albums, 'current' = the page's own
+    // gallery only, 'all' = every album on the page. Same pathname is the
+    // "own gallery" contract (e-hentai /g/<gid>/<hash>/, ?p= ignored); a site
+    // whose identity lives in the query fails closed (no album expansion).
+    var _mdAlbumModeAllows = function (mode, albumUrl, pageUrl) {
+        if (mode === 'all') return true;
+        if (mode !== 'current') return false;
+        try {
+            var a = new URL(String(albumUrl), String(pageUrl));
+            var p = new URL(String(pageUrl));
+            if (a.origin !== p.origin) return false;
+            var norm = function (x) { return x.replace(/\/+$/, '') || '/'; };
+            return norm(a.pathname) === norm(p.pathname);
+        } catch (_) {
+            return false;
+        }
+    };
+
     // A lazy album lists PAGE links, not files: e-hentai's live sieve returns
     // '/s/<key>/<gid>-<n>' items and resolves each one only when it is VIEWED
     // (its res patches PVI.set). Shipping such a link to the downloader saves
@@ -1774,6 +1792,11 @@
         // _mdAlbumItemNeedsResolve) — a Set so two album answers on one page
         // cannot queue the same page twice.
         mdAlbumQueued: null,
+        // Album expansion is its own phase after the visible walk (see
+        // processNextInQueue): the queue, its total and the phase flag.
+        mdAlbumQueue: null,
+        mdAlbumTotal: 0,
+        mdAlbumPhase: false,
         // The page urls already waiting in the walk (visible anchors): an
         // album that lists them again must not resolve them a second time.
         mdQueuedHrefs: null,
@@ -5261,6 +5284,9 @@
             } else if (d.cmd === "toggle" || d.cmd === "preload") {
                 win.top.postMessage({ vdfDpshPtdhhd: d.cmd, data: d.data }, "*");
 
+            } else if (d.cmd === "prefsChanged") {
+                if (d.da && typeof d.da === "object" && cfg && cfg.da)
+                    cfg.da = Object.assign({}, cfg.da, d.da);
             } else if (d.cmd === "reinit") {
                 PVI.reset();
                 PVI.resetAllNodes();
@@ -5289,6 +5315,8 @@
                 if (PVI.downloadAllActive) {
                     PVI.downloadAllActive = false;
                     PVI.downloadAllQueue = [];
+                    PVI.mdAlbumQueue = [];
+                    PVI.mdAlbumPhase = false;
                     PVI.ambiguousUrlGroups = [];
                     if (PVI._cleanupMonkeyPatch) PVI._cleanupMonkeyPatch();
                     // A canceled scan still reports its numbers: the log is the
@@ -5521,6 +5549,7 @@
             PVI.downloadAllDiag = {
                 elements: 0, candidates: 0, prefiltered: 0,
                 covered: 0, unresolved: 0, timeouts: 0, albums: 0, groups: 0,
+                albumItems: 0, tAlbumMs: null,
                 tCollectMs: null, tPrefilterMs: null, tWalkMs: null,
                 startedAt: Date.now(), _t: Date.now(), _walkStart: 0
             };
@@ -6055,6 +6084,10 @@
             PVI.downloadAllUniqueUrls.clear();
             PVI.downloadAllCoveredElements.clear();
             PVI.mdAlbumQueued = new Set();
+            PVI.mdAlbumMode = (cfg.da && cfg.da.albumMode) || 'current';
+            PVI.mdAlbumQueue = [];
+            PVI.mdAlbumTotal = 0;
+            PVI.mdAlbumPhase = false;
             PVI.ambiguousUrlGroups = [];
             PVI.downloadAllSendResponse = sendResponse || null;
             PVI.mdPageRetried = new WeakSet();
@@ -6077,6 +6110,32 @@
             }
 
             if (PVI.downloadAllQueue.length === 0) {
+                if (!PVI.mdAlbumPhase && PVI.mdAlbumQueue && PVI.mdAlbumQueue.length) {
+                    // The user chose to expand albums; the visible walk is over.
+                    // Album pages resolve as their OWN phase: the banner names
+                    // the long part, and the tab stays in 'scan' (not safe to
+                    // close) until it ends.
+                    PVI.mdAlbumPhase = true;
+                    PVI.downloadAllQueue = PVI.mdAlbumQueue;
+                    PVI.mdAlbumQueue = [];
+                    PVI.mdAlbumTotal = PVI.downloadAllQueue.length;
+                    if (PVI.downloadAllDiag) {
+                        if (PVI.downloadAllDiag.tWalkMs == null)
+                            PVI.downloadAllDiag.tWalkMs = Date.now() - PVI.downloadAllDiag._walkStart;
+                        PVI.downloadAllDiag.albumItems = PVI.mdAlbumTotal;
+                        PVI.downloadAllDiag._albumStart = Date.now();
+                    }
+                    Port.send({ cmd: 'updateStatus', status: `Scan complete. Visible items queued. Expanding albums 0/${PVI.mdAlbumTotal}…`, done: false });
+                    PVI.processNextInQueue();
+                    return;
+                }
+                if (PVI.mdAlbumPhase) {
+                    PVI.mdAlbumPhase = false;
+                    if (PVI.downloadAllDiag) {
+                        PVI.downloadAllDiag.tAlbumMs = Date.now() - (PVI.downloadAllDiag._albumStart || Date.now());
+                        delete PVI.downloadAllDiag._albumStart;
+                    }
+                }
                 if (PVI.ambiguousUrlGroups.length > 0) {
                     const statusMessage = `Scan complete. Found ${PVI.downloadAllFound} direct items. Analyzing ${PVI.ambiguousUrlGroups.length} complex items...`;
                     PVI._updateDownloadAllStatus(statusMessage);
@@ -6091,7 +6150,8 @@
                     // handleGroupAnalysisComplete, so `walk=` carried the
                     // analysis wait inside it.
                     if (PVI.downloadAllDiag) {
-                        PVI.downloadAllDiag.tWalkMs = Date.now() - PVI.downloadAllDiag._walkStart;
+                        if (PVI.downloadAllDiag.tWalkMs == null)
+                            PVI.downloadAllDiag.tWalkMs = Date.now() - PVI.downloadAllDiag._walkStart;
                     }
 
                     Port.send({
@@ -6112,7 +6172,8 @@
                     PVI._updateDownloadAllStatus(finalMessage);
                     Port.send({ cmd: 'updateStatus', status: `Finished. Found ${PVI.downloadAllFound} items. (scanned ${PVI.downloadAllTotal}, prefiltered ${PVI.downloadAllFiltered}, covered ${PVI.downloadAllCoveredCount}, unresolved ${PVI.downloadAllUnresolved})`, done: true, sendStats: Port.snapshot() });
                     if (PVI.downloadAllDiag) {
-                        PVI.downloadAllDiag.tWalkMs = Date.now() - PVI.downloadAllDiag._walkStart;
+                        if (PVI.downloadAllDiag.tWalkMs == null)
+                            PVI.downloadAllDiag.tWalkMs = Date.now() - PVI.downloadAllDiag._walkStart;
                         PVI._sendScanDiagnostics('no-groups');
                     }
                     PVI.downloadAllActive = false;
@@ -6146,9 +6207,15 @@
             // dead); PVI.stack album lists survive and replay without network.
             PVI.resetNode(el);
             const itemsLeft = PVI.downloadAllQueue.length;
-            const itemsScanned = PVI.downloadAllTotal - itemsLeft;
+            const itemsScanned = PVI.mdAlbumPhase
+                ? PVI.mdAlbumTotal - itemsLeft
+                : PVI.downloadAllTotal - itemsLeft;
 
-            if (itemsScanned % 20 === 0) {
+            if (PVI.mdAlbumPhase) {
+                if (itemsScanned % 20 === 0) {
+                    Port.send({ cmd: 'updateStatus', status: `Expanding albums ${itemsScanned}/${PVI.mdAlbumTotal}…`, done: false });
+                }
+            } else if (itemsScanned % 20 === 0) {
                 // #18-1: the walk only PUBLISHES its position now (updateStatus
                 // -> mdLastWalkStatus -> compact walkStatus); the banner line is
                 // rendered by the session poller every second, together with the
@@ -6226,6 +6293,14 @@
                     const albumId = el.IMGS_album;
                     const albumList = albumId ? PVI.stack[albumId] : null;
                     if (Array.isArray(albumList) && albumList.length > 1) {
+                        // The user's album-expansion mode is snapshotted at scan
+                        // start (downloadAll): visible skips albums, current only
+                        // the page's own gallery, all expands everything. Hover
+                        // albums and Gallery Save never pass through here.
+                        if (!_mdAlbumModeAllows(PVI.mdAlbumMode || 'current', albumId, location.href)) {
+                            setTimeout(PVI.processNextInQueue, 100);
+                            return;
+                        }
                         // diagnostics: an album answer costs a stack replay, not
                         // a resolve — worth counting separately from the walk.
                         if (PVI.downloadAllDiag) PVI.downloadAllDiag.albums++;
@@ -6253,8 +6328,8 @@
                                 albumLazy++;
                                 if (PVI.mdAlbumQueued && !PVI.mdAlbumQueued.has(aUrl)) {
                                     PVI.mdAlbumQueued.add(aUrl);
-                                    PVI.downloadAllQueue.push({ href: aUrl });
-                                    PVI.downloadAllTotal++;
+                                    PVI.mdAlbumQueue.push({ href: aUrl });
+                                    PVI.mdAlbumTotal++;
                                 }
                                 continue;
                             }

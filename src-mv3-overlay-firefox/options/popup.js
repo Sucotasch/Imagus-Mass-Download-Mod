@@ -4,6 +4,67 @@ document.addEventListener('DOMContentLoaded', function () {
     const downloadBtn = document.getElementById('downloadAllBtn');
     const statusDiv = document.getElementById('status');
 
+    // Album expansion mode: the same da.albumMode pref the options page edits.
+    const albumMode = document.getElementById('albumMode');
+    const albumHint = document.getElementById('albumHint');
+    const albumMore = document.getElementById('albumMoreLink');
+    const albumNextScan = document.getElementById('albumNextScan');
+    const t = function (key, fallback) {
+        try { return chrome.i18n.getMessage(key) || fallback; } catch (e) { return fallback; }
+    };
+    const hintKeys = {
+        visible: 'DA_ALBUM_MODE_VISIBLE_HINT',
+        current: 'DA_ALBUM_MODE_CURRENT_HINT',
+        all: 'DA_ALBUM_MODE_ALL_HINT'
+    };
+    const hintFallback = {
+        visible: 'Scans only the elements on this page. Albums are not expanded.',
+        current: 'Expands the album of the gallery you are viewing. Other galleries on the page are ignored.',
+        all: 'Expands every album on this page, including other galleries. Can take a long time; stop it anytime.'
+    };
+    const setHint = function (mode) {
+        if (albumHint) albumHint.textContent = t(hintKeys[mode] || hintKeys.current, hintFallback[mode] || hintFallback.current);
+    };
+    const refreshScanState = function () {
+        if (!albumNextScan) return;
+        chrome.runtime.sendMessage({ cmd: 'getDownloadStatus', compact: true }, function (resp) {
+            if (chrome.runtime.lastError) return;
+            const active = !!(resp && (resp.phase === 'scan' || resp.phase === 'tail'));
+            albumNextScan.textContent = active ? t('DA_ALBUM_MODE_NEXT_SCAN', 'Applies to the next scan while one is running.') : '';
+            albumNextScan.style.display = active ? 'block' : 'none';
+        });
+    };
+    const label = document.getElementById('albumModeLabel');
+    if (label) label.textContent = t('DA_ALBUM_MODE', 'Album expansion');
+    const optText = {
+        visible: t('DA_ALBUM_MODE_VISIBLE', 'Visible only'),
+        current: t('DA_ALBUM_MODE_CURRENT', 'Current gallery'),
+        all: t('DA_ALBUM_MODE_ALL', 'All albums on this page')
+    };
+    if (albumMode) {
+        for (const opt of albumMode.options) if (optText[opt.value]) opt.textContent = optText[opt.value];
+        chrome.storage.local.get('da', function (r) {
+            let da = r && r.da;
+            try { if (typeof da === 'string') da = JSON.parse(da); } catch (e) { da = null; }
+            const mode = (da && da.albumMode) || 'current';
+            albumMode.value = mode;
+            setHint(mode);
+            refreshScanState();
+        });
+        albumMode.addEventListener('change', function () {
+            setHint(albumMode.value);
+            refreshScanState();
+            chrome.runtime.sendMessage({ cmd: 'savePrefs', prefs: { da: { albumMode: albumMode.value } } }, function () {
+                void chrome.runtime.lastError;
+            });
+        });
+    }
+    if (albumMore) albumMore.addEventListener('click', function (e) {
+        e.preventDefault();
+        chrome.runtime.openOptionsPage();
+        window.close();
+    });
+
     downloadBtn.addEventListener('click', async function () {
         downloadBtn.disabled = true;
         statusDiv.textContent = 'Initializing mass download...';

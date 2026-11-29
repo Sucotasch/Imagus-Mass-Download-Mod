@@ -1828,3 +1828,29 @@ The delay does not decide success (0–600 all deliver 41–43 of ~42 posts); 60
 waiting. 200 ms is the chosen value. e-hentai with the retry: 18 items (same as without), so the
 retry is not a regression. The page-context XHR retry was rejected (12/43 — the XHR is challenged
 too). Lock `the mass walk retries an empty page link once`, G43.
+
+## 2026-11-29 — album expansion modes (visible/current/all) + own phase — G36–G42 met
+
+* **Pref** `da.albumMode`, default `current`. Options: radio cards with visible per-mode descriptions;
+  popup: select under Download All Media with the selected mode's hint + a "next scan" note when a scan
+  is running. One pref; the options page's storage listener updates the radios live, `savePrefs`
+  broadcasts `prefsChanged` to tabs, and the content snapshots the mode at scan start (a mid-scan change
+  applies to the next).
+* **`current` contract:** same `origin + pathname` (query ignored) — an e-hentai gallery page expands
+  its own album (`/g/<gid>/<hash>/?p=…`), a front page (`/`) expands nothing; `all` expands every album
+  on the page; `visible` skips albums. Hover albums and Gallery Save are always full.
+* **Own phase:** album pages go to `mdAlbumQueue`; after the visible walk the banner shows
+  "Scan complete. Visible items queued. Expanding albums N/M…"; the tab stays "do not close"; stop
+  clears both queues. Diagnostics: `albumItems`, `tAlbumMs`.
+* **Live:** gallery 4366396 — visible 1 direct + 20 groups, walk 95, no album pages; current 34 + 20,
+  phase 0/33, final "Found 54 total items". Front page — current 159 stable, all 159→294→328.
+  Rule34 — 38/1 files, `albums:0`, `albumItems:0`, one generation (the album mode does not touch it).
+  UI: `.unlazy/album-mode-ui.mjs` — popup→all/visible/current updates open options radios live; external
+  save + popup reload = all; a live `prefsChanged` (visible) made the gallery scan stay at 95.
+* **Findings during implementation:** `chrome.storage.local` stores prefs as **JSON strings** (the
+  popup/options listeners must `JSON.parse`; the SW `cfg.get` already does); the options generic loader
+  did not support radios (added load/save); `mdAlbumDone` was dead and removed; the popup now says the
+  change applies to the next scan while one runs; the 33-page album phase takes >26 s with retries (the
+  50 s run finished), so tests must budget for the phase.
+* **Locks:** `album expansion mode is wired end to end`, `album expansion mode predicate holds`,
+  `album expansion is its own phase and the mode is a live pref`; G36–G42.
