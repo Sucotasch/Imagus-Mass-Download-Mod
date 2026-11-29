@@ -722,20 +722,23 @@
 	"DA_ALBUM_MODE": {
 		"message": "Album handling"
 	},
+	"DA_ALBUM_MODE_SHORT": {
+		"message": "Albums"
+	},
 	"DA_ALBUM_MODE_VISIBLE": {
-		"message": "1. Visible only"
+		"message": "Visible only"
 	},
 	"DA_ALBUM_MODE_VISIBLE_HINT": {
 		"message": "Scans only the visible elements on this page. Albums are not expanded."
 	},
 	"DA_ALBUM_MODE_CURRENT": {
-		"message": "2. Current gallery"
+		"message": "Current gallery"
 	},
 	"DA_ALBUM_MODE_CURRENT_HINT": {
 		"message": "Scans the album of the gallery you are viewing, all its pages. Links to other galleries (front page, listings) are ignored."
 	},
 	"DA_ALBUM_MODE_ALL": {
-		"message": "3. All albums on this page"
+		"message": "All albums on this page"
 	},
 	"DA_ALBUM_MODE_ALL_HINT": {
 		"message": "Scans every album on the page, including other galleries and scroll-loaded pages. Can take long; stop the scan anytime."
