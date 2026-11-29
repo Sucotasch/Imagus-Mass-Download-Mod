@@ -4595,5 +4595,41 @@ return resolve;`)(PVI, { sieve: { 1: { res: 1 } }, hz: { delay: 300 } }, Port, /
 console.log('md-unit-smoke: the gallery resolver bypasses the hover debounce (both trees)');
 console.log('md-unit-smoke: the mass walk reads its own element and hovers stay off during a scan (both trees)');
 
+// --- Lazy albums: a page link is a walk step, not a download -----------------
+// e-hentai's live sieve returns album items as '/s/<key>/<gid>-<n>' PAGE
+// links and resolves each only when viewed. The walk used to send them to the
+// downloader, which saved the HTML page ("Server returned HTML page", 48/48
+// measured 2026-11-29). Items that a sieve rule can resolve are now queued as
+// ordinary walk steps; files (and data:/blob:) are left alone.
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const c = readNorm(tree, 'content/content.js');
+    const needs = new Function('cfg', `
+${cutVarFn(c, '_mdAlbumItemNeedsResolve')}
+return _mdAlbumItemNeedsResolve;`)({ sieve: [{ link: /^e-hentai\.org\/s\//, res: 1 }] });
+    assert.strictEqual(needs('https://e-hentai.org/s/abc123/4366377-1'), true,
+        `ALBUM: ${tree} — a lazy viewer page must be resolved, not downloaded`);
+    assert.strictEqual(needs('https://e-hentai.org/s/abc123/4366377-1?p=1'), true,
+        `ALBUM: ${tree} — a query on the viewer page does not make it a file`);
+    assert.strictEqual(needs('https://hath.network/c/abc/1.webp'), false,
+        `ALBUM: ${tree} — a real media file is never re-resolved`);
+    assert.strictEqual(needs('https://hath.network/c/abc/1.webp?ts=1'), false,
+        `ALBUM: ${tree} — a cache-buster still looks like a file`);
+    assert.strictEqual(needs('data:image/png;base64,AAAA'), false,
+        `ALBUM: ${tree} — data: urls are files`);
+    assert.strictEqual(needs('https://other.example/page/1'), false,
+        `ALBUM: ${tree} — no matching rule means no extra resolve`);
+    assert.ok(/if \(_mdAlbumItemNeedsResolve\(aUrl\)\) \{/.test(c)
+        && /PVI\.downloadAllQueue\.push\(\{ href: aUrl \}\);/.test(c),
+        `ALBUM: ${tree} — the album branch must queue the page as a walk step`);
+    assert.ok(/PVI\.mdAlbumQueued = new Set\(\);/.test(c)
+        && /PVI\.mdAlbumQueued\.has\(aUrl\)/.test(c),
+        `ALBUM: ${tree} — a page shared by two album answers is queued once`);
+    assert.ok(/if \(!synthetic\) PVI\.load\(src\);/.test(c),
+        `ALBUM: ${tree} — a synthetic { href } has no box: the walk must not call load()`);
+    assert.ok(/albumLazy\s*\?\s*`Scanning \$\{itemsScanned\}\/\$\{PVI\.downloadAllTotal\} elements…/.test(c),
+        `ALBUM: ${tree} — a lazy album must not report its found count before the pages resolve`);
+}
+console.log('md-unit-smoke: lazy album page links become walk steps (both trees)');
+
 console.log('md-unit-smoke: post-11.14 fix locks hold (single-save routing, grants parity, walkStatus key, resizeMode, urlHost, toast host, dead-reply removal)');
 

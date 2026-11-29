@@ -178,6 +178,28 @@
     // NOTE: _getMediaExt removed (Audit N-09) — its result fed only the
     // `ext`/`priorityExt` task fields that the service worker never read.
 
+    // A lazy album lists PAGE links, not files: e-hentai's live sieve returns
+    // '/s/<key>/<gid>-<n>' items and resolves each one only when it is VIEWED
+    // (its res patches PVI.set). Shipping such a link to the downloader saves
+    // the HTML page — measured on 2026-11-29: "Server returned HTML page" for
+    // 48/48 album items. The walk can resolve it itself, exactly as it
+    // resolves the same link when it sits on the page, so it must know which
+    // items are pages and which are already files. Media paths are never
+    // re-resolved (a rule whose link regex also matches files stays a plain
+    // download).
+    var _mdAlbumItemNeedsResolve = function (url) {
+        var s = String(url == null ? '' : url);
+        if (!s || /^(?:data|blob):/i.test(s)) return false;
+        if (/\.(?:a?png|avif|bmp|gif|ico|jpe?g|m4a|m4v|mkv|mov|mp3|mp4|mpeg|mpg|oga|ogg|ogv|opus|svg|tiff?|wav|weba|webm|webp|wmv)(?:[?#]|$)/i.test(s)) return false;
+        var schemeless = s.replace(/^https?:\/\//, '');
+        var sieve = (cfg && cfg.sieve) || [];
+        for (var i = 0; i < sieve.length; i++) {
+            var r = sieve[i];
+            if (r && r.link && r.link.test(schemeless) && r.res !== undefined) return true;
+        }
+        return false;
+    };
+
     // === Gallery Save: select items in gallery mode + Select all / Save ===
     // Runs via setTimeout(0): PVI does not exist yet while this section
     // executes. Design notes (all consequences verified):
@@ -1731,6 +1753,10 @@
 // >>> MASS-DOWNLOAD-PROPERTIES
         downloadAllActive: false,
         downloadAllQueue: [],
+        // Lazy-album page links already turned into walk steps (see
+        // _mdAlbumItemNeedsResolve) — a Set so two album answers on one page
+        // cannot queue the same page twice.
+        mdAlbumQueued: null,
         // The element the walk is currently waiting for (see resolve(): only it
         // skips the shared hover debounce during a scan).
         mdScanResolveFor: null,
@@ -5999,6 +6025,7 @@
             PVI.downloadAllUnresolved = 0;
             PVI.downloadAllUniqueUrls.clear();
             PVI.downloadAllCoveredElements.clear();
+            PVI.mdAlbumQueued = new Set();
             PVI.ambiguousUrlGroups = [];
             PVI.downloadAllSendResponse = sendResponse || null;
 
@@ -6103,6 +6130,11 @@
             const original_set = PVI.set;
             const original_show = PVI.show;
             const original_TRG = PVI.TRG;
+            // A lazy-album item is a plain { href } (see the album branch): it
+            // has no box, no style and no attributes, and PVI.load(null) reads
+            // PVI.TRG.getBoundingClientRect — the resolve is already in flight,
+            // so the walk only needs to wait for it.
+            const synthetic = typeof el.nodeType !== 'number';
             let resolved = false;
             let timeout, poll;
 
@@ -6141,13 +6173,17 @@
                     // PVI.album(idx) → PVI.set(album[idx][0]) — i.e. the capture
                     // receives ONE url of N. Enqueue every album item instead
                     // (each is a finished image, not a candidate: no SW scoring
-                    // needed, the normal downloadMass path handles them).
+                    // needed, the normal downloadMass path handles them). A lazy
+                    // album (e-hentai's live sieve) is the exception: its items
+                    // are PAGE links the rule resolves only when viewed — those
+                    // become walk steps below, never downloads.
                     const albumId = el.IMGS_album;
                     const albumList = albumId ? PVI.stack[albumId] : null;
                     if (Array.isArray(albumList) && albumList.length > 1) {
                         // diagnostics: an album answer costs a stack replay, not
                         // a resolve — worth counting separately from the walk.
                         if (PVI.downloadAllDiag) PVI.downloadAllDiag.albums++;
+                        let albumLazy = 0;
                         for (let ai = 1; ai < albumList.length; ai++) {
                             const aItem = albumList[ai];
                             let aUrl = Array.isArray(aItem) ? aItem[0] : aItem;
@@ -6158,6 +6194,20 @@
                                 aUrl = (cfg.hz.hiRes && hd) || aUrl.find(u => typeof u === 'string' && u[0] !== '#') || aUrl[0];
                             }
                             if (typeof aUrl !== 'string' || !aUrl) continue;
+                            // Lazy album item: the rule resolves this PAGE only
+                            // when it is viewed, so the downloader would save
+                            // HTML. Queue it as an ordinary walk step — the rule
+                            // then yields the image exactly as it does for the
+                            // same link on the page.
+                            if (_mdAlbumItemNeedsResolve(aUrl)) {
+                                albumLazy++;
+                                if (PVI.mdAlbumQueued && !PVI.mdAlbumQueued.has(aUrl)) {
+                                    PVI.mdAlbumQueued.add(aUrl);
+                                    PVI.downloadAllQueue.push({ href: aUrl });
+                                    PVI.downloadAllTotal++;
+                                }
+                                continue;
+                            }
                             const aHd = aUrl[0] === '#';
                             aUrl = _resolveUrl(aUrl.replace(/^#/, ''));
                             const aKey = _normalizeUrlKey(aUrl);
@@ -6179,7 +6229,14 @@
                             covered.forEach(child => PVI.downloadAllCoveredElements.add(child));
                             PVI.downloadAllCoveredCount += covered.length;
                         }
-                        Port.send({ cmd: 'updateStatus', status: `Found ${PVI.downloadAllFound} items (album)... (${itemsScanned}/${PVI.downloadAllTotal})`, done: false });
+                        // A lazy album's "found" is not a count yet: its pages
+                        // are resolved one by one by the walk. Saying "Found 1
+                        // items (album)" for a 53-item album was exactly the
+                        // misleading number #18 removed elsewhere — the
+                        // position/total says what is happening instead.
+                        Port.send({ cmd: 'updateStatus', status: albumLazy
+                            ? `Scanning ${itemsScanned}/${PVI.downloadAllTotal} elements…`
+                            : `Found ${PVI.downloadAllFound} items (album)... (${itemsScanned}/${PVI.downloadAllTotal})`, done: false });
                         setTimeout(PVI.processNextInQueue, 150);
                         return;
                     }
@@ -6315,7 +6372,7 @@
                         else if (v === null) onResolved(null);
                         else if (typeof v === 'string' || Array.isArray(v)) onResolved(v);
                     }, 150);
-                    PVI.load(src);
+                    if (!synthetic) PVI.load(src);
                 }
             } catch (err) {
                 console.error('Error during Mass Download scan:', err);

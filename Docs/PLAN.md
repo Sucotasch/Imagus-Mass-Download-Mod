@@ -97,6 +97,9 @@ Adding an item: give it a stable ID (`MAIN-xx` / `RES-xx`), a **symptom** (what 
 отмечалось, а ховер обрывал цепочку альбома. Фикс: скан читает свой элемент (поллинг
 `el.IMGS_c_resolved`/`el.IMGS_album`), фоновый пустой ответ ставит `null`, ховер во время walk не
 запускается. Стенд `.unlazy/eh-scan-poke.mjs`: walk 73.1 с / timeouts 9 / found 2 → 3.9 с / 0 / 17.
+(4) Ленивые альбомы (живое сито e-hentai отдаёт `/s/`-страницы): элементы альбома больше не уходят в
+`downloadMass`, а становятся шагами walk (`_mdAlbumItemNeedsResolve` + дедуп `mdAlbumQueued`) —
+доказано на галерее 53 изображения: 0 ошибок `HTML page` (было 48/48), 54 уникальных элемента.
 
 ---
 

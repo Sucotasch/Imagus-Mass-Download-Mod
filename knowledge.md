@@ -1756,14 +1756,21 @@ it should stay open until the release, then be answered point by point and close
   reply in #18, Reddit announcement).
 * **Regression found after #18 and fixed** — G4: the poller key lacked `walkStatus`, so five minutes
   of slow-scan text stopped the poller mid-scan. Fixed 2026-11-29 (`_mdStatusKey`).
-* **Separate defect found while verifying (outside #18)** — the live e-hentai sieve now returns a
-  LAZY album (`return pages.map(e => [e, ''])`): stack items are `/s/` PAGE urls, and the hover works
-  only because the rule patches `PVI.set` to resolve each page on demand. The mass walk enqueues the
-  stack item's `[0]` directly, so every album item becomes a page download: on a 48-image gallery the
-  scan produced "Found 49 items (album)" and 48/48 failures, `Server returned HTML page`
-  (`https://e-hentai.org/s/<key>/<gid>-<n>`). The visible page's thumbnails still download through
-  their `s`-branch candidates, so a gallery-detail scan "works" with noise; a FRONT-PAGE scan (only
-  `/g/` links, albums only) would download nothing. Needs its own fix (resolve lazy album page urls
-  through the rule before `downloadMass`, e.g. the grid's `_mdResolveCandidates` path) before the
-  Reddit announcement. Evidence: `.unlazy/banner-timeline.mjs` prints the timeline and the first
-  failures; the rule dump is `.unlazy/eh-rule-dump.mjs`.
+* **Lazy albums vs mass download — found and FIXED 2026-11-29 (outside #18, blocks the announcement).**
+  The live e-hentai sieve returns a LAZY album (`return pages.map(e => [e, ''])`): stack items are
+  `/s/` PAGE urls, and hover works only because the rule patches `PVI.set` to resolve each page on
+  demand. The mass walk sent the stack item's `[0]` straight to `downloadMass`, so every album item
+  became a page download: on a 48-image gallery the scan produced "Found 49 items (album)" and 48/48
+  failures, `Server returned HTML page` (`https://e-hentai.org/s/<key>/<gid>-<n>`); a FRONT-PAGE scan
+  (only `/g/` links) would have downloaded nothing. Fix: `_mdAlbumItemNeedsResolve(url)` decides
+  whether a sieve rule with `link` + `res` matches a non-media url; such album items are queued as
+  ordinary walk steps (`{ href }`, deduped by `PVI.mdAlbumQueued`), the walk's own rule then yields
+  the image exactly as it does for the same link on the page. Synthetic steps skip `PVI.load` (a
+  plain object has no box) and the album status shows the walk position instead of a "Found N" that
+  is not a count yet. Live (`.unlazy/banner-timeline.mjs`, 53-image gallery): the walk's denominator
+  grew 89 → 142 (album pages), 0 `HTML page` failures (previously 48/48), 73 groups resolved to 54
+  unique items after dedupe with the page's thumbnails. The lab's image downloads still fail at the
+  host level (`FILE_FAILED` on `/fullimg/…` and hath candidates — the same URLs a thumbnail
+  produces), so the fix is proven at the resolver/item level, not by a saved file. Lock
+  `lazy album page links become walk steps`. Cost: each lazy page costs one resolve (~150–300 ms), so
+  a 500-item album extends the walk by roughly 1.5–2.5 minutes — visible in the position line.
