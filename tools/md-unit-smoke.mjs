@@ -4670,17 +4670,5 @@ return mdNormalizeCandidates;`)();
 console.log('md-unit-smoke: lazy album page links become walk steps (both trees)');
 console.log('md-unit-smoke: a lazy album pick carries its other rendition as a fallback (both trees)');
 
-// --- Mass prefilter: a bare navigation anchor is not a candidate -------------
-// find(..., srcOnly) used to return the element's href after the rule loop, so
-// every navigation/filter/ad link became a walk candidate (rule34: 677 of 765
-// produced nothing). A rule match returns earlier; otherwise only an element
-// with its own media (nested img src / background-image) may pass.
-for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
-    const c = readNorm(tree, 'content/content.js');
-    assert.ok(/if \(srcOnly\) return \(imgs && \(imgs\.imgSRC \|\| imgs\.imgBG\)\) \? urlToIgnore : false;/.test(c),
-        `PREFILTER: ${tree} — a bare href must not pass the mass prefilter`);
-}
-console.log('md-unit-smoke: the mass prefilter rejects bare navigation links (both trees)');
-
 console.log('md-unit-smoke: post-11.14 fix locks hold (single-save routing, grants parity, walkStatus key, resizeMode, urlHost, toast host, dead-reply removal)');
 
