@@ -1927,3 +1927,35 @@ Still open by choice: in `current` mode on a listing, each foreign post page is 
 album and then rejected. A pre-check on `href` could remove that, but it would risk dropping ordinary
 page-link images; it needs its own measurement.
 
+## 2026-11-29 — pixiv listing: album modes and duplicate page fetches
+
+Page: `https://www.pixiv.net/en/users/4792800/artworks?p=1`, logged-in profile (48 artworks, 286
+elements, 146 candidates). Measured with `.unlazy/pixiv-album.mjs` (worker network counted on the SW
+target, `hz.debugRules` on). The three modes:
+
+| mode | albums | files | walk | notes |
+|---|---|---|---|---|
+| visible | 0 | 45 | 37.2 s | one preview per artwork |
+| current | 0 | 45 | 36.5 s | a user listing is not “its own gallery”, so identical to visible by contract |
+| all | 8 | 60 | 36.2 s | +15 pages of 4 multi-page works, p0..pN contiguous, 0 failed |
+
+Duplicate fetches — all **inside the walk**, none in the analysis or download stages:
+
+* 107 worker requests to `/ajax/illust/<id>` for 48 artworks; 29 artworks fetched 2×, 15 fetched 3×,
+  4 fetched once. Analysis stage 0, download stage 0 (album items are direct `i.pximg.net` URLs).
+* Cause: on a listing every artwork has two anchors with the same URL (measured: 48/48) and 15 have a
+  third element; each is a separate walk element. The resolved-answer replay (`PVI.stack[URL]`) only
+  exists for answers with **>1 item**, so single-image works refetch on every element.
+* In `all` the same album is therefore answered twice (two anchors per work): 8 album answers for 4
+  multi-page works. The items are queued twice but `downloadAllUniqueUrls` drops the copy — 60 files,
+  no duplicate saves.
+* `visible` and `current` pay the same 107 fetches while downloading 45 files: the albums are fetched
+  and then rejected.
+
+On a pixiv **artwork** page the album key is the ajax URL (`https://www.pixiv.net/ajax/illust/ID`),
+while the page path is `/en/artworks/ID`, so `current` never matches its own gallery (0 albums; only the
+visible p0 downloaded). This is a real gap in the “current gallery” contract for rules whose chain start
+is rewritten to an API URL; `all` expands the other works but not the page's own one either — needs a
+separate look.
+
+
