@@ -2049,10 +2049,24 @@
                         for (let ai = 1; ai < albumList.length; ai++) {
                             const aItem = albumList[ai];
                             let aUrl = Array.isArray(aItem) ? aItem[0] : aItem;
+                            let aCands = null;
                             if (Array.isArray(aUrl)) {
-                                // [[sd, hd], cap] — variants inside one item;
-                                // pick per the hiRes preference like PVI.set
-                                aUrl = _mdPickVariant(aUrl, cfg.hz.hiRes) || aUrl[0];
+                                // [[sd, hd], ...] — renditions of ONE picture.
+                                // A bulk save takes the best one ALWAYS: hiRes
+                                // is the hover/display preference, and the
+                                // direct path below already ignores it. It used
+                                // to follow hiRes here, so with hiRes off a pixiv
+                                // album saved *_master1200 while single-image
+                                // works and the single save kept the original
+                                // (measured 2026-11-30). The other rendition
+                                // stays as the download's fallback chain.
+                                const _pair = aUrl;
+                                aUrl = _mdPickVariant(_pair, true) || _pair[0];
+                                aCands = _pair
+                                    .filter(u => typeof u === 'string' && u && u !== aUrl)
+                                    .map(u => ({ url: _resolveUrl(String(u).replace(/^#/, '')), isHd: String(u).charAt(0) === '#' }))
+                                    .filter(c => /^(?:https?:)?\/\//i.test(c.url));
+                                if (!aCands.length) aCands = null;
                             }
                             if (typeof aUrl !== 'string' || !aUrl) continue;
                             // Already a visible anchor in this walk? The DOM
@@ -2085,7 +2099,8 @@
                                     url: aUrl,
                                     referer: window.location.href,
                                     elementInfo: { tag: el.localName, src: el.href || el.src || '' },
-                                    isHd: aHd
+                                    isHd: aHd,
+                                    candidates: aCands || undefined
                                 });
                             }
                         }
@@ -2112,13 +2127,13 @@
                     // ['#<hd>', '<normal>'] — one picture in two renditions, not
                     // two candidates. The old non-lazy sieve returned the normal
                     // url directly; re-creating the pair as a group cost a
-                    // worker validation round per album page (~0.38 s). Pick it
-                    // here exactly like PVI.set: normal by default, HD when the
-                    // preference asks for it.
+                    // worker validation round per album page (~0.38 s). A bulk
+                    // save takes the best rendition (hiRes is a display pref;
+                    // see the album branch above), the other one is the fallback.
                     if (synthetic && Array.isArray(result) && result.length > 1
                         && result.every(u => typeof u === 'string')
                         && result.some(u => u.charAt(0) === '#')) {
-                        const picked = _mdPickVariant(result, cfg.hz.hiRes);
+                        const picked = _mdPickVariant(result, true);
                         if (picked) {
                             const pIsHd = picked.charAt(0) === '#';
                             const pUrl = _resolveUrl(picked.replace(/^#/, ''));

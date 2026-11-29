@@ -4647,7 +4647,7 @@ return _mdPickVariant;`)();
         && /PVI\.mdQueuedHrefs\.has\(_normalizeUrlKey\(aUrl\)\)/.test(c),
         `ALBUM: ${tree} — an album page already visible as a walk anchor must be skipped`);
     assert.ok(/synthetic && Array\.isArray\(result\)/.test(c)
-        && /_mdPickVariant\(result, cfg\.hz\.hiRes\)/.test(c),
+        && /_mdPickVariant\(result, true\)/.test(c),
         `ALBUM: ${tree} — a synthetic album page's variant pair is one item, not a validation group`);
     assert.ok(/candidates: pCands/.test(c),
         `ALBUM: ${tree} — the other rendition must travel with the pick as a fallback`);
@@ -4747,6 +4747,25 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         `PACE: ${tree} — only the found-item handoff keeps its 150 ms pace`);
 }
 console.log('md-unit-smoke: skipped/pushed walk answers do not idle the walk');
+
+// --- Bulk save takes the best rendition --------------------------------------
+// Measured 2026-11-30 on a pixiv album (mode all, hiRes off): the album items
+// were saved as *_master1200 while the single-image works saved originals and
+// the single save kept the original. hz.hiRes is a hover/display pref; the
+// direct walk path never consulted it. The album/variant branches now always
+// pick the '#' rendition and pass the other one as the fallback candidate.
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const c = readNorm(tree, 'content/content.js');
+    assert.ok(!/_mdPickVariant\([^)]*cfg\.hz\.hiRes/.test(c),
+        `ALBUM-QUALITY: ${tree} — bulk save must not follow the hover hiRes pref`);
+    assert.ok(/_mdPickVariant\(_pair, true\)/.test(c),
+        `ALBUM-QUALITY: ${tree} — album items take the best rendition`);
+    assert.ok(/_mdPickVariant\(result, true\)/.test(c),
+        `ALBUM-QUALITY: ${tree} — a lazy album page takes the best rendition`);
+    assert.ok(/candidates: aCands \|\| undefined/.test(c),
+        `ALBUM-QUALITY: ${tree} — the other rendition stays as the fallback`);
+}
+console.log('md-unit-smoke: bulk save takes the best rendition (album items + lazy pages)');
 console.log('md-unit-smoke: album expansion mode predicate holds');
 
 // --- Album expansion is its own phase; the mode is one live pref ------------

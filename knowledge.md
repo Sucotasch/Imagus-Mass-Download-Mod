@@ -1958,4 +1958,31 @@ visible p0 downloaded). This is a real gap in the “current gallery” contract
 is rewritten to an API URL; `all` expands the other works but not the page's own one either — needs a
 separate look.
 
+## 2026-11-30 — album quality: the bulk save did follow the hover pref
+
+Measured on the same listing with `all`, one variable: `hz.hiRes`.
+
+| hz.hiRes | album works | single-image works |
+|---|---|---|
+| true | `img-original/..._p0.jpg` … `_p7.jpg` | originals |
+| false | `img-master/..._p0_master1200.jpg` … `_p7_master1200.jpg` | originals |
+
+So with the default pref (off) a bulk save silently downgraded **album** items to the 1200px rendition,
+while the direct path (`result.find(u => u[0] === '#')`) and the single/gallery save always kept the
+original — the owner's `83124878_p0_master1200.jpg` vs `83124878_p0.jpg`. Fixed: the album branch and the
+lazy-album-page pair always pick the `#` rendition, and the other rendition travels as the download's
+fallback candidate (`candidates: aCands`). `hz.hiRes` stays a hover/display pref. Lock: md-unit-smoke
+(ALBUM-QUALITY). Verified: `all` + hiRes off → 60 files, 0 master1200, p0..p7 originals, 0 failed.
+
+Why `all` looked faster than `visible` (36.2 vs 37.2 s walk): the walk is identical — album items are
+enqueued for the tail, not walked, and the +15 downloads run in parallel with the others; the difference
+is run-to-run noise. `visible` saves nothing on a pixiv listing because the album answers come from the
+walk itself (the 2–3× page fetches measured above), not from a separate phase.
+
+Hotlink rows marked failed while the file exists: **not reproduced** — four runs (pixiv listing
+visible/current/all, hiRes on/off, rule34 listing) produced 0 failed rows with 42–60 files each. Prime
+suspect is the duplicate album answer (same picture queued by a second walk element); that needs the
+owner's Save Log (`attempts` per row) to confirm before any change.
+
+
 
