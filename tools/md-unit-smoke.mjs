@@ -4784,6 +4784,27 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         `PANEL: ${tree} — a stale terminal answer must not stop the poll mid-walk`);
 }
 console.log('md-unit-smoke: the status panel is session-owned (fade + stale terminal answer)');
+
+// --- Resolve WAF fallback + rate-limit guard ---------------------------------
+// rule34 answers 403/429 to a bare worker fetch while the page itself loads
+// (measured 2026-11-30). A 403 is retried through the initiating tab (same
+// origin only); a 429/503 is NOT retried (the walk would turn one refusal into
+// a burst). Repeated page bodies are memoised per URL for a short TTL.
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const sw = readNorm(tree, 'background/service.js');
+    assert.ok(/function mdFetchViaTab\(/.test(sw) && /target\.origin !== page\.origin/.test(sw),
+        `RESOLVE-FALLBACK: ${tree} — the tab fallback must be same-origin only`);
+    assert.ok(/mdFetchViaTab\(sender, msg\.url, postData\)/.test(sw) && /fetchResp\.status === 403/.test(sw),
+        `RESOLVE-FALLBACK: ${tree} — only a 403 challenge goes through the tab`);
+    assert.ok(/data\.rateLimited = true/.test(sw) && /mdResolveBodySet\(msg\.url, body\)/.test(sw),
+        `RESOLVE-FALLBACK: ${tree} — 429/503 flagged and page bodies memoised`);
+    const c = readNorm(tree, 'content/content.js');
+    assert.ok(/d\.cmd === 'mdFetchPage'/.test(c) && /new URL\(url\)\.origin === location\.origin/.test(c),
+        `RESOLVE-FALLBACK: ${tree} — the page handler is same-origin only`);
+    assert.ok(/!el\.IMGS_rate_limited/.test(c),
+        `RESOLVE-FALLBACK: ${tree} — the walk must not retry a rate-limited page`);
+}
+console.log('md-unit-smoke: resolve fallback (403 via tab), 429 guard and body memo');
 console.log('md-unit-smoke: album expansion mode predicate holds');
 
 // --- Album expansion is its own phase; the mode is one live pref ------------

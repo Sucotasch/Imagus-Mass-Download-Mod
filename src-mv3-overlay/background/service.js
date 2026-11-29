@@ -549,6 +549,68 @@ function onMessage(message, sender, sendResponse) {
     return handleMessage(message, sender, sendResponse);
 }
 
+// --- Resolve-time WAF fallback (2026-11-30) ---------------------------------
+// A cross-origin fetch from the worker carries no page cookies and cannot run
+// the challenge script; rule34 answers 403 to it while the page itself loads
+// (measured on the fixed pool 59638: worker 403 / page fetch 200 + og:image).
+// The fallback asks the initiating tab for the same URL and returns its body
+// to the SAME rule. Same-origin only: the tab must never become a proxy.
+// Diagnostics: a counter in the Saved Log's scan block.
+var mdResolveFallbacks = 0;
+function mdRecordResolveFallback(url) {
+    mdResolveFallbacks++;
+    // Throttled: one line at the first fallback, then every 25th, so a scan
+    // that falls back on every post does not flood the console/log.
+    if (mdResolveFallbacks === 1 || mdResolveFallbacks % 25 === 0) {
+        console.info(chrome.runtime.getManifest().name + ": resolve fetch fell back to the page (#" + mdResolveFallbacks + "): " + String(url).slice(0, 120));
+    }
+}
+
+// Per-URL page-body memo (2026-11-30, rule34 429 CAPTCHA): the walk resolves
+// the same post page from several elements (anchor + thumbnail) and the retry
+// repeats a failed page. Measured on a pixiv listing: 107 page fetches for 48
+// artworks; every repeat also burns a rate-limit slot. The body is kept briefly
+// (2 min, 200 entries) — a page's markup for a rule does not change that fast.
+var MD_RESOLVE_BODY_TTL_MS = 120000;
+var MD_RESOLVE_BODY_MAX = 200;
+var mdResolveBodyCache = new Map();
+function mdResolveBodyGet(url) {
+    const hit = mdResolveBodyCache.get(url);
+    if (!hit) return null;
+    if (Date.now() - hit.ts > MD_RESOLVE_BODY_TTL_MS) {
+        mdResolveBodyCache.delete(url);
+        return null;
+    }
+    return hit.body;
+}
+function mdResolveBodySet(url, body) {
+    if (typeof body !== "string" || !body) return;
+    if (mdResolveBodyCache.size >= MD_RESOLVE_BODY_MAX) {
+        const oldest = mdResolveBodyCache.keys().next().value;
+        if (oldest !== undefined) mdResolveBodyCache.delete(oldest);
+    }
+    mdResolveBodyCache.set(url, { ts: Date.now(), body });
+}
+function mdFetchViaTab(sender, url, postData) {
+    let target, page;
+    try {
+        target = new URL(url);
+        page = new URL((sender && sender.tab && sender.tab.url) || "");
+    } catch (_) {
+        return Promise.resolve(null);
+    }
+    if (!sender || !sender.tab || sender.tab.id == null) return Promise.resolve(null);
+    if (target.origin !== page.origin) return Promise.resolve(null);
+    if (!/^https?:$/.test(target.protocol)) return Promise.resolve(null);
+    return chrome.tabs.sendMessage(sender.tab.id, {
+        cmd: "mdFetchPage",
+        url: target.href,
+        method: postData ? "POST" : "GET",
+        postData: postData || null,
+    }).then((r) => (r && r.ok && typeof r.body === "string") ? r.body : null)
+        .catch(() => null);
+}
+
 function handleMessage(message, sender, sendResponse) {
     let msg, context;
     if (sender === null) {
@@ -703,24 +765,55 @@ function handleMessage(message, sender, sendResponse) {
                 mdInflightEnd(resolveInflightId);
             };
 
-            fetch(msg.url, {
-                method: postData ? "POST" : "GET",
-                body: postData,
-                headers: postData ? { "Content-Type": "application/x-www-form-urlencoded" } : {},
-                signal: resolveController.signal,
-            })
-                .then((fetchResp) => {
-                    const contentType = fetchResp.headers.get("Content-Type");
-                    if (/^(image|video|audio)\//i.test(contentType)) {
-                        data.m = msg.url;
-                        data.noloop = true;
-                        console.warn(chrome.runtime.getManifest().name + ": rule " + data.params.rule.id + " matched against an image file");
-                        mdResolveSettled();
-                        context.postMessage(data);
-                        return null;
-                    }
-                    return fetchResp.text();
+            const _cachedBody = postData ? null : mdResolveBodyGet(msg.url);
+            const _bodyPromise = _cachedBody != null
+                ? Promise.resolve(_cachedBody)
+                : fetch(msg.url, {
+                    method: postData ? "POST" : "GET",
+                    body: postData,
+                    headers: postData ? { "Content-Type": "application/x-www-form-urlencoded" } : {},
+                    signal: resolveController.signal,
                 })
+                    .then((fetchResp) => {
+                        const contentType = fetchResp.headers.get("Content-Type");
+                        if (/^(image|video|audio)\//i.test(contentType)) {
+                            data.m = msg.url;
+                            data.noloop = true;
+                            console.warn(chrome.runtime.getManifest().name + ": rule " + data.params.rule.id + " matched against an image file");
+                            mdResolveSettled();
+                            context.postMessage(data);
+                            return null;
+                        }
+                        if (!fetchResp.ok) {
+                            if (fetchResp.status === 403) {
+                                // WAF fallback (2026-11-30): a bare worker fetch
+                                // is challenged by some hosts (rule34: 403 while
+                                // the page itself loads). Retry the SAME url
+                                // through the initiating tab, whose fetch carries
+                                // the page cookies and headers, and feed its body
+                                // to the same rule. Same-origin only.
+                                return mdFetchViaTab(sender, msg.url, postData).then((body) => {
+                                    if (body != null) {
+                                        mdRecordResolveFallback(msg.url);
+                                        return body;
+                                    }
+                                    return fetchResp.text();
+                                });
+                            }
+                            // 429/503 is the host rate-limiting us (rule34 answers
+                            // a CAPTCHA page). The body carries no result; flag it
+                            // so the page does not retry the same request and turn
+                            // one refusal into a cascade.
+                            if (fetchResp.status === 429 || fetchResp.status === 503) {
+                                data.rateLimited = true;
+                            }
+                        }
+                        return fetchResp.text().then((body) => {
+                            if (fetchResp.ok && !postData) mdResolveBodySet(msg.url, body);
+                            return body;
+                        });
+                    });
+            _bodyPromise
                 .then((body) => {
                     mdResolveSettled();
                     // TRIAGE C1 (2026-11-05): the media branch already posted

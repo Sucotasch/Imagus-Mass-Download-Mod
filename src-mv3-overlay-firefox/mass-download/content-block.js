@@ -113,6 +113,35 @@
         return isHd ? '#' + rest : rest;
     };
 
+    // Resolve-time WAF fallback (2026-11-30): the worker's cross-origin fetch
+    // carries no page cookies and cannot solve a challenge — rule34 answers 403
+    // while the page itself loads (measured). The worker asks THIS page for the
+    // body; same-origin only, so the page is never used as an open proxy. The
+    // worker re-checks the origin before asking (defense in depth).
+    function mdFetchPageFromPage(d) {
+        return new Promise(function (resolve) {
+            var url = d && typeof d.url === 'string' ? d.url : '';
+            var ok = false;
+            try { ok = /^https?:/.test(url) && new URL(url).origin === location.origin; } catch (e) { ok = false; }
+            if (!ok) { resolve({ ok: false }); return; }
+            var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+            var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 15000);
+            fetch(url, {
+                method: d.method === 'POST' ? 'POST' : 'GET',
+                body: d.method === 'POST' ? (d.postData || undefined) : undefined,
+                credentials: 'include',
+                signal: ctrl ? ctrl.signal : undefined
+            }).then(function (r) {
+                return r.text().then(function (body) {
+                    resolve({
+                        ok: r.ok, status: r.status,
+                        body: body.length > 8 * 1024 * 1024 ? body.slice(0, 8 * 1024 * 1024) : body
+                    });
+                });
+            }).catch(function () { resolve({ ok: false }); }).then(function () { clearTimeout(timer); });
+        });
+    }
+
     // NOTE: _getMediaExt removed (Audit N-09) — its result fed only the
     // `ext`/`priorityExt` task fields that the service worker never read.
 
@@ -1262,6 +1291,14 @@
                 // Chrome referer-retry cleanup: the object URL was created in
                 // THIS page's registry — only we can revoke it (the SW cannot).
                 try { URL.revokeObjectURL(d.url); } catch (_) {}
+            } else if (d.cmd === 'mdFetchPage') {
+                // The worker's bare fetch was challenged (see the helper): fetch
+                // the same URL here, with this page's cookies, and hand the body
+                // back for the SAME rule to parse.
+                mdFetchPageFromPage(d).then(function (r) {
+                    try { sendResponse(r); } catch (e) { /* the asker is gone */ }
+                });
+                return true;
             }
             // <<< MASS-DOWNLOAD-MESSAGES
 
@@ -2014,6 +2051,7 @@
                 try {
                     const _noUrls = !result || (Array.isArray(result) && !result.some(u => typeof u === 'string' && /^(?:#?https?:)?\/\//i.test(u)));
                 if (_noUrls && el && typeof el.href === 'string' && /^https?:/i.test(el.href)
+                    && !el.IMGS_rate_limited
                     && _mdAlbumItemNeedsResolve(el.href)
                     && !(Array.isArray(result) && result[0] && typeof result[0] === 'object')
                     && PVI.mdPageRetried && !PVI.mdPageRetried.has(el)) {
