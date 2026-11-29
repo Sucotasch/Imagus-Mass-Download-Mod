@@ -2033,7 +2033,13 @@
                         // the page's own gallery, all expands everything. Hover
                         // albums and Gallery Save never pass through here.
                         if (!_mdAlbumModeAllows(PVI.mdAlbumMode || 'current', albumId, location.href)) {
-                            setTimeout(PVI.processNextInQueue, 100);
+                            // Rejecting an album does NO work, so the old 100 ms
+                            // pause here was pure latency paid by every
+                            // album-shaped element the mode skips — on a listing
+                            // that is each post twice (anchor + img), and it was
+                            // the measured "scan slows at ~half" (a fixed
+                            // ~2 x 100 ms per post at the tail of the walk).
+                            setTimeout(PVI.processNextInQueue, 10);
                             return;
                         }
                         // diagnostics: an album answer costs a stack replay, not
@@ -2097,7 +2103,9 @@
                         Port.send({ cmd: 'updateStatus', status: albumLazy
                             ? `Scanning ${itemsScanned}/${PVI.downloadAllTotal} elements…`
                             : `Found ${PVI.downloadAllFound} items (album)... (${itemsScanned}/${PVI.downloadAllTotal})`, done: false });
-                        setTimeout(PVI.processNextInQueue, 150);
+                        // The album's downloads are already queued in the worker;
+                        // a fixed 150 ms wait per album only idles the walk.
+                        setTimeout(PVI.processNextInQueue, 10);
                         return;
                     }
                     // A lazy album PAGE answers with the rule's variant pair
@@ -2139,7 +2147,9 @@
                                 });
                             }
                         }
-                        setTimeout(PVI.processNextInQueue, 100);
+                        // Nothing left to do but enqueue: the old 100 ms pause
+                        // only delayed the walk.
+                        setTimeout(PVI.processNextInQueue, 10);
                         return;
                     }
                     if (Array.isArray(result) && result.length > 1) {
@@ -2155,7 +2165,8 @@
                             urls: result.map(u => _resolveUrl(u)),
                             referer: window.location.href
                         });
-                        setTimeout(PVI.processNextInQueue, 100);
+                        // A push, not a request: no reason to idle 100 ms.
+                        setTimeout(PVI.processNextInQueue, 10);
                         return;
                     }
 

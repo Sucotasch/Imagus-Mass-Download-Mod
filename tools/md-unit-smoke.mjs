@@ -4727,6 +4727,26 @@ return _mdAlbumModeAllows;`)();
         `ALBUM-MODE: ${tree} — a missing album url fails closed`);
 }
 console.log('md-unit-smoke: album expansion mode is wired end to end');
+
+// --- Walk pacing: answers that only push or skip must not idle the walk ------
+// Why: the owner saw "Scanning ... 400/705" race for a few seconds and then
+// crawl. Measured on a rule34 listing (431 walk items): 317 null answers at
+// ~11 ms, then every album-shaped element paid a fixed 100 ms (skipped album)
+// or 150 ms (expanded album) although that path does no work — ~11 s of the
+// 26 s walk, always in the second half of the page. Only the found-item path
+// (a real downloadMass handoff) keeps a deliberate 150 ms.
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const c = readNorm(tree, 'content/content.js');
+    const allow = c.indexOf('_mdAlbumModeAllows(PVI.mdAlbumMode');
+    assert.ok(allow >= 0, `PACE: ${tree} — the mode gate is missing`);
+    assert.ok(/processNextInQueue, 10\)/.test(c.slice(allow, allow + 900)),
+        `PACE: ${tree} — a skipped album must not pause the walk`);
+    assert.ok(!/processNextInQueue, 100\)/.test(c),
+        `PACE: ${tree} — no fixed 100 ms walk pause on push/skip paths`);
+    assert.strictEqual((c.match(/processNextInQueue, 150\)/g) || []).length, 1,
+        `PACE: ${tree} — only the found-item handoff keeps its 150 ms pace`);
+}
+console.log('md-unit-smoke: skipped/pushed walk answers do not idle the walk');
 console.log('md-unit-smoke: album expansion mode predicate holds');
 
 // --- Album expansion is its own phase; the mode is one live pref ------------

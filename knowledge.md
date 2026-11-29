@@ -1906,3 +1906,24 @@ saves HTML; the current album fix resolves them. The old walk reaches “Scan co
 because 53 of its items are then discarded as HTML; the current spends ~29 s to deliver the same gallery
 as 54 images. The earlier rule34 “42 vs 37” is **not** a valid comparison (different rotating posts); a
 fair rule34 test needs a fixed pool, not `?pid=`.
+
+## 2026-11-29 — “the scan slows down at about half” (a fixed pause on no-work answers)
+
+The walk is serial: every answer schedules `processNextInQueue` with a timer. Several branches that do
+**no** work waited anyway — 100 ms for a rejected album, 100 ms for a push into `ambiguousUrlGroups` or a
+variant pair, 150 ms for an expanded album. On a listing every post yields about two album-shaped
+answers (anchor + img), so those pauses start where the page's album elements start and look like a
+mid-scan cliff: “Scanning 400/705” races, then crawls.
+
+Measured on rule34 `pid=5200` by instrumenting every walk item (duration + idle between calls):
+431 items, 317 null answers at ~11 ms, then 100–200 ms of idle per album answer and up to 500 ms of
+page fetch; `idle = 17.3 s` of a `25.1 s` walk, and the 20-item buckets went `11 ms/item` for the first
+220 items, `178–227 ms/item` from 240 to 340. After changing the no-work branches to the ordinary 10 ms
+yield: `tWalkMs 14.7 s`, idle 8.0 s, 45 completed / 0 failed / 45 files on the same page. Only the
+found-item path keeps its deliberate 150 ms (it hands a real `downloadMass` to the worker). Locked by
+md-unit-smoke (G45).
+
+Still open by choice: in `current` mode on a listing, each foreign post page is fetched to discover its
+album and then rejected. A pre-check on `href` could remove that, but it would risk dropping ordinary
+page-link images; it needs its own measurement.
+
