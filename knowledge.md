@@ -1854,3 +1854,12 @@ too). Lock `the mass walk retries an empty page link once`, G43.
   50 s run finished), so tests must budget for the phase.
 * **Locks:** `album expansion mode is wired end to end`, `album expansion mode predicate holds`,
   `album expansion is its own phase and the mode is a live pref`; G36–G42.
+
+## 2026-11-29 — Gallery Save from the A grid: live re-test after the album-mode/resolver changes
+
+.unlazy/eh-gallery-save.mjs: front page → hover a 10-image gallery → A → click Select all → Save Selected
+(closed shadow root via CDP box models). Result: **10 image rows, 0 page-URL rows**, 7 completed,
+1 skipped (Too small), 2 still scanning when the harness stopped; 7 files in the scratch dir. The
+grid resolver (sendNow, engine no-result as final, one retry) still resolves the lazy /s/ items to
+image URLs and hands them to downloadMass; da.albumMode does not affect the grid (by design).
+Harness: .unlazy/eh-gallery-save.mjs (G44).
