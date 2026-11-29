@@ -1885,3 +1885,21 @@ retry itself (it doubles requests to a challenged host). The e-hentai album fix 
 build’s clear win (old + live lazy sieve would send /s/ pages to downloadMass → HTML failures), but
 rule34 needs a fair isolation: retry off / walk sendNow off / hover guard off, against the old-only
 42-file baseline. Recorded for the next step; no product code changed here.
+
+## 2026-11-29 — fixed-gallery old-vs-current (e-hentai 4366396, proxy kept)
+
+Two methodology mistakes corrected: the rule34 `?pid=` page is an OFFSET into a changing list (its post
+IDs shifted between runs), and the old-build run with `onlyThisExtension` had dropped SmartProxy. Fixed:
+the same **e-hentai gallery 4366396** (fixed 53 images), old/current each launched as the only Imagus
+build **plus SmartProxy** (`--disable-extensions-except=build,proxy`).
+
+| build | result on the same gallery | page-URL failures | banner |
+|---|---|---|---|
+| v2026.11.05.1 | “Filtering complete. Found 95 items to process.” → “Found 54 direct items” — those 54 are the **`/s/` page URLs**; only the 20 visible thumbs are real | **53× `Server returned HTML page`** (`/s/65682f3cbb/4366396-1` …) | the issue #18 text; no live counters in the old walk |
+| current | 54 real items (album pages resolved to images, then the album phase) | **0** | live counters + “Expanding albums 0/33…” |
+
+The old build’s “54 direct” is the lazy-sieve bug in the release: the album items are pages, the downloader
+saves HTML; the current album fix resolves them. The old walk reaches “Scan complete” in 17.9 s only
+because 53 of its items are then discarded as HTML; the current spends ~29 s to deliver the same gallery
+as 54 images. The earlier rule34 “42 vs 37” is **not** a valid comparison (different rotating posts); a
+fair rule34 test needs a fixed pool, not `?pid=`.
