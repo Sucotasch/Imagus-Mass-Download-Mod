@@ -271,6 +271,7 @@
 
         var _mdResolveCandidates = function (url) {
             return new Promise(function (resolve) {
+                var started = Date.now();
                 var key = _normalizeUrlKey(url);
                 var hit = key ? _mdResolveCache.get(key) : null;
                 if (hit && hit.cands) return resolve(hit.cands);
@@ -279,61 +280,100 @@
                 if (hit && !hit.cands && Date.now() - hit.ts < 30000) return resolve(null);
                 var fake = { href: url };
                 var done = false;
-                var poll = null, timer = null;
+                var poll = null, timer = null, attempts = 0;
                 var finish = function (cands) {
                     if (done) return;
                     done = true;
                     clearInterval(poll);
                     clearTimeout(timer);
                     if (key) _mdResolveCache.set(key, { ts: Date.now(), cands: cands });
+                    if (cfg.hz.debugRules) {
+                        console.log('[gallery-resolve]', cands ? 'ok' : 'no-cands',
+                            (cands && cands.length) || 0, (Date.now() - started) + 'ms',
+                            'try' + attempts, url);
+                    }
                     resolve(cands);
                 };
-                var immediate;
-                try {
-                    // Match the rule EXACTLY like find()'s loop does
-                    // (scheme-less url against rule.link, first match wins),
-                    // then drive PVI.resolve() directly. Going through
-                    // find() proved unreliable for synthetic targets.
-                    var schemeless = String(url).replace(/^https?:\/\//, '');
-                    var hitRule = null, hitId = -1, hitGroups = null;
-                    var sieve = cfg.sieve || [];
-                    for (var ri = 0; ri < sieve.length; ri++) {
-                        var r = sieve[ri];
-                        if (!r || !r.link || !r.link.test(schemeless)) continue;
-                        hitRule = r; hitId = ri;
-                        hitGroups = (schemeless.match(r.link) || []).slice(1);
-                        break;
+                // Match the rule EXACTLY like find()'s loop does (scheme-less
+                // url against rule.link, first match wins), then drive
+                // PVI.resolve() directly. Going through find() proved
+                // unreliable for synthetic targets.
+                var schemeless = String(url).replace(/^https?:\/\//, '');
+                var hitRule = null, hitId = -1, hitGroups = null;
+                var sieve = cfg.sieve || [];
+                for (var ri = 0; ri < sieve.length; ri++) {
+                    var r = sieve[ri];
+                    if (!r || !r.link || !r.link.test(schemeless)) continue;
+                    hitRule = r; hitId = ri;
+                    hitGroups = (schemeless.match(r.link) || []).slice(1);
+                    break;
+                }
+                if (!hitRule || hitRule.res === undefined) { finish(null); return; }
+
+                var arm = function () {
+                    attempts++;
+                    var sync;
+                    try {
+                        // sendNow: the engine's resolver timer is SHARED with
+                        // hover/scan; a walk element resolving in between used
+                        // to clear it and silently cancel this request, so the
+                        // grid waited out its whole timeout. Only this caller
+                        // is serialized (see _mdSerialized), so sending at
+                        // once cannot flood the worker.
+                        sync = PVI.resolve(url, {
+                            id: hitId,
+                            $: [url].concat(hitGroups),
+                            loop_param: 'link',
+                            skip_resolve: false
+                        }, fake, true, true);
+                    } catch (ex) {
+                        console.warn(cfg.app?.name + ': [gallery-resolve] failed: ' + url);
+                        finish(null);
+                        return;
                     }
-                    if (!hitRule || hitRule.res === undefined) { finish(null); return; }
-                    immediate = PVI.resolve(url, {
-                        id: hitId,
-                        $: [url].concat(hitGroups),
-                        loop_param: 'link',
-                        skip_resolve: false
-                    }, fake);
-                } catch (ex) {
-                    console.warn(cfg.app?.name + ': [gallery-resolve] failed: ' + url);
-                    finish(null);
-                    return;
-                }
-                if (immediate) {
-                    // answered synchronously: either a stack replay
-                    // (resolve() set fake.IMGS_album and returned the current
-                    // media url) or a direct src — prefer the album form,
-                    // which carries every variant.
-                    finish(_mdExtractFromFake(fake) || _mdFlattenOne(immediate));
-                    return;
-                }
-                // async: the engine scheduled the scrape; poll our element.
-                var timeoutMs = Math.max(3, (cfg && cfg.da && cfg.da.resolutionTimeout) || 8) * 1000;
-                poll = setInterval(function () {
-                    var cands = _mdExtractFromFake(fake);
-                    if (cands) finish(cands);
-                }, 150);
-                timer = setTimeout(function () {
-                    console.warn(cfg.app?.name + ': [gallery-resolve] failed: ' + url);
-                    finish(_mdExtractFromFake(fake));
-                }, timeoutMs);
+                    if (sync) {
+                        // answered synchronously: either a stack replay
+                        // (resolve() set fake.IMGS_album and returned the
+                        // current media url) or a direct src — prefer the album
+                        // form, which carries every variant.
+                        finish(_mdExtractFromFake(fake) || _mdFlattenOne(sync));
+                        return;
+                    }
+                    clearInterval(poll);
+                    clearTimeout(timer);
+                    var timeoutMs = Math.max(3, (cfg && cfg.da && cfg.da.resolutionTimeout) || 8) * 1000;
+                    poll = setInterval(function () {
+                        // null = the engine ANSWERED with no result (dead page,
+                        // rule found nothing): waiting out the timeout for that
+                        // is pure stall.
+                        if (fake.IMGS_c_resolved === null) { finish(null); return; }
+                        var cands = _mdExtractFromFake(fake);
+                        if (cands) finish(cands);
+                    }, 150);
+                    timer = setTimeout(function () {
+                        if (attempts < 2) {
+                            if (cfg.hz.debugRules) console.log('[gallery-resolve] retry', attempts + 1, url);
+                            arm();
+                            return;
+                        }
+                        console.warn(cfg.app?.name + ': [gallery-resolve] failed: ' + url);
+                        if (cfg.hz.debugRules) {
+                            // Why did it time out? pending = the engine still
+                            // holds the "{URL, params}" marker (no answer ever
+                            // landed); album = a mini-album was registered;
+                            // queued = the request was sent and never resolved.
+                            console.log('[gallery-resolve] timeout', {
+                                pending: !!(fake.IMGS_c_resolved && typeof fake.IMGS_c_resolved === 'object'),
+                                album: !!fake.IMGS_album,
+                                queued: PVI.resolving.indexOf(fake) !== -1,
+                                resolvedT: fake.IMGS_c_resolved === null ? 'null' : typeof fake.IMGS_c_resolved,
+                                elapsed: Date.now() - started,
+                            });
+                        }
+                        finish(_mdExtractFromFake(fake));
+                    }, timeoutMs);
+                };
+                arm();
             });
         };
 
@@ -985,11 +1025,15 @@
         }).join(' · ');
     };
 
-    // "Can I close this tab?" — the ONLY part of the tail that still needs this
-    // page is the referer retry (it fetches from this page's context). So the
-    // answer is a consequence, not reassurance: with nothing queued and nothing
-    // in flight, nothing is left that could still need the page.
-    var _mdTabSafeToClose = function (pending) {
+    // "Can I close this tab?" — during the SCAN the walk itself runs in this
+    // page (PVI.find over the DOM), so zero queued items do NOT mean the page is
+    // free: closing it drops the walk, and the worker never gets its
+    // contentScanDone. In the tail, the only part that still needs this page is
+    // the referer retry (it fetches from this page's context), so the answer is
+    // a consequence, not reassurance: with nothing queued and nothing in
+    // flight, nothing is left that could still need the page.
+    var _mdTabSafeToClose = function (pending, phase) {
+        if (phase === 'scan') return false;
         if (!pending) return false;
         return _mdCount(pending.queued) === 0 && _mdCount(pending.filtering) === 0
             && _mdCount(pending.downloading) === 0 && _mdCount(pending.retries) === 0;
@@ -1033,13 +1077,18 @@
     // one large file reports progress without moving a counter, and its download
     // must not be mistaken for a frozen session (that would slow the poll down
     // mid-download and, after five minutes, stop watching a live run).
-    var _mdStatusKey = function (phase, outcomes, pending) {
+    var _mdStatusKey = function (phase, outcomes, pending, walk) {
         var moving = pending && pending.idleSec != null && pending.idleSec <= 5 ? 1 : 0;
         return [phase, _mdCount(outcomes && outcomes.completed), _mdCount(outcomes && outcomes.failed),
             _mdCount(outcomes && outcomes.skipped), _mdCount(outcomes && outcomes.canceled),
             _mdCount(pending && pending.filtering), _mdCount(pending && pending.downloading),
             _mdCount(pending && pending.queued), _mdCount(pending && pending.retries),
-            moving].join('|');
+            moving,
+            // #18-1 (2026-11-29): the walk's position text is part of what the
+            // user can see. Without it a slow scan whose counters stand still
+            // read as "unchanged" for five minutes and the poller stopped
+            // watching mid-scan — the very "banner is frozen" complaint.
+            String(walk || '')].join('|');
     };
     // <<< MASS-DOWNLOAD-HELPERS
 
@@ -1128,7 +1177,7 @@
             if (PVI.isVideo()) {
                 blob = await vidToPngBlob(PVI.VID);
             } else {
-                blob = await imgToPngBlob(PVI.IMG.src);
+                blob = await imgToPngBlob();
             }
 
             await navigator.clipboard.write([
@@ -1144,14 +1193,20 @@
     var copyToClipboard = function (text, msg) {
         PVI.timers.copy = undefined;
         if (!text) return;
+        // execCommand's return value is NOT the success signal here: this
+        // handler cancels the copy event on purpose (preventDefault below), and
+        // a cancelled event makes execCommand report false even though the data
+        // landed. The event firing is the honest signal.
+        var copied = false;
         var oncopy = function (ev) {
             this.removeEventListener(ev.type, oncopy);
             ev.clipboardData.setData("text/plain", text);
             ev.preventDefault();
+            copied = true;
         };
         doc.addEventListener("copy", oncopy);
         doc.execCommand("copy");
-        PVI.showMsg(_(msg));
+        if (copied) PVI.showMsg(_(msg));
     }
 
     var copyUrls = function (e, caption) {
@@ -1253,16 +1308,27 @@
             // host-anchored — "x.com/" must not match "yandex.com/images"
             // ("x.com/" is a suffix of "yandex.com/"). Double-bang stays a
             // user-authored regex, unanchored by design.
+            // 2026-11-29: the rule may carry a scheme ("https://x.com/", what
+            // the site toggle writes) and a port. Parse "[scheme://]authority
+            // path" the same way mdGrantHostRule does in the worker, or the
+            // scheme's colon becomes the "host" and the rule dies.
             if (!g.op[1] && typeof g.url === "string" && g._host === undefined) {
-                const slash = g.url.indexOf("/");
-                g._host = (slash === -1 ? g.url : g.url.slice(0, slash)).toLowerCase();
-                g._path = slash === -1 ? "" : g.url.slice(slash).toLowerCase();
+                const m = /^(?:[a-z][a-z0-9+.-]*:\/\/)?([^/?#]*)(.*)$/i.exec(g.url) || [];
+                let u = null;
+                try { u = new URL("http://" + (m[1] || "")); } catch (_) { /* legacy path below */ }
+                g._host = u ? u.hostname.toLowerCase() : (m[1] || "").toLowerCase();
+                g._port = u ? u.port : "";
+                g._path = (m[2] || "").toLowerCase();
             }
             let hit = false;
-            if (g._host) {
-                let host = "";
-                try { host = new URL(url).hostname.toLowerCase(); } catch (_) { host = ""; }
+            if (g.url === "*") {
+                hit = true;
+            } else if (g._host) {
+                let u = null;
+                try { u = new URL(url); } catch (_) { /* no host to compare */ }
+                const host = u ? u.hostname.toLowerCase() : "";
                 hit = !!host && (host === g._host || host.endsWith("." + g._host)) &&
+                      (!g._port || u.port === g._port) &&
                       (!g._path || url.toLowerCase().includes(g._path));
             } else {
                 hit = typeof g.url.test === "function" ? g.url.test(url) : url.includes(g.url);
@@ -1518,6 +1584,14 @@
         return elements;
     }
 
+    // A save can be asked for an element whose "link" is the death marker
+    // (IMGS_c === true) or empty. `new URL` (upstream 11.14) throws on that
+    // input, and the throw happens inside an async function — the whole save
+    // would die silently. "" is the correct domain for the saveDir template.
+    function urlHost(url) {
+        try { return new URL(url).hostname; } catch (_) { return ""; }
+    }
+
     async function download(msg) {
         if (!msg) PVI.showMsg(_("DOWNLOAD_START"));
         let src = msg?.url || getSrc();
@@ -1554,8 +1628,8 @@
             }
 
         } else {
-            const album = PVI.stack[PVI.TRG.IMGS_album] || [];
-            const filename = album[album[0]]?.[3] || PVI.TRG.IMGS_filename ||
+            const album = PVI.stack[PVI.TRG?.IMGS_album] || [];
+            const filename = album[album[0]]?.[3] || PVI.TRG?.IMGS_filename ||
                 PVI.CNT.filename || PVI.VID.filename || PVI.IMG.filename;
 
             const topDomain = /^.*?((?:[^./]*\.)?(?:[^./]{2,3}\.)?[^./?#]+)($|\?|\/|#).*/;
@@ -1563,8 +1637,8 @@
             const link = PVI.TRG?.href || PVI.TRG?.IMGS_c || PVI.TRG?.IMGS_c_resolved?.URL || "";
 
             const pageDomain = win.location.hostname.replace(urlPrefix, "").replace(topDomain, "$1").toLowerCase();
-            const linkDomain = new URL(link).hostname.replace(urlPrefix, "").replace(topDomain, "$1").toLowerCase();
-            const fileDomain = new URL(src).hostname.replace(urlPrefix, "").replace(topDomain, "$1").toLowerCase();
+            const linkDomain = urlHost(link).replace(urlPrefix, "").replace(topDomain, "$1").toLowerCase();
+            const fileDomain = urlHost(src).replace(urlPrefix, "").replace(topDomain, "$1").toLowerCase();
 
             const type = PVI.isVideo() ? "video" : PVI.CNT.audio ? "audio" : "img";
             Port.send({
@@ -1576,13 +1650,6 @@
                 pageDomain,
                 linkDomain,
                 fileDomain,
-            }, function (resp) {
-                // upstream 11.14: the SW answers the single save when its
-                // chrome.downloads entry reaches a terminal state (the
-                // onChanged hook holds the original sendResponse). The USER_
-                // cancel answers {error} only - deliberately silent here.
-                if (resp && resp.cmd === "download_done") PVI.showMsg(_("DOWNLOAD_DONE"));
-                else if (resp && resp.cmd === "download_failed") PVI.showMsg(_("DOWNLOAD_FAILED"));
             });
         }
     }
@@ -1664,6 +1731,9 @@
 // >>> MASS-DOWNLOAD-PROPERTIES
         downloadAllActive: false,
         downloadAllQueue: [],
+        // The element the walk is currently waiting for (see resolve(): only it
+        // skips the shared hover debounce during a scan).
+        mdScanResolveFor: null,
         downloadAllTotal: 0,
         downloadAllFound: 0,
         downloadAllFiltered: 0,
@@ -1909,12 +1979,19 @@
 
             // append message container
             PVI.MSG.id = "imagus-message";
-            PVI.DIV.appendChild(PVI.MSG);
+            // #18/AUD-1 (2026-11-29): the toast must outlive the hover popup.
+            // As a child of PVI.DIV it inherited reset()'s display:none and
+            // opacity:0, and the popup's transform turned its `fixed` position
+            // into a popup-relative box — a "Download complete" arriving after
+            // the mouse left was invisible. The shadow root is DIV's parent and
+            // is never hidden, and the CSS lives in the same root.
+            docEl.appendChild(PVI.MSG);
 
             PVI.reset();
         },
 
         showMsg: function(text) {
+            if (!PVI.MSG) return;
             clearTimeout(PVI.timers.message);
             PVI.MSG.textContent = text;
             PVI.MSG.classList.add("visible");
@@ -2286,7 +2363,10 @@
             delete node.IMGS_HD_stack;
             delete node.IMGS_fallback_zoom;
             delete node.IMGS_ext;
-            if (!keepAlbum) delete node.IMGS_album;
+            if (!keepAlbum) {
+                delete node.IMGS_album;
+                delete node.IMGS_album_src;
+            }
             if (node.localName !== "a") return;
             var childNodes = node.querySelectorAll('img[src], :not(img)[style*="background-image"], b, i, u, strong, em, span, div, button');
             if (childNodes.length)
@@ -2471,12 +2551,37 @@
             return /.*(url\(['"]?([^)]*?)['"]?\))/.exec(str)?.[1];
         },
 
-        resolve: function (URL, rule, trg, nowait) {
+        resolve: function (URL, rule, trg, nowait, sendNow) {
             if (!trg || trg.IMGS_c) return false;
             if (trg.IMGS_c_resolved && typeof trg.IMGS_c_resolved.URL !== "string") return false;
             URL = URL.replace(rgxHash, "");
+            // 2026-11-29 (e-hentai: the wrong gallery opens): a `this.res`
+            // album chain carries its accumulator in PVI.res between {loop}
+            // rounds. The hover debounce kills the previous chain's next
+            // round, but nothing reset the accumulator, so the next gallery's
+            // rule started from `this.res || []` and its album opened with the
+            // PREVIOUS gallery's items. The accumulator belongs to the element
+            // that started the chain: another element starts fresh, the same
+            // element (a {loop} continuation) keeps it.
+            // The chain's START URL is also the album's identity: the album
+            // handler keys PVI.stack by it, so the stack and this replay path
+            // agree and two galleries cannot share a slot through a fetched
+            // URL they happen to have in common.
+            // shortcut: re-hovering the SAME element while its chain is in
+            // flight keeps the partial accumulator (duplicates inside its own
+            // album, never another gallery's); the rendered album is replayed
+            // from PVI.stack anyway.
+            if (PVI.res_trg !== trg) {
+                PVI.res = undefined;
+                PVI.res_owner = undefined;
+                PVI.res_trg = trg;
+                trg.IMGS_album_src = URL;
+            }
             if (PVI.stack[URL]) {
                 trg.IMGS_album = URL;
+                if (cfg.hz.debugRules) {
+                    console.log("[Imagus album replay]", URL, (PVI.stack[URL].length || 0) - 1, "items");
+                }
                 URL = PVI.stack[URL];
                 return URL[URL[0]][0];
             }
@@ -2499,13 +2604,33 @@
                     return PVI.onMessage({ cmd: "resolved", id: -1, m: false, return_url: true, params: params });
                 } else delete rule.skip_resolve;
             if (!cfg.hz.waitHide && ((PVI.fireHide && PVI.state > 2) || PVI.state === 2 || (PVI.hideTime && Date.now() - PVI.hideTime < 200))) nowait = true;
-            if (!PVI.resolve_delay) clearTimeout(PVI.timers.resolver);
             trg.IMGS_c_resolved = { URL: URL, params: params };
+            // sendNow: programmatic callers (Gallery Save grid) must not ride
+            // the shared debounce. The SCAN is the same case: its walk resolves
+            // one element at a time and waits for the answer, so a hover (or
+            // any other resolve) clearing the ONE timer silently canceled the
+            // element's request and the walk waited out its whole
+            // da.resolutionTimeout. PVI.mdScanResolveFor names the element the
+            // walk is waiting for; only THAT target skips the debounce, so a
+            // user's hover during a scan still coalesces normally.
+            if (sendNow || (PVI.mdScanResolveFor && PVI.mdScanResolveFor === trg)) {
+                Port.send({ cmd: "resolve", url: URL, params: params, id: PVI.resolving.push(trg) - 1 });
+                return null;
+            }
+            if (!PVI.resolve_delay) clearTimeout(PVI.timers.resolver);
             PVI.timers.resolver = setTimeout(function () {
                 PVI.timers.resolver = null;
                 Port.send({ cmd: "resolve", url: URL, params: params, id: PVI.resolving.push(trg) - 1 });
             }, PVI.resolve_delay || (nowait ? 50 : Math.max(50, cfg.hz.delay)));
             return null;
+        },
+
+        // 2026-11-29: a {loop} round belongs to the element that started the
+        // album chain. Used by onMessage to drop a round whose user has moved
+        // on — continuing it would resolve for the OLD target and reset the
+        // NEW chain's accumulator.
+        chainOwns: function (trg) {
+            return PVI.res_trg === trg;
         },
 
         find: function (trg, x, y, srcOnly) {
@@ -4009,7 +4134,12 @@
                 PVI.DIV.style.visibility = "hidden";
 
                 if (!mode && cfg.hz.resizeModeType === "memory") {
-                    mode = cfg.hz.resizeMode;
+                    // shortcut: a stored value whose key binding was later
+                    // reassigned cannot be mapped and falls back to the old
+                    // no-op; replace with a static legacy map if it shows up.
+                    // The stored format changed from a KEY to a MODE NAME in
+                    // upstream 11.14 — a 2026.11.05.1 profile still holds "f".
+                    mode = keyToResizeMode(cfg.hz.resizeMode) || cfg.hz.resizeMode;
                 }
                 PVI.resizeMode = mode || cfg.hz.resizeModeType || RESIZE_MODE.ORIG;
 
@@ -4193,6 +4323,14 @@
                 // scroll over gallery
                 return;
 
+            } else if (PVI.galleryState === 2) {
+                // 2026-11-29 (owner report): with the album GRID open (A), a
+                // wheel OUTSIDE it fell through to the hover-album branch
+                // below — PVI.album() flips the picture and calls gallery(1),
+                // which hides the grid the user just opened. Outside the grid
+                // the wheel belongs to the page, not to the album.
+                return;
+
             } else if (isScroll && PVI.TRG.IMGS_album) {
                 if (d !== null) {
                     if (e.timeStamp - lastZoomScrollTime < 500) {
@@ -4339,6 +4477,12 @@
 
         m_over: function (e) {
             if (cfg.hz.deactivate && (PVI.freeze || e[cfg._freezeTriggerEventKey]) || PVI.fullZm || doc.fullscreenElement) return;
+            // While the mass scan walks the page, the page belongs to the walk:
+            // a hover resolve steals PVI.TRG and the single chain slot (PVI.res)
+            // from it — the walk's answer then lands as "background" and its
+            // album chain is dropped — and the extra fetches compete with the
+            // walk's own. Previews resume the moment the walk ends.
+            if (PVI.downloadAllActive) return;
 
             var src, trg, cache;
 
@@ -4840,14 +4984,36 @@
         onMessage: function (d, sender, sendResponse) {
             if (!d) return;
             if (d.cmd === "resolved") {
-                var trg = PVI.resolving[d.id] || PVI.TRG;
+                var trg = PVI.resolving[d.id];
+                var resolvedForTheRequest = !!trg;
+                trg = trg || PVI.TRG;
                 var rule = cfg.sieve[d.params.rule.id];
                 delete PVI.resolving[d.id];
                 if (!trg) return 1;
+                if (cfg.hz.debugRules) {
+                    // Which element a resolve answer is applied to. `found:false`
+                    // means the id was not in PVI.resolving (a second answer for
+                    // the same id, or a direct call) and the CURRENT hover took
+                    // the result — the shape that puts one gallery's album on
+                    // another link.
+                    console.log("[Imagus resolved]", {
+                        id: d.id,
+                        found: resolvedForTheRequest,
+                        current: trg === PVI.TRG,
+                        rule: d.params.rule.id,
+                        m: Array.isArray(d.m) ? "array(" + d.m.length + ")" : typeof d.m,
+                        href: String((trg && (trg.href || trg.src)) || "").slice(0, 140),
+                    });
+                }
                 if (!d.return_url) PVI.create();
                 if (!d.cache && (d.m === true || d.params.rule.skip_resolve)) {
                     try {
                         if (rule.res === 1 && typeof d.params.rule.req_res === "string") {
+                            if (cfg.hz.debugRules) {
+                                console.log("[Imagus res-src]", d.params.rule.id,
+                                    d.params.rule.req_res.length,
+                                    d.params.rule.req_res.includes("EH-NEXTPAGE") ? "hardened" : "no-marker");
+                            }
                             rule.res = Function(
                                 "$",
                                 (cfg.hz.debugRules ? "debugger;\n" : "") +
@@ -4856,6 +5022,14 @@
                         }
                         if (!PVI.TRG) return 1;
                         PVI.node = trg;
+                        // 2026-11-29: rules that accumulate across {loop} rounds
+                        // read `this` (= PVI) and cannot see which element the
+                        // ANSWER belongs to. Without this, a late answer for the
+                        // gallery the user already left runs with the CURRENT
+                        // chain's identity and pours its pages into the new
+                        // gallery's album. The hardening of the e-hentai rule
+                        // keys its accumulator by this value.
+                        PVI.res_chain_trg = trg;
                         d.m = rule.res.call(PVI, d.params);
                     } catch (ex) {
                         // BT-01: an exception ends THIS rule's chain, so the
@@ -4912,6 +5086,12 @@
                         // in-flight pagination). Stored as the rule ID — a
                         // primitive that survives structured clone — not as the
                         // rule object (see the catch above).
+                        // 2026-11-29: the round also belongs to the chain's
+                        // element. If the user has moved to another album, this
+                        // continuation must die here: re-entering resolve() for
+                        // the OLD target would reset the NEW chain's accumulator
+                        // (its first page would vanish from the album).
+                        if (!PVI.chainOwns(trg)) return;
                         PVI.res_owner = d.params.rule.id;
                     }
                 if (Array.isArray(d.m))
@@ -4921,15 +5101,36 @@
                                 if (Array.isArray(el[0]) && el[0].length === 1) el[0] = el[0][0];
                             });
                             if (d.m.length > 1) {
-                                trg.IMGS_album = d.params.url;
-                                if (PVI.stack[d.params.url]) {
-                                    d.m = PVI.stack[d.params.url];
+                                // 2026-11-29: the album is keyed by the LINK
+                                // that started the chain, not by the page the
+                                // last {loop} round fetched. A fetched URL can
+                                // be shared (redirects, query-only pagination),
+                                // and then two galleries landed in one stack
+                                // slot: the later hover replayed the earlier
+                                // gallery in full. resolve() stores the chain's
+                                // start URL on the element and replays by the
+                                // same key, so both places now agree.
+                                const albumKey = trg.IMGS_album_src || d.params.url;
+                                if (cfg.hz.debugRules) {
+                                    console.log("[Imagus album]", {
+                                        rule: d.params.rule.id,
+                                        key: albumKey,
+                                        fetched: d.params.url,
+                                        replay: !!PVI.stack[albumKey],
+                                        items: d.m.length - 1,
+                                        first: d.m[1] && d.m[1][0],
+                                        el: trg === PVI.TRG ? "current" : "background",
+                                    });
+                                }
+                                trg.IMGS_album = albumKey;
+                                if (PVI.stack[albumKey]) {
+                                    d.m = PVI.stack[albumKey];
                                     d.m = d.m[d.m[0]];
                                 } else {
                                     PVI.createCAP();
                                     d.idx = Math.max(1, Math.min(d.idx, d.m.length)) || 1;
                                     d.m.unshift(d.idx);
-                                    PVI.stack[d.params.url] = d.m;
+                                    PVI.stack[albumKey] = d.m;
                                     d.m = d.m[d.idx];
                                     d.idx += "";
                                 }
@@ -4983,6 +5184,13 @@
                         trg.IMGS_c = true;
                         delete trg.IMGS_c_resolved;
                     } else PVI.show("R_res");
+                } else if (trg.nodeType === 1) {
+                    // A background answer that found nothing still has to leave
+                    // a definitive marker: the mass-download walk reads its
+                    // element's state and cannot tell "answered: nothing" from
+                    // "no answer" without it, so it burned the full
+                    // da.resolutionTimeout on every such item.
+                    trg.IMGS_c_resolved = null;
                 }
 
             } else if (d.cmd === "ignore_element") {
@@ -5020,6 +5228,16 @@
 
             } else if (d.cmd === "download") {
                 download(d);
+            } else if (d.cmd === "download_done") {
+                // upstream 11.14: the SW answers the single save when its
+                // chrome.downloads entry reaches a terminal state. The answer
+                // MUST reach this dispatcher: the same channel also carries the
+                // fallback trigger msg ({cmd:"download", alterDownload:true}),
+                // which is how the page-context retry starts. A sender callback
+                // on Port.send would swallow both (2026-11-28 AUD-1).
+                PVI.showMsg(_("DOWNLOAD_DONE"));
+            } else if (d.cmd === "download_failed") {
+                PVI.showMsg(_("DOWNLOAD_FAILED"));
 // >>> MASS-DOWNLOAD-MESSAGES
             } else if (d.cmd === 'stopScanning') {
                 if (PVI.downloadAllActive) {
@@ -5129,7 +5347,7 @@
                 PVI.state = 0;
                 if (PVI.ROOT) {
                     doc.documentElement.removeChild(PVI.ROOT);
-                    PVI.ROOT = PVI.BOX = PVI.DIV = PVI.HVR = PVI.CNT = PVI.VID = PVI.VIDEOJS = PVI.IMG = PVI.CAP = PVI.TRG = PVI.interlacer = null;
+                    PVI.ROOT = PVI.BOX = PVI.DIV = PVI.MSG = PVI.HVR = PVI.CNT = PVI.VID = PVI.VIDEOJS = PVI.IMG = PVI.CAP = PVI.TRG = PVI.interlacer = null;
                 }
                 PVI.lastScrollTRG = null;
             } else {
@@ -5327,11 +5545,18 @@
             }
             PVI.downloadAllStatusEl.textContent = '';
             const warning = doc.createElement('strong');
+            // The static sentence is boilerplate; the changing numbers are the
+            // point of the panel. It used to inherit the panel's 16px bold and
+            // read BIGGER than the 14px status line, so the eye landed on the
+            // warning instead of the counters. 13px/600 keeps it legible and
+            // secondary.
+            warning.style.fontSize = '13px';
+            warning.style.fontWeight = '600';
             warning.textContent = (opts && opts.warning)
                 ? String(opts.warning)
                 : 'For long scans (hundreds of images), switching to another tab may stop the download. Short scans finish on their own.';
             const line = doc.createElement('div');
-            line.style.fontSize = '14px';
+            line.style.fontSize = '16px';
             line.textContent = String(progressText == null ? '' : progressText);
             // Coloured counters (user request via the issue tracker, 2026-09-21):
             // `lineParts` renders the SAME numbers as nodes — one span per counter,
@@ -5502,7 +5727,7 @@
                 // the retry — a failed tick is not an error state, and Port
                 // already reads runtime.lastError so it stays out of the console.
                 if (resp && resp.phase) {
-                    const key = _mdStatusKey(resp.phase, resp.outcomes, resp.pending);
+                    const key = _mdStatusKey(resp.phase, resp.outcomes, resp.pending, resp.walkStatus);
                     if (!PVI.mdSessionPollSameSince || key !== PVI.mdSessionPollKey) {
                         PVI.mdSessionPollKey = key;
                         PVI.mdSessionPollSameSince = Date.now();
@@ -5571,7 +5796,7 @@
             }
             if (gen != null) PVI.mdSessionPollGen = gen;
 
-            const safe = _mdTabSafeToClose(resp.pending);
+            const safe = _mdTabSafeToClose(resp.pending, resp.phase);
             const current = resp.current ? String(resp.current) : '';
             // #18-1: during the scan the line leads with the walk's own
             // position text (walkStatus); in the tail it is counters first.
@@ -5587,7 +5812,9 @@
                     : safe
                     ? 'Downloads are still running — this tab can be closed.'
                     : 'Downloads are still running — keep this tab open.',
-                hint: safe
+                hint: resp.phase === 'scan'
+                    ? 'Do not close this tab while the scan is running: the page walk happens here.'
+                    : safe
                     ? 'Safe to close: nothing is left that still needs this page.'
                     : 'Do not close this tab yet: items still in the queue may download through this page.',
                 note: PVI.mdSessionPollNote
@@ -5713,7 +5940,11 @@
 
                 index += chunkSize;
 
-                const progressText = `Filtering ${index > elementsToFilter.length ? elementsToFilter.length : index}/${elementsToFilter.length}... Found ${filteredElements.length} candidates.`;
+                // #18-1b (2026-11-29): the candidate count is gone. It was the
+                // same misleading number the reporter called out ("Found 224
+                // items" reads as "the page has 224 images"); the position in
+                // the element list is the honest progress.
+                const progressText = `Filtering ${index > elementsToFilter.length ? elementsToFilter.length : index}/${elementsToFilter.length}…`;
                 PVI._updateDownloadAllStatus(progressText);
 
                 if (index < elementsToFilter.length) {
@@ -5771,7 +6002,7 @@
             PVI.ambiguousUrlGroups = [];
             PVI.downloadAllSendResponse = sendResponse || null;
 
-            PVI._updateDownloadAllStatus(`Found ${PVI.downloadAllTotal} potential items. Starting filtering...`);
+            PVI._updateDownloadAllStatus('Filtering page elements…');
             PVI._startKeepAwake();
 
             // Audit N-23: the `tab` payload was never read by the SW (it
@@ -5873,13 +6104,15 @@
             const original_show = PVI.show;
             const original_TRG = PVI.TRG;
             let resolved = false;
-            let timeout;
+            let timeout, poll;
 
             const cleanup = () => {
                 PVI.set = original_set;
                 PVI.show = original_show;
                 PVI.TRG = original_TRG;
+                PVI.mdScanResolveFor = null;
                 clearTimeout(timeout);
+                clearInterval(poll);
                 PVI._cleanupMonkeyPatch = null;
             };
             PVI._cleanupMonkeyPatch = cleanup;
@@ -6013,14 +6246,30 @@
                 setTimeout(PVI.processNextInQueue, 10);
             };
 
-            PVI.set = (src) => onResolved(src);
+            // The walk's answer may arrive while the pointer has moved on: the
+            // engine then applies it to el as a BACKGROUND answer (no PVI.set),
+            // and this patch alone never saw it — the element waited out the
+            // whole cap. A hover resolving in between also calls PVI.set for
+            // ITS element; consuming that here gave the walk the wrong item.
+            // So: consume only the walk's own element, and also read el's own
+            // markers (the same oracle the Gallery Save grid uses).
+            PVI.set = (src) => {
+                if (PVI.TRG !== el) return original_set.call(PVI, src);
+                onResolved(src);
+            };
             PVI.show = (msg) => {
                 if (typeof msg === 'string' && msg.startsWith('R_')) {
+                    if (PVI.TRG !== el) return original_show.call(PVI, msg);
                     onResolved(null);
                 }
             };
 
             PVI.TRG = el;
+            // The walk waits for THIS element's answer; mark it so resolve()
+            // sends at once instead of joining the shared hover debounce (see
+            // resolve(): a hover clearing that timer used to cancel the walk's
+            // request and burn a full da.resolutionTimeout).
+            PVI.mdScanResolveFor = el;
             const rect = el.getBoundingClientRect ? el.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
             const x = rect.left + rect.width / 2;
             const y = rect.top + rect.height / 2;
@@ -6053,6 +6302,19 @@
                         if (PVI.downloadAllDiag) PVI.downloadAllDiag.timeouts++;
                         onResolved(null);
                     }, ((cfg.da && cfg.da.resolutionTimeout) || 8) * 1000);
+                    // The walk's own answer, read from the element (the grid's
+                    // oracle): PVI.set is only reached while the pointer still
+                    // sits on el, and a hover moving away makes the engine file
+                    // the answer as "background". `null` is the engine's
+                    // definitive "nothing found" — waiting the whole cap for
+                    // that was pure stall.
+                    poll = setInterval(() => {
+                        if (resolved) return;
+                        const v = el.IMGS_c_resolved;
+                        if (el.IMGS_album) onResolved(v);
+                        else if (v === null) onResolved(null);
+                        else if (typeof v === 'string' || Array.isArray(v)) onResolved(v);
+                    }, 150);
                     PVI.load(src);
                 }
             } catch (err) {

@@ -344,6 +344,9 @@
 	"PREF_EXPORT_SIEVE": {
 		"message": "Include sieve rules"
 	},
+	"PREF_EXPORT_SIEVE_HINT": {
+		"message": "Include the sieve rules (with your local _ rules) in the backup file"
+	},
 	"HZ_PRELOAD_MINIMAL": {
 		"message": "minimal"
 	},

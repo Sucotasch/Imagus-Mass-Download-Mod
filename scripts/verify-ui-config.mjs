@@ -6,6 +6,27 @@ const check = args.includes('--check') ? args[args.indexOf('--check')+1] : 'all'
 function read(p){ return fs.readFileSync(p,'utf8'); }
 function assert(c,m){ if(!c){ console.error('FAIL: '+m); process.exit(1);} }
 
+// 2026-11-29: two invariants below used to be checked with `A || includes(...)`
+// conditions that are true for any file, so they could never fail. These
+// helpers read the real functions instead.
+function cutBalanced(source, needle) {
+  const at = source.indexOf(needle);
+  if (at < 0) return null;
+  let depth = 0;
+  for (let j = source.indexOf('{', at); j < source.length; j++) {
+    if (source[j] === '{') depth++;
+    else if (source[j] === '}' && --depth === 0) return source.slice(at, j + 1);
+  }
+  return null;
+}
+// True when the function body's last statement is an unconditional `return true`.
+function endsWithBlanketReturnTrue(fnText) {
+  if (!fnText) return false;
+  const body = fnText.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  const inner = body.slice(0, body.lastIndexOf('}'));
+  return /return\s+true\s*;?\s*$/.test(inner);
+}
+
 if(check==='da-propagation' || check==='all'){
   let defaults = JSON.parse(read('src-mv3-overlay/data/defaults.json'));
   assert(defaults.da != null, 'defaults.json da must exist');
@@ -50,10 +71,26 @@ if(check==='invariants' || check==='all'){
   assert(svc.includes("importScripts('../mass-download/service-init.js'"), 'importScripts order required (I2)');
   let init = read('src-mv3-overlay/mass-download/service-init.js');
   assert(init.includes('filterQueue') && init.includes('downloadQueue'), 'queues must be in-memory (I3)');
-  // no blanket return true
-  assert(!svc.match(/handleMessage[\s\S]{0,500}return true;\s*\n\s*}/) || svc.includes('return true') , 'return true must be scoped (I4)'); // loose
-  // _ rules preserved: check service sieve merge keeps _
-  assert(svc.includes('startsWith') || svc.includes('_') , '_ rules check present (I5)');
+  // I4 (2026-11-29): no blanket `return true` at the end of the dispatcher.
+  // The inline controls prove the detector fires on a blanket body and stays
+  // quiet on a scoped one; both trees are checked.
+  assert(endsWithBlanketReturnTrue('function handleMessage(){ switch (x) { } return true; }'),
+    'I4 control: a blanket return true must be detected');
+  assert(!endsWithBlanketReturnTrue('function handleMessage(){ switch (x) { case "a": sendResponse(1); return true; } }'),
+    'I4 control: a scoped return true must be accepted');
+  for (const t of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const h = cutBalanced(read(`${t}/background/service.js`), 'function handleMessage(');
+    assert(h, `${t}: handleMessage not found (I4)`);
+    assert(!endsWithBlanketReturnTrue(h), `${t}: handleMessage must not end with a blanket return true (I4)`);
+  }
+  // I5 (2026-11-29): the sieve merge must carry local `_` rules. Both halves
+  // are required INSIDE updateSieve; `includes('_')` alone is true for any file.
+  const sieveSvc = cutBalanced(read('src-mv3-overlay/background/service.js'), 'async function updateSieve(');
+  assert(sieveSvc, 'updateSieve not found (I5)');
+  assert(/key\.startsWith\(\s*["']_["']\s*\)/.test(sieveSvc) &&
+    /merged\[key\]\s*=\s*curSieve\[key\]/.test(sieveSvc),
+    'updateSieve must merge local _ rules (I5)');
+  console.log('invariants I4/I5 enforced');
   let core = read('src-mv3-overlay/mass-download/service-core.js');
   assert(core.includes('releaseDownloadSlot') && core.includes('downloadIdToTask'), 'slots via releaseDownloadSlot (I6)');
   assert(svc.includes('da: cachedPrefs.da') || svc.includes('da:'), 'initTab da (I7)');
@@ -61,5 +98,19 @@ if(check==='invariants' || check==='all'){
   assert(fs.existsSync('src-mv3-overlay/mass-download/content-block.js'), 'content-block.js must exist (I8)');
   assert(core.includes('resetMassDownloadSession'), 'resetMassDownloadSession (I9)');
   console.log('invariants check ok');
+}
+// 2026-11-29: the export checkbox shipped with hardcoded English while its
+// locale key sat unused in en/ru. The label and the tooltip must be driven by
+// data-lng like the rest of the menu, and en must define both keys.
+if(check==='export-sieve' || check==='all'){
+  let optsHtml = read('src-mv3-overlay/options/options.html');
+  assert(optsHtml.includes('data-lng="PREF_EXPORT_SIEVE"'), 'export checkbox must carry data-lng="PREF_EXPORT_SIEVE"');
+  assert(!/>\s*Include sieve rules\s*</.test(optsHtml), 'export checkbox label must not be hardcoded English');
+  assert(optsHtml.includes('data-lngattr="title" data-lng="PREF_EXPORT_SIEVE_HINT"'), 'export checkbox tooltip must be localized');
+  let en = JSON.parse(read('src-mv3-overlay/_locales/en/messages.json'));
+  assert(en.PREF_EXPORT_SIEVE && en.PREF_EXPORT_SIEVE_HINT, 'en must define PREF_EXPORT_SIEVE and its hint');
+  let ru = JSON.parse(read('src-mv3-overlay/_locales/ru/messages.json'));
+  assert(ru.PREF_EXPORT_SIEVE_HINT, 'ru must define the sieve-export hint');
+  console.log('export sieve label localized');
 }
 console.log('ui verification passed');

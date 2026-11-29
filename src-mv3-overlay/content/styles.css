@@ -164,7 +164,9 @@
     border-radius: 4px;
     max-width: 50%;
     font-size: 16px;
-    z-index: 20;
+    /* same layer as #imagus-popup: the toast is appended after it, so a
+       shared value keeps the message on top instead of under the popup. */
+    z-index: 2147483647;
 }
 #imagus-message.visible {
     opacity: 1;

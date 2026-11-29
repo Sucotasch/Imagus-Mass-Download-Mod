@@ -299,7 +299,54 @@ const MD_SIEVE_RES_PATCHES = {
     ]
 };
 
+// 2026-11-29 (e-hentai, second root): the live rule accumulates the album in
+// `this._eh_images` — ANOTHER page-global, like `this.res`, but our chain-owner
+// reset only knows `this.res`. A hover that moves to the next gallery before the
+// first chain ends therefore starts from the previous gallery's pages, and the
+// album opens as that gallery. Key the accumulator by the chain's element
+// (`res_trg`) instead: a new hover starts empty, its own rounds keep adding.
+function hardenEhentaiChainState(res) {
+    if (!res.includes('this._eh_images')) return res;
+    const read = 'var pages = this._eh_images || [];';
+    const drop = 'delete this._eh_images;';
+    const store = 'this._eh_images = pages;';
+    if (!res.includes(read) || !res.includes(drop) || !res.includes(store)) return res;
+    const key = 'var __ehKey = this.res_chain_trg || this.res_trg || this.TRG; this.__eh_chains = this.__eh_chains || new WeakMap(); var pages = __ehKey ? (this.__eh_chains.get(__ehKey) || []) : [];';
+    return res
+        .replace(read, key)
+        .replace(drop, '')
+        .replace(store, 'if (__ehKey) this.__eh_chains.set(__ehKey, pages);');
+}
+
+function hardenEhentaiNextpage(res) {
+    const anchor = /var nextpage = \$\._\.match\((\/[^\n]*?\/)\);/;
+    if (!anchor.test(res)) return res;
+    const block = [
+        '/* EH-NEXTPAGE */',
+        'var __ehCur = Number($[7] || 0), nextpage = null;',
+        'for (var __ehM of $._.matchAll(/<a href="([^"]*[?&]p=(\\d+)[^"]*)"[^>]*>/g)) {',
+        '  var __ehN = Number(__ehM[2]);',
+        '  if (__ehN > __ehCur && (!nextpage || __ehN < Number(nextpage[2]))) nextpage = __ehM;',
+        '}',
+        '/* /EH-NEXTPAGE */'
+    ].join('\n');
+    return res.replace(anchor, block);
+}
+
 function hardenSieveRes(ruleName, res) {
+    if (typeof res !== 'string') return res;
+    // 2026-11-29 (e-hentai: "the popup opens another gallery"): the rule's
+    // pagination arrow was the first `&gt;` link on the page, and on current
+    // e-hentai that arrow points at the CURRENT page (?p=1 on page 1) or at
+    // gallery navigation (?nw=session) — the album then repeated page 1 or
+    // appended the next gallery's images. Only a page-number link of the same
+    // gallery, ABOVE the current page, may continue the chain.
+    // The live sieve names this rule "E-Hentai|Exhentai" (the packaged seed
+    // still says "-x-q-p"), so match the family prefix.
+    if (/^E-Hentai\|Exhentai/.test(ruleName)) {
+        res = hardenEhentaiChainState(res);
+        res = hardenEhentaiNextpage(res);
+    }
     const patches = MD_SIEVE_RES_PATCHES[ruleName];
     if (!patches || typeof res !== 'string') return res;
     if (res.indexOf(MD_SIEVE_RES_MARK) !== -1) return res; // already hardened
@@ -1094,13 +1141,6 @@ chrome.downloads.onChanged.addListener(function (delta) {
         // attempt (and a second page-fetch fallback beside it).
         cleanup();
 
-        // upstream 11.14: when the retry itself is the terminal failure (the
-        // alterDownload pass already ran), the single-save sender learns it;
-        // the first failure stays silent and falls through to the retry.
-        if (msg.alterDownload && typeof msg.sendResponse === "function") {
-            msg.sendResponse({ cmd: "download_failed" });
-        }
-
         const fallBackToPageFetch = () => {
             msg.alterDownload = true;
             // Fix E (pixiv 403, 2026-09-10): a SERVER_FORBIDDEN interrupt on a
@@ -1369,14 +1409,17 @@ function mdCompileGrants(grants) {
 // user-authored regexes, unanchored by design.
 function mdGrantHostRule(grant) {
     if (grant._host !== undefined) return grant;
-    const slash = grant.url.indexOf("/");
-    const head = (slash === -1 ? grant.url : grant.url.slice(0, slash)).toLowerCase();
-    // upstream 11.14 (a62847b): toggles store the ORIGIN, so a port-site rule
-    // is "localhost:8080/" - the port must not leak into the hostname anchor.
-    const colon = head.indexOf(":");
-    grant._host = colon === -1 ? head : head.slice(0, colon);
-    grant._port = colon === -1 ? "" : head.slice(colon + 1);
-    grant._path = slash === -1 ? "" : grant.url.slice(slash).toLowerCase();
+    // A rule is "[scheme://]host[:port][/path]". Toggles store the ORIGIN
+    // (upstream 11.14 a62847b), so the scheme has to go before the authority is
+    // read: "https://x.com/" used to parse as host "https" and never matched.
+    // URL does the authority work — it also covers IPv6 ("[::1]:8080") and
+    // default ports, which the old first-slash/indexOf(":") split mangled.
+    const m = /^(?:[a-z][a-z0-9+.-]*:\/\/)?([^/?#]*)(.*)$/i.exec(grant.url) || [];
+    let u = null;
+    try { u = new URL("http://" + (m[1] || "")); } catch (e) { /* not a URL — legacy path below */ }
+    grant._host = u ? u.hostname.toLowerCase() : (m[1] || "").toLowerCase();
+    grant._port = u ? u.port : "";
+    grant._path = (m[2] || "").toLowerCase();
     return grant;
 }
 

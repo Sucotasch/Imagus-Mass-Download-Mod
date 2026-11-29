@@ -1450,6 +1450,12 @@ function mdBuildSnapshot() {
         sessionStart: sessionStartTime,
         scanInProgress: scanInProgress,
         contentScanDone: contentScanDone,
+        // #18-1 (2026-11-29): the walk's last published "Scanning X/Y…" line.
+        // It is the only user-visible scan state that would otherwise die with
+        // the worker: the page keeps publishing, but on a slow site the next
+        // tick is up to 20 elements away and the banner would show counters
+        // only until then.
+        walkStatus: mdLastWalkStatus,
         stats: { found: downloadStats.found, prefiltered: downloadStats.prefiltered, skipped: downloadStats.skipped, downloaded: downloadStats.downloaded },
         // The ledger, not the rows: a session that spanned a restart must still
         // report the work done BEFORE it — the rows (≤100) cannot.
@@ -1659,6 +1665,9 @@ function mdApplySnapshot(snap) {
     sessionStartTime = workerStartMs;
     scanInProgress = true;
     contentScanDone = !!snap.contentScanDone;
+    // #18-1 (2026-11-29): resurrect the walk line with the rest of the session.
+    // An older snapshot has no field — '' is the same state as before the fix.
+    mdLastWalkStatus = typeof snap.walkStatus === 'string' ? snap.walkStatus : '';
     userCanceled = false;
     completionNotified = false;
 

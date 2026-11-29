@@ -302,6 +302,9 @@
 	"PREF_EXPORT_SIEVE": {
 		"message": "Включить правила сита"
 	},
+	"PREF_EXPORT_SIEVE_HINT": {
+		"message": "Добавить правила сита (включая ваши локальные _-правила) в файл резервной копии"
+	},
 	"HZ_PRELOAD_MINIMAL": {
 		"message": "минимально"
 	},

@@ -2375,9 +2375,24 @@ console.log('md-unit-smoke: dedup contract (fileKey == _normalizeUrlKey) holds i
             `STATUS: ${tree} — terminal phases stop the poll`);
         assert.ok(/resp\.worker\.recovered/.test(render) && /mdSessionPollGen/.test(render),
             `STATUS: ${tree} — a background restart must be reported, including one that happened during the walk`);
-        assert.ok(/_mdTabSafeToClose\(resp\.pending\)/.test(render) && /Safe to close/.test(render)
+        assert.ok(/_mdTabSafeToClose\(resp\.pending, resp\.phase\)/.test(render) && /Safe to close/.test(render)
             && /Do not close this tab yet/.test(render),
             `STATUS: ${tree} — the panel must answer "can I close this tab" both ways`);
+        // 2026-11-29: "Safe to close" during the WALK was a lie — the walk
+        // itself lives in this page. Execute the predicate.
+        const safeFn = new Function(`
+${cutVarFn(content, '_mdCount')}
+${cutVarFn(content, '_mdTabSafeToClose')}
+return _mdTabSafeToClose;`)();
+        const emptyPending = { queued: 0, filtering: 0, downloading: 0, retries: 0 };
+        assert.strictEqual(safeFn(emptyPending, 'scan'), false,
+            `STATUS: ${tree} — the tab is NOT safe to close while the walk runs`);
+        assert.strictEqual(safeFn(emptyPending, 'tail'), true,
+            `STATUS: ${tree} — an idle tail is safe to close`);
+        assert.strictEqual(safeFn({ ...emptyPending, queued: 2 }, 'tail'), false,
+            `STATUS: ${tree} — a non-empty queue is not safe`);
+        assert.strictEqual(safeFn(null, 'scan'), false,
+            `STATUS: ${tree} — a missing pending block is never a green light`);
         // A worker that just spawned answers 'none' for a few hundred ms, before
         // mdRestoreSession (400 ms timer) picks the session up. Declaring it dead
         // there would stop the watch on a healthy run.
@@ -2612,6 +2627,23 @@ console.log('md-unit-smoke: dedup contract (fileKey == _normalizeUrlKey) holds i
         const banner = cutMethodFn(c, '_updateDownloadAllStatus');
         assert.ok(!/innerHTML|insertAdjacentHTML|outerHTML/.test(banner),
             `STATUS: ${tree} — the status banner is built from nodes only (never HTML)`);
+        // 2026-11-29 (owner): the static warning used to inherit the panel's
+        // 16px bold and read LARGER than the live numbers. The hierarchy is
+        // explicit now: static warning < status line < changing counters.
+        assert.ok(/warning\.style\.fontSize = '13px'/.test(banner)
+            && /warning\.style\.fontWeight = '600'/.test(banner),
+            `STATUS: ${tree} — the boilerplate warning is secondary, not the loudest part of the panel`);
+        assert.ok(/line\.style\.fontSize = '16px'/.test(banner),
+            `STATUS: ${tree} — the status line must outrank the warning`);
+        assert.ok(/span\.style\.fontSize = '18px'/.test(c) && /span\.style\.fontWeight = '700'/.test(c),
+            `STATUS: ${tree} — the changing counters stay the loudest part of the panel`);
+        // #18-1b (2026-11-29): the prefilter lines must not carry an element or
+        // candidate count — the reporter read "Found 224 items" as "224 images".
+        assert.ok(!/Found \$\{filteredElements\.length\} candidates/.test(c)
+            && !/Found \$\{PVI\.downloadAllTotal\} potential items/.test(c),
+            `STATUS: ${tree} — the filtering lines must not show a count that reads as the image total`);
+        assert.ok(/Filtering \$\{index > elementsToFilter\.length \? elementsToFilter\.length : index\}\/\$\{elementsToFilter\.length\}…/.test(c),
+            `STATUS: ${tree} — the prefilter line keeps the element position only`);
         assert.ok(/doc\.createTextNode\(' · '\)/.test(banner),
             `STATUS: ${tree} — the separator is text, so no counter can invent markup`);
         assert.ok(/if \(part && part\.title\) span\.title = String\(part\.title\);/.test(c),
@@ -4040,4 +4072,528 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
 }
 
 console.log('md-unit-smoke: remediation contracts (F-04..F-13) hold in both trees');
+
+// ===========================================================================
+// 2026-11-29 — locks for the post-11.14 audit fixes.
+// Each block below pins a regression that a previous "green" lock did not see:
+// the grants toggle wrote an origin no matcher could read, the single-save
+// reply gained a callback that swallowed the page-fetch trigger, the poller
+// key ignored the walk position, the resize mode lost its legacy format, and
+// the toast was a child of the popup that reset() hides.
+// ===========================================================================
+
+// A `var name = function…` cutter that tolerates the no-space form
+// (`function(url)`) used by isUrlIgnored.
+const cutVarFnAny = (source, name) => {
+    const start = source.indexOf(`var ${name} = function`);
+    assert.ok(start >= 0, `var ${name} not found`);
+    const end = source.indexOf('\n    }', start);
+    assert.ok(end > start, `var ${name} has no closer`);
+    return source.slice(start, end + 6);
+};
+
+// cutFnBalanced starts at "function name(", which drops a leading `async ` and
+// turns an awaited body into a syntax error. Keep the keyword.
+const cutAsyncFn = (source, name) => {
+    const at = source.indexOf(`function ${name}(`);
+    assert.ok(at >= 0, `function ${name} not found`);
+    const start = source.slice(at - 6, at) === 'async ' ? at - 6 : at;
+    let depth = 0;
+    for (let j = source.indexOf('{', start); j < source.length; j++) {
+        if (source[j] === '{') depth++;
+        else if (source[j] === '}') {
+            depth--;
+            if (depth === 0) return source.slice(start, j + 1);
+        }
+    }
+    throw new Error(`unbalanced braces while extracting ${name}`);
+};
+
+// --- G1/N2/G9: ONE grant table, run against BOTH parsers -------------------
+// The site toggle (worker: mdGrantMatches) and the element ignore list
+// (content: isUrlIgnored) read the same user syntax, and they drifted: the port
+// taught the worker about ports but neither side about the scheme, while the
+// real toggle writes "https://x.com/". The old lock tested "localhost:8080/",
+// an input the product could not produce, so it certified the bug.
+const grantCases = [
+    // what grantsAdd actually writes after upstream 11.14 (origin + "/")
+    ['!', 'https://x.com/', 'https://x.com/a', true],
+    ['!', 'https://x.com/', 'https://sub.x.com/a', true],
+    ['!', 'https://x.com/', 'https://yandex.com/images', false],
+    ['!', 'http://localhost:8080/', 'http://localhost:8080/app', true],
+    ['!', 'http://localhost:8080/', 'http://localhost/app', false],
+    // rules stored by older releases (host + "/") must keep working
+    ['!', 'x.com/', 'https://x.com/a', true],
+    ['!', 'x.com/', 'https://notx.com/', false],
+    ['!', 'x.com:8080/', 'http://x.com:8080/a', true],
+    ['!', 'x.com:8080/', 'http://x.com/a', false],
+    ['!', 'x.com/img', 'https://x.com/img/7', true],
+    ['!', 'x.com/img', 'https://x.com/other', false],
+    // the wildcard must mean the same on both sides (content lacked it)
+    ['!', '*', 'https://anything.example/', true],
+    // double-char ops stay user-authored regexes on both sides
+    ['!!', 'x\\.com/', 'https://x.com/', true],
+];
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const sw = readNorm(tree, 'background/service.js');
+    const contentSrc = readNorm(tree, 'content/content.js');
+    const swMatcher = new Function(`
+${cutFnFrom(sw, 'mdGrantHostRule')}
+${cutFnFrom(sw, 'mdGrantMatches')}
+return mdGrantMatches;`)();
+    const contentMatcher = new Function('cfg', `
+${cutVarFnAny(contentSrc, 'isUrlIgnored')}
+return isUrlIgnored;`);
+
+    for (const [op, rule, url, expected] of grantCases) {
+        const swHit = swMatcher({ op, url: rule }, url);
+        assert.strictEqual(swHit, expected,
+            `GRANT-PARITY: ${tree} — worker matcher: "${op}:${rule}" vs ${url} should be ${expected}`);
+        const contentHit = contentMatcher({
+            hz: { grantUrlsEnabled: true },
+            grantUrls: [{ op, url: rule }],
+        })(url);
+        assert.strictEqual(!!contentHit, expected,
+            `GRANT-PARITY: ${tree} — content matcher: "${op}:${rule}" vs ${url} should be ${expected}`);
+    }
+}
+console.log('md-unit-smoke: grant matcher parity locked (both trees)');
+
+// --- G2: the single save must not pass a reply callback --------------------
+// `Port.send(msg)` without a callback routes the worker's answer into
+// PVI.onMessage. That same answer is ALSO the fallback trigger
+// ({cmd:"download", alterDownload:true}) for the page-context retry; a sender
+// callback swallows it, and a 4xx host outside the DNR registry silently
+// downloads nothing (2026-11-28 AUD-1). Execute the real call site.
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const contentSrc = readNorm(tree, 'content/content.js');
+    const urlHostSrc = cutFnBalanced(contentSrc, 'urlHost');
+    const urlHost = new Function(`${urlHostSrc}\nreturn urlHost;`)();
+    const downloadSrc = cutAsyncFn(contentSrc, 'download');
+
+    // wiring: the dispatcher must handle both terminal answers
+    assert.ok(/d\.cmd === "download_done"/.test(contentSrc),
+        `SINGLE-SAVE: ${tree} — PVI.onMessage must handle download_done`);
+    assert.ok(/d\.cmd === "download_failed"/.test(contentSrc),
+        `SINGLE-SAVE: ${tree} — PVI.onMessage must handle download_failed`);
+
+    const calls = [];
+    const PVI = {
+        showMsg: () => {},
+        galleryState: 0,
+        stack: {},
+        TRG: { href: 'https://page.example/p' },
+        CNT: {}, VID: {}, IMG: {},
+        isVideo: () => false,
+    };
+    const Port = { send: (...args) => { calls.push(args); return Promise.resolve(); } };
+    const make = new Function('PVI', 'Port', '_', 'getSrc', 'win', 'platform', 'urlHost', 'cfg', `
+${downloadSrc}
+return download;`);
+    const save = make(PVI, Port, (s) => s, () => null, { location: { hostname: 'page.example' } }, 'chrome', urlHost, {});
+    await save({ url: 'https://cdn.example/a.jpg' });
+
+    assert.strictEqual(calls.length, 1, `SINGLE-SAVE: ${tree} — one message per save`);
+    const [sent, callback] = calls[0];
+    assert.strictEqual(sent.cmd, 'download', `SINGLE-SAVE: ${tree} — the save sends cmd:download`);
+    assert.strictEqual(sent.url, 'https://cdn.example/a.jpg', `SINGLE-SAVE: ${tree} — the media URL is sent`);
+    assert.strictEqual(callback, undefined,
+        `SINGLE-SAVE: ${tree} — a reply callback would swallow the alterDownload fallback trigger`);
+}
+console.log('md-unit-smoke: single-save reply routing locked (both trees)');
+
+// --- G4: the poller key tracks the walk position ---------------------------
+// Phase "scan" with standing counters is still a live scan: the walk publishes
+// "Scanning X/Y" every 20 elements, and the poller's 5-minute give-up must see
+// that as a change (the banner froze on slow sites otherwise).
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const contentSrc = readNorm(tree, 'content/content.js');
+    const keyFn = new Function(`
+${cutVarFn(contentSrc, '_mdCount')}
+${cutVarFn(contentSrc, '_mdStatusKey')}
+return _mdStatusKey;`)();
+    const outcomes = { completed: 1, failed: 0, skipped: 0, canceled: 0 };
+    const pending = { filtering: 0, downloading: 1, queued: 3, retries: 0, idleSec: 1 };
+    assert.notStrictEqual(
+        keyFn('scan', outcomes, pending, 'Scanning 20/142 elements…'),
+        keyFn('scan', outcomes, pending, 'Scanning 40/142 elements…'),
+        `WALK-KEY: ${tree} — a moved walk position must count as a change`);
+    assert.strictEqual(
+        keyFn('scan', outcomes, pending, 'Scanning 20/142 elements…'),
+        keyFn('scan', outcomes, pending, 'Scanning 20/142 elements…'),
+        `WALK-KEY: ${tree} — an identical state must keep the same key`);
+}
+console.log('md-unit-smoke: session status key tracks walkStatus (both trees)');
+
+// --- G5: the legacy memory format (a KEY) still resolves to a mode ---------
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const contentSrc = readNorm(tree, 'content/content.js');
+    const constStart = contentSrc.indexOf('const RESIZE_MODE = {');
+    assert.ok(constStart >= 0, `RESIZE-MODE: ${tree} — RESIZE_MODE not found`);
+    const constEnd = contentSrc.indexOf('\n    };', constStart);
+    const constSrc = contentSrc.slice(constStart, constEnd + 6);
+    const keys = { mOrig: 'o', mFit: 'f', mFitW: 'w', mFitH: 'h', mFitBoth: 'b', mZoomLock: 'z' };
+    const toMode = new Function('cfg', `
+${constSrc}
+${cutFnBalanced(contentSrc, 'keyToResizeMode')}
+return keyToResizeMode;`)({ keys });
+    assert.strictEqual(toMode('f'), 'fit', `RESIZE-MODE: ${tree} — "f" (2026.11.05.1 storage) is fit`);
+    assert.strictEqual(toMode('z'), 'zoomlock', `RESIZE-MODE: ${tree} — "z" is zoomlock`);
+    assert.strictEqual(toMode('fit'), undefined, `RESIZE-MODE: ${tree} — a mode name is not a key`);
+    assert.ok(/mode = keyToResizeMode\(cfg\.hz\.resizeMode\)/.test(contentSrc),
+        `RESIZE-MODE: ${tree} — fzEnable must map the stored value through keyToResizeMode`);
+}
+console.log('md-unit-smoke: legacy resizeMode maps to a mode (both trees)');
+
+// --- G10: a non-URL "link" must not abort the save -------------------------
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const contentSrc = readNorm(tree, 'content/content.js');
+    const urlHost = new Function(`${cutFnBalanced(contentSrc, 'urlHost')}\nreturn urlHost;`)();
+    assert.strictEqual(urlHost(''), '', `URL-HOST: ${tree} — empty input yields an empty domain`);
+    assert.strictEqual(urlHost('not a url at all'), '', `URL-HOST: ${tree} — junk yields an empty domain`);
+    assert.strictEqual(urlHost(true), '', `URL-HOST: ${tree} — the IMGS_c death marker (true) yields ""`);
+    assert.strictEqual(urlHost('https://x.com/a'), 'x.com', `URL-HOST: ${tree} — a real URL yields its host`);
+    assert.strictEqual(urlHost('blob:chrome-extension://abc/1'), '', `URL-HOST: ${tree} — blob URLs have no host`);
+    assert.ok(/urlHost\(link\)/.test(contentSrc) && /urlHost\(src\)/.test(contentSrc),
+        `URL-HOST: ${tree} — download() must use urlHost instead of a bare new URL`);
+}
+console.log('md-unit-smoke: urlHost guards non-URL input (both trees)');
+
+// --- G8/N4: the toast lives in the shadow root, not in the popup -----------
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const contentSrc = readNorm(tree, 'content/content.js');
+    const css = readNorm(tree, 'content/styles.css');
+    assert.ok(/docEl\.appendChild\(PVI\.MSG\)/.test(contentSrc),
+        `TOAST: ${tree} — the message must be appended to the shadow root`);
+    assert.ok(!/PVI\.DIV\.appendChild\(PVI\.MSG\)/.test(contentSrc),
+        `TOAST: ${tree} — the message must not be a child of the hidden popup`);
+    assert.ok(/PVI\.DIV = PVI\.MSG = PVI\.HVR/.test(contentSrc),
+        `TOAST: ${tree} — deinit must null PVI.MSG`);
+    assert.ok(/showMsg: function\(text\) \{\s*\r?\n\s*if \(!PVI\.MSG\) return;/.test(contentSrc),
+        `TOAST: ${tree} — showMsg must guard a missing container`);
+    const msgBlock = css.slice(css.indexOf('#imagus-message {'), css.indexOf('#imagus-message.visible'));
+    assert.ok(/z-index: 2147483647;/.test(msgBlock),
+        `TOAST: ${tree} — the toast needs the popup's stacking layer to stay on top`);
+}
+console.log('md-unit-smoke: toast host is the shadow root (both trees)');
+
+// --- G3: the unreachable AUD-2 reply branch must stay deleted --------------
+// downloadItems only ever holds a msg registered with alterDownload === false;
+// a retry is registered as a new object or deliberately re-armed to false, so
+// this condition could never be true. Control: the same pattern matches the
+// pre-fix source (44abc07) and is recorded in Audit/AUDIT_STATUS_CURRENT.md.
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const sw = readNorm(tree, 'background/service.js');
+    assert.ok(!/msg\.alterDownload && typeof msg\.sendResponse === "function"/.test(sw),
+        `AUD-2: ${tree} — the unreachable terminal-failure reply must not return`);
+}
+console.log('md-unit-smoke: dead AUD-2 reply branch removed (both trees)');
+
+// --- N3: the walk line survives a worker restart ---------------------------
+// The banner's scan text is the only user-visible state that dies with the
+// worker; the page keeps publishing, but the next tick can be 20 elements away.
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const core = readNorm(tree, 'mass-download/service-core.js');
+    assert.ok(/walkStatus: mdLastWalkStatus,/.test(cutFnFrom(core, 'mdBuildSnapshot')),
+        `WALK-SNAPSHOT: ${tree} — mdBuildSnapshot must carry walkStatus`);
+    assert.ok(/mdLastWalkStatus = typeof snap\.walkStatus === 'string' \? snap\.walkStatus : '';/.test(cutFnFrom(core, 'mdApplySnapshot')),
+        `WALK-SNAPSHOT: ${tree} — mdApplySnapshot must restore walkStatus (old snapshots -> '')`);
+}
+console.log('md-unit-smoke: walk status restored with the session (both trees)');
+
+// --- N7: the copy toast follows the copy EVENT, not execCommand's return ----
+// The copy handler cancels the event (preventDefault), and a cancelled event
+// makes execCommand return false even though the data landed. Gating the toast
+// on that value would hide it on success; gating it on the event is honest.
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const contentSrc = readNorm(tree, 'content/content.js');
+    const copySrc = cutVarFnAny(contentSrc, 'copyToClipboard');
+    const make = new Function('doc', 'PVI', '_', `${copySrc}\nreturn copyToClipboard;`);
+
+    const run = (fires, text) => {
+        const shown = [];
+        const listeners = {};
+        const doc = {
+            addEventListener(type, fn) { listeners[type] = fn; },
+            removeEventListener(type, fn) { if (listeners[type] === fn) delete listeners[type]; },
+            execCommand() {
+                if (fires) {
+                    listeners.copy.call(doc, {
+                        type: 'copy',
+                        clipboardData: { setData() {} },
+                        preventDefault() {},
+                    });
+                }
+                return false; // what a prevented copy event returns
+            },
+        };
+        make(doc, { timers: {}, showMsg: (m) => shown.push(m) }, (s) => s)(text, 'COPY_URL_DONE');
+        return { shown, listeners };
+    };
+
+    const hit = run(true, 'hello');
+    assert.strictEqual(hit.shown.length, 1, `COPY-TOAST: ${tree} — a fired copy event must show the toast`);
+    assert.strictEqual(hit.shown[0], 'COPY_URL_DONE', `COPY-TOAST: ${tree} — the message key travels through`);
+    assert.strictEqual(Object.keys(hit.listeners).length, 0, `COPY-TOAST: ${tree} — the copy listener must be removed`);
+
+    const miss = run(false, 'hello');
+    assert.strictEqual(miss.shown.length, 0,
+        `COPY-TOAST: ${tree} — no event means no toast (execCommand's false is not failure)`);
+
+    const empty = run(true, '');
+    assert.strictEqual(empty.shown.length, 0, `COPY-TOAST: ${tree} — nothing to copy, no toast`);
+    assert.strictEqual(Object.keys(empty.listeners).length, 0, `COPY-TOAST: ${tree} — no listener for empty text`);
+}
+console.log('md-unit-smoke: copy toast follows the copy event (both trees)');
+
+// --- e-hentai wrong album: the {loop} accumulator belongs to ONE element ---
+// The rule keeps its album in `this.res` (= PVI.res) between pagination rounds.
+// The hover debounce killed the previous chain's next round but left the
+// accumulator in place, so the next gallery's album opened with the previous
+// gallery's items. resolve() now resets it when the target element changes,
+// and an orphaned {loop} round is dropped instead of re-entering resolve().
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const contentSrc = readNorm(tree, 'content/content.js');
+    const methodBody = (name) => {
+        const cut = cutMethodFn(contentSrc, name);
+        return cut.replace(new RegExp('^\\s*' + name + ':\\s*'), '') + '\n        }';
+    };
+    const makePVI = () => ({
+        stack: {},
+        timers: { resolver: null },
+        resolving: [],
+        state: 0,
+        onMessage: () => {},
+    });
+    const makeResolve = (PVI) => new Function('PVI', 'cfg', 'Port', 'rgxHash', `
+const resolve = (${methodBody('resolve')});
+return resolve;`)(PVI, { sieve: { 1: { res: true } }, hz: { delay: 0 } }, { send: () => {} }, /#.*$/);
+    const makeRule = () => ({ id: 1, $: ['https://e-hentai.org/g/1/aaaa/'] });
+
+    const elA = {}, elB = {};
+    {
+        const PVI = makePVI();
+        PVI.res = ['stale-gallery'];
+        PVI.res_owner = 7;
+        makeResolve(PVI)('https://e-hentai.org/g/1/aaaa/', makeRule(), elA);
+        clearTimeout(PVI.timers.resolver);
+        assert.strictEqual(PVI.res, undefined,
+            `ALBUM-CHAIN: ${tree} — a resolve for another element must drop the previous gallery's accumulator`);
+        assert.strictEqual(PVI.res_trg, elA, `ALBUM-CHAIN: ${tree} — the new chain owns the accumulator`);
+        assert.strictEqual(elA.IMGS_album_src, 'https://e-hentai.org/g/1/aaaa/',
+            `ALBUM-CHAIN: ${tree} — the chain records the LINK that started it (the album key)`);
+    }
+    {
+        const PVI = makePVI();
+        PVI.res = ['page-1-of-this-gallery'];
+        PVI.res_trg = elA;
+        elA.IMGS_album_src = undefined; // prove a continuation does not set it
+        makeResolve(PVI)('https://e-hentai.org/g/1/aaaa/?p=2', makeRule(), elA);
+        clearTimeout(PVI.timers.resolver);
+        assert.deepStrictEqual(PVI.res, ['page-1-of-this-gallery'],
+            `ALBUM-CHAIN: ${tree} — a {loop} continuation of the SAME element must keep the accumulator`);
+        assert.strictEqual(elA.IMGS_album_src, undefined,
+            `ALBUM-CHAIN: ${tree} — a continuation must not re-key the album to the fetched page`);
+    }
+    {
+        const PVI = makePVI();
+        PVI.res = ['page-1-of-this-gallery'];
+        PVI.res_trg = elA;
+        makeResolve(PVI)('https://e-hentai.org/g/2/bbbb/', makeRule(), elB);
+        clearTimeout(PVI.timers.resolver);
+        assert.strictEqual(PVI.res, undefined,
+            `ALBUM-CHAIN: ${tree} — a second gallery must start from an empty accumulator`);
+        assert.strictEqual(elB.IMGS_album_src, 'https://e-hentai.org/g/2/bbbb/',
+            `ALBUM-CHAIN: ${tree} — the second gallery keys its own album, not the first one's fetched page`);
+        const owns = new Function('PVI', `
+const chainOwns = (${methodBody('chainOwns')});
+return chainOwns;`)(PVI);
+        assert.strictEqual(owns(elB), true, `ALBUM-CHAIN: ${tree} — the current element owns the chain`);
+        assert.strictEqual(owns(elA), false, `ALBUM-CHAIN: ${tree} — the abandoned element does not`);
+    }
+    assert.ok(/if \(!PVI\.chainOwns\(trg\)\) return;/.test(contentSrc),
+        `ALBUM-CHAIN: ${tree} — an orphaned {loop} round must be dropped before it re-enters resolve()`);
+    // The album handler must use the chain's link, never the fetched page: the
+    // fetched URL can be shared by two galleries and used to collapse them into
+    // one stack slot (the "completely different gallery" symptom).
+    assert.ok(/const albumKey = trg\.IMGS_album_src \|\| d\.params\.url;/.test(contentSrc),
+        `ALBUM-CHAIN: ${tree} — the album key must be the chain's start URL`);
+    assert.ok(/PVI\.stack\[albumKey\] = d\.m;/.test(contentSrc) && /PVI\.stack\[albumKey\]/.test(contentSrc),
+        `ALBUM-CHAIN: ${tree} — the stack must be stored and read by the same key`);
+}
+console.log('md-unit-smoke: album chain accumulator is per element (both trees)');
+
+// --- e-hentai pagination: only a same-gallery page link continues the album --
+// The rule used the FIRST `&gt;` link on the page. On current e-hentai that is
+// the current page itself (`?p=1` on page 1) or gallery navigation
+// (`?nw=session`), so a hover could repeat page 1 or append the NEXT gallery's
+// images. The hardening accepts only `?p=N` with N above the current page.
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const svc = readNorm(tree, 'background/service.js');
+    const hardenSrc = cutFnFor(svc)('hardenEhentaiNextpage');
+    const harden = new Function(`${hardenSrc}\nreturn hardenEhentaiNextpage;`)();
+    const ruleText = JSON.parse(readNorm(tree, 'data/sieve.json'))['E-Hentai|Exhentai-x-q-p'].res;
+    const patched = harden(ruleText);
+    assert.ok(patched.includes('EH-NEXTPAGE'),
+        `EH-PAGING: ${tree} — the rule's nextpage extraction must be hardened`);
+    assert.ok(!/var nextpage = \$\._\.match\(/.test(patched),
+        `EH-PAGING: ${tree} — the first '>' link extraction must be gone`);
+
+    assert.ok(/\/\^E-Hentai\\\|Exhentai\/\.test\(ruleName\)/.test(svc),
+        `EH-PAGING: ${tree} — the hardening must match the LIVE rule name (E-Hentai|Exhentai), not only the seed's -x-q-p`);
+
+    const b0 = patched.indexOf('/* EH-NEXTPAGE */');
+    const b1 = patched.indexOf('/* /EH-NEXTPAGE */');
+    assert.ok(b0 >= 0 && b1 > b0, `EH-PAGING: ${tree} — hardening markers missing`);
+    const block = patched.slice(b0, b1 + '/* /EH-NEXTPAGE */'.length);
+    const run = (curPage, html) => {
+        const $ = ['https://e-hentai.org/g/1/x/', 'e-hentai.org/g/1/x', 'g', 'x', 'x', '',
+            curPage > 0 ? '/?p=' + curPage : '', curPage > 0 ? String(curPage) : ''];
+        $._ = html;
+        return new Function('$', `${block}\nreturn nextpage;`)($);
+    };
+    const html = [
+        '<a href="https://e-hentai.org/g/1/x/?p=1" onclick="return false">&gt;</a>',
+        '<a href="https://e-hentai.org/g/1/x/?p=2" onclick="return false">2</a>',
+        '<a href="https://e-hentai.org/g/1/x/?p=3" onclick="return false">3</a>',
+        '<a href="https://e-hentai.org/g/1/x/?nw=session" onclick="return false">&gt;</a>',
+    ].join('\n');
+    // e-hentai's `?p=N` is 0-based: the bare gallery URL is page 0.
+    assert.strictEqual(run(0, html)?.[1], 'https://e-hentai.org/g/1/x/?p=1',
+        `EH-PAGING: ${tree} — the bare gallery page (page 0) must continue to ?p=1`);
+    assert.strictEqual(run(1, html)?.[1], 'https://e-hentai.org/g/1/x/?p=2',
+        `EH-PAGING: ${tree} — page 1 must continue to page 2, not to ?nw=session`);
+    assert.strictEqual(run(2, html)?.[1], 'https://e-hentai.org/g/1/x/?p=3',
+        `EH-PAGING: ${tree} — page 2 must continue to page 3`);
+    assert.strictEqual(run(3, html), null,
+        `EH-PAGING: ${tree} — the last page must end the chain`);
+    assert.strictEqual(run(0, '<a href="https://e-hentai.org/g/1/x/?nw=session" onclick="return false">&gt;</a>'), null,
+        `EH-PAGING: ${tree} — gallery navigation (?nw=session) must never continue an album`);
+
+    // The live rule accumulates in `this._eh_images` (a page-global). It must
+    // become per-chain, like `this.res`, or the next gallery starts with the
+    // previous gallery's pages.
+    const chainSrc = cutFnFor(svc)('hardenEhentaiChainState');
+    const hardenChain = new Function(`${chainSrc}\nreturn hardenEhentaiChainState;`)();
+    const fixture = [
+        'var pages = this._eh_images || [];',
+        'delete this._eh_images;',
+        "pages.push('page');",
+        'this._eh_images = pages;',
+        'return pages;'
+    ].join('\n');
+    const chainPatched = hardenChain(fixture);
+    assert.ok(!chainPatched.includes('this._eh_images') && chainPatched.includes('__eh_chains'),
+        `EH-CHAIN: ${tree} — the live rule's _eh_images accumulator must be chain-keyed`);
+    const runChain = new Function(chainPatched);
+    const ehA = {}, ehB = {};
+    const ehState = { res_trg: ehA, __eh_chains: new WeakMap() };
+    const ehA1 = runChain.call(ehState).length;
+    const ehA2 = runChain.call(ehState).length;
+    const ehBState = { res_trg: ehB, __eh_chains: ehState.__eh_chains };
+    const ehB1 = runChain.call(ehBState).length;
+    // A late answer for A arriving while B is the current chain must still key
+    // by A (res_chain_trg), not by the current chain's element.
+    const ehLate = runChain.call({ ...ehBState, res_chain_trg: ehA }).length;
+    const ehB2 = runChain.call(ehBState).length;
+    assert.strictEqual(ehA2, 2, `EH-CHAIN: ${tree} — the same element keeps accumulating`);
+    assert.strictEqual(ehB1, 1, `EH-CHAIN: ${tree} — a new element must start from an empty accumulator`);
+    assert.strictEqual(ehLate, 3, `EH-CHAIN: ${tree} — a stale answer must not pour into the current chain's album`);
+    assert.strictEqual(ehB2, 2, `EH-CHAIN: ${tree} — and the current chain keeps its own pages`);
+}
+console.log('md-unit-smoke: e-hentai pagination stays in its gallery (both trees)');
+
+// --- Gallery grid (A): the wheel outside it must not drive the album -------
+// Owner report 2026-11-29: with the grid open, a wheel outside it fell through
+// to the hover-album branch — PVI.album() flips the picture AND calls
+// gallery(1), hiding the grid. The guard must sit BEFORE that branch.
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const contentSrc = readNorm(tree, 'content/content.js');
+    const wheel = cutMethodFn(contentSrc, 'onWheel');
+    const guard = 'else if (PVI.galleryState === 2) {';
+    const album = 'else if (isScroll && PVI.TRG.IMGS_album) {';
+    assert.ok(wheel.includes(guard),
+        `GALLERY-WHEEL: ${tree} — the grid needs its own wheel guard outside GLR`);
+    assert.ok(wheel.includes(album) && wheel.indexOf(guard) < wheel.indexOf(album),
+        `GALLERY-WHEEL: ${tree} — the grid guard must precede the hover-album branch`);
+    assert.ok(/else if \(PVI\.galleryState === 2\) \{\s*\r?\n[^}]{0,400}?return;/.test(wheel),
+        `GALLERY-WHEEL: ${tree} — outside the grid the wheel must be a no-op, not album navigation`);
+}
+console.log('md-unit-smoke: gallery wheel is inert outside the grid (both trees)');
+
+// --- Gallery Save resolver: its request must not ride the hover debounce ----
+// PVI.resolve()'s timer is SHARED with hover/scan: any of those resolving in
+// between cleared the grid's pending send, and the grid waited out its whole
+// timeout (the `[gallery-resolve] failed` reports). The grid now sends at once
+// (sendNow), recognises an engine "no result" (null) as final, and retries once.
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const contentSrc = readNorm(tree, 'content/content.js');
+    const cut = cutMethodFn(contentSrc, 'resolve');
+    const resolveSrc = cut.replace(/^\s*resolve:\s*/, '') + '\n        }';
+    const PVI = { stack: {}, timers: { resolver: null }, resolving: [], fireHide: false, state: 0 };
+    const sent = [];
+    const Port = { send: (m) => sent.push(m) };
+    const resolve = new Function('PVI', 'cfg', 'Port', 'rgxHash', `
+const resolve = (${resolveSrc});
+return resolve;`)(PVI, { sieve: { 1: { res: 1 } }, hz: { delay: 300 } }, Port, /#.*$/);
+
+    resolve('https://example.test/x', { id: 1, $: ['u'] }, {}, true, true);
+    assert.strictEqual(sent.length, 1,
+        `RESOLVER: ${tree} — sendNow must dispatch without waiting for the shared timer`);
+    assert.strictEqual(PVI.timers.resolver, null,
+        `RESOLVER: ${tree} — sendNow must not own (or clear) the hover timer slot`);
+    resolve('https://example.test/y', { id: 1, $: ['u'] }, {}, true);
+    assert.strictEqual(sent.length, 1,
+        `RESOLVER: ${tree} — the default path still debounces`);
+    assert.ok(PVI.timers.resolver, `RESOLVER: ${tree} — the default path schedules the send`);
+    clearTimeout(PVI.timers.resolver);
+
+    assert.ok(/\}, fake, true, true\);/.test(contentSrc),
+        `RESOLVER: ${tree} — the grid must call resolve() with sendNow`);
+    assert.ok(/PVI\.mdScanResolveFor = el;/.test(contentSrc),
+        `RESOLVER: ${tree} — the walk must mark the element it waits for`);
+    assert.ok(/PVI\.mdScanResolveFor = null;/.test(contentSrc),
+        `RESOLVER: ${tree} — and clear the mark with the per-element cleanup`);
+
+    // The walk's own target sends at once (a hover must not cancel it), while a
+    // hover on ANOTHER element during the scan still coalesces.
+    const scanEl = {}, hoverEl = {};
+    PVI.mdScanResolveFor = scanEl;
+    PVI.timers.resolver = null;
+    const beforeScan = sent.length;
+    resolve('https://example.test/scan', { id: 1, $: ['u'] }, scanEl);
+    assert.strictEqual(sent.length, beforeScan + 1,
+        `RESOLVER: ${tree} — the walk's element must not wait for the hover debounce`);
+    assert.strictEqual(PVI.timers.resolver, null,
+        `RESOLVER: ${tree} — the walk's send must not occupy the hover timer slot`);
+    resolve('https://example.test/hover', { id: 1, $: ['u'] }, hoverEl);
+    assert.strictEqual(sent.length, beforeScan + 1,
+        `RESOLVER: ${tree} — a hover on another element still debounces during the scan`);
+    if (PVI.timers.resolver) clearTimeout(PVI.timers.resolver);
+    PVI.mdScanResolveFor = null;
+    assert.ok(/fake\.IMGS_c_resolved === null/.test(contentSrc),
+        `RESOLVER: ${tree} — an engine "no result" (null) must finish at once, not after the timeout`);
+    assert.ok(/attempts < 2/.test(contentSrc),
+        `RESOLVER: ${tree} — one retry for a request the worker never answered`);
+
+    // The WALK shares the resolver, so it shares the same two failure modes:
+    // the answer filed as "background" (PVI.TRG moved on) and the definitive
+    // "nothing found" waiting out the cap. Both are read from the element now.
+    assert.ok(/poll = setInterval\(\(\) => \{/.test(contentSrc) && /el\.IMGS_album/.test(contentSrc)
+        && /else if \(v === null\) onResolved\(null\)/.test(contentSrc),
+        `RESOLVER: ${tree} — the walk must read its own element, not only PVI.set`);
+    assert.ok(/clearInterval\(poll\)/.test(contentSrc),
+        `RESOLVER: ${tree} — the per-element poll must die with the element`);
+    assert.ok(/if \(PVI\.TRG !== el\) return original_set\.call\(PVI, src\)/.test(contentSrc)
+        && /if \(PVI\.TRG !== el\) return original_show\.call\(PVI, msg\)/.test(contentSrc),
+        `RESOLVER: ${tree} — a hover's result must not be consumed by the walk`);
+    assert.ok(/trg\.IMGS_c_resolved = null;/.test(contentSrc),
+        `RESOLVER: ${tree} — a background "nothing found" answer must mark the element`);
+    assert.ok(/if \(PVI\.downloadAllActive\) return;/.test(contentSrc),
+        `RESOLVER: ${tree} — a hover must not run while the scan walks the page`);
+}
+console.log('md-unit-smoke: the gallery resolver bypasses the hover debounce (both trees)');
+console.log('md-unit-smoke: the mass walk reads its own element and hovers stay off during a scan (both trees)');
+
+console.log('md-unit-smoke: post-11.14 fix locks hold (single-save routing, grants parity, walkStatus key, resizeMode, urlHost, toast host, dead-reply removal)');
 

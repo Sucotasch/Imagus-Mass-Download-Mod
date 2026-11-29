@@ -1588,3 +1588,182 @@ Headline: **no new product bugs.** The tree at HEAD `453ace7` (`v2026.10.28.1`, 
   content of the former `Docs/DEVELOPMENT_GUIDE.md` (file removed on 2026-10-29; only its content lives on in DEV_GUIDE §9). The archived guide's banner points here.
 * Nothing in `src-mv3-overlay/` or `src-mv3-overlay-firefox/` was touched. Doc/index/archive moves
   only (`git mv` for tracked files); the next release is unaffected.
+
+## 2026-11-29 — проверка аудита 11-28: тумблер сайта, page-fetch fallback и три «зелёных» лока
+
+Аудит 2026-11-28 делала та же модель, что вносила правки, поэтому он проверен независимо:
+чтение дельты `v2026.11.05.1..HEAD` построчно + node-воспроизведения, без браузера. План и
+доказательства — `Docs/AUDIT_FIX_PLAN_2026-11-29.md`. Итог: 10 находок, 9 исправлены, 2 живых
+гейта за владельцем (403-хост вне DNR-реестра; видимость тоста после ухода мыши).
+
+* **Тумблер сайта был мёртв (G1).** Порт (`a62847b`) начал хранить `origin + "/"`, а наш GRANTS-1
+  матчер резал по ПЕРВОМУ слэшу: `"https://x.com/"` → `_host = "https"` → правило не совпадает
+  ни с чем. Клик по иконке «выключить на сайте» ничего не выключал и копил дубликаты
+  (`grantsIsBlocked` отвечал false → тоггл снова добавлял). AUD-3 чинил только порт, и его лок
+  проверял `localhost:8080/` — формат, которого продукт больше не производит. Фикс: разбор
+  `[scheme://]authority[path]` через `new URL` в ОБОИХ матчерах (SW + контент), плюс `*` в
+  контенте (его там не было) и ОДНА таблица кейсов на оба матчера в `md-unit-smoke`.
+* **Page-fetch fallback одиночного сохранения был мёртв (G2).** Ответ SW (`sendResponse(msg)`
+  из `fallBackToPageFetch`) — это не только текст, а команда «достань байты со страницы»:
+  без колбэка `Port.send` отдаёт его в `Port.listener` = `PVI.onMessage` → `download(d)` → ветка
+  `alterDownload`. AUD-1 добавил колбэк, ответ стал колбэку, и на 4xx-хосте вне реестра
+  сохранение молчало. Вернули upstream-маршрут: колбэка нет, `download_done`/`download_failed`
+  обрабатывает `PVI.onMessage`. Лок исполняет реальный вызов `download()` и требует один
+  аргумент у `Port.send`.
+* **AUD-2 был недостижим (G3).** `msg.alterDownload` в `onChanged` не может быть true: запись в
+  `downloadItems` создаётся только при `false`, а retry регистрируется новым объектом или
+  сбрасывает флаг в `false` (offscreen). Ветка удалена; контроль red-first — regex матчит
+  исходник `44abc07` и не матчит текущий.
+* **#18-1 замирал через пять минут (G4).** Ключ поллера (`_mdStatusKey`) не содержал
+  `walkStatus`, поэтому медленный скан со стоящими счётчиками выглядел «без изменений» и поллер
+  сам останавливался с «Nothing has changed». Теперь позиция входит в ключ (в tail она
+  константна).
+* **`hz.resizeMode` без миграции (G5).** Порт сменил хранимый формат с клавиши на имя режима;
+  у memory-пользователей зум-режим молча перестал применяться. Теперь `fzEnable` проводит
+  сохранённое значение через существующий `keyToResizeMode` (легаси `"f"` → `"fit"`).
+* **Тост жил внутри попапа (G8).** `PVI.DIV` скрывается `reset()` (`display:none`), плюс
+  `opacity:0` и containing block от `transform` — «Download complete» после ухода мыши был
+  невидим. `PVI.MSG` перенесён в `ROOT_SHADOW`, z-index поднят до попапа, добавлен guard и
+  обнуление в deinit.
+* **Дефолт тулбара не обновили (G6).** `"XSOCGIRP"` не содержал `T` и `#`, а миграция давала
+  апдейтам `"XSOCTIG#RP"`: один билд — два разных тулбара. Дефолт обновлён; `_chk_defaults`
+  заодно перестал быть гейтом, который не может упасть (он только печатал `defaults-ok=false`).
+* **Чекбокс экспорта был жёстко английским (G7).** `PREF_EXPORT_SIEVE` лежал в en/ru без
+  потребителя; теперь `data-lng`/`data-lngattr` + `PREF_EXPORT_SIEVE_HINT`.
+* **`new URL(link)` в `download()` (G10).** `link` может быть пустым или `true` (маркер смерти
+  `IMGS_c`); после порта это `TypeError` внутри async-функции и тихий отказ. Введён `urlHost()`
+  с `""` на невалидном входе.
+
+Принятое ограничение: `mdLastWalkStatus` не входит в snapshot — после рестарта воркера посреди
+скана строка баннера теряет позицию до следующего `% 20`. Цена состояния выше пользы.
+
+Гейты: 17/17 (плюс новые лок-токены в `md-unit-smoke`), все 5 новых контролей проверены
+red-first против `44abc07`. Живые проверки остаются за владельцем — они в плане (G18/G19).
+
+Дополнительно записано, не исправлено: `scripts/verify-ui-config.mjs` держит два вакуумных
+ассерта (I4/I5 — второй операнд всегда истинен); `imgToPngBlob()` вызывается с аргументом без
+параметра (upstream, безвредно). Оба — в плане, не в этой задаче.
+
+### Второй проход (N3/N6/N7) — 2026-11-29
+
+* **N3:** `walkStatus` теперь в snapshot (`mdBuildSnapshot`/`mdApplySnapshot`, оба дерева),
+  старые снимки дают `''`; без bump версии.
+* **N6:** вакуумные I4/I5 в `verify-ui-config` заменены настоящими: `handleMessage` не должен
+  заканчиваться blanket `return true` (inline-контроли на плохом/правильном фикстуре, оба
+  дерева), а `updateSieve` обязан содержать обе половины слияния `_`-правил. Токен
+  `invariants I4/I5 enforced`.
+* **N7:** убран лишний аргумент `imgToPngBlob()`; тост копирования теперь зависит от факта
+  события `copy`, а не от возврата `execCommand` (обработчик вызывает `preventDefault`, поэтому
+  успешное копирование возвращает `false`). Поведенческий лок на заглушке `doc`.
+* 7/7 поведенческих локов red-first против `44abc07`; лидер 23 гейта (21 met, 2 manual owed).
+
+### e-hentai: чужой альбом — 2026-11-29
+
+* **Симптом:** наведение на разные галереи e-hentai открывает чужой альбом (иногда тот же на
+  разные ссылки, иногда не соответствующий), колесо листает его.
+* **Причина:** `{loop}`-правило хранит пагинацию в `this.res` (= глобальный `PVI.res`). Дебаунс
+  гасит следующий раунд старой цепочки, но аккумулятор не сбрасывается, поэтому следующая галерея
+  исполняет `var res = this.res || []` и начинает альбом с элементов предыдущей. Позиция нового
+  альбома = 1 → в окне открывается первая картинка **предыдущей** галереи; при быстром переборе
+  ссылок аккумулятор растёт (A+B+C).
+* **Фикс:** аккумулятор принадлежит элементу, начавшему цепочку (`PVI.res_trg`: другой элемент —
+  сброс, тот же — продолжение); осиротевший `{loop}`-раунд отбрасывается (`PVI.chainOwns`), иначе
+  он ре-энтерит `resolve` для старой цели и обнуляет аккумулятор **новой** цепочки.
+* **Лок:** `album chain accumulator is per element` (три кейса + предикат), red-first против
+  `44abc07`. Разбор — `Docs/FIX_EHENTAI_ALBUM_CHAIN_2026-11-29.md`; живой гейт G24 за владельцем.
+* Предел: повторное наведение на тот же элемент, пока цепочка в полёте, сохранит частичный
+  аккумулятор (дубли в своём альбоме) — не межгалерейный баг.
+* **Второй заход (после проверки):** первый фикс не устранил симптом (альбом был целой чужой
+  галереей). Второй корень — слот `PVI.stack` хранился под `d.params.url` (URL, который воркер
+  **скачал** в последнем `{loop}`-раунде), а реплей ищет по URL **ссылки**: общий fetched-URL
+  схлопывал две галереи в один слот, и вторая полностью проигрывала первую. Теперь ключ —
+  `trg.IMGS_album_src` (URL старта цепочки), ставится в `resolve` только при смене владельца;
+  `resetNode` чистит его вместе с `IMGS_album`. Под `hz.debugRules` логируются `key`/`fetched`/
+  `replay`/`items`/`first` для `[Imagus album]` и `[Imagus album replay]`.
+* **Третий заход — живой стенд (`ext-dev-loop`, cft-md, e-hentai):** (1) живое правило называется
+  `E-Hentai|Exhentai`, пакетный сид — `-x-q-p`; патч по точному имени не применялся (теперь
+  префикс); (2) живое правило копит альбом в `this._eh_images`, а не `this.res`, поэтому per-chain
+  сброс не работал — B (30 картинок) получала **39** элементов с хвостом A; теперь аккумулятор —
+  `WeakMap` по элементу **ответа** (`res_chain_trg`), а не по текущему `PVI.TRG` (иначе поздний
+  ответ старой цепочки писал в новую); (3) `?p=` 0-based — первый патч перескакивал вторую страницу
+  (48 из 68), теперь текущая = `$[7] || 0`, следующая = минимальный `?p>N`; (4) `?nw=session` —
+  ретрай самого правила, не следующая галерея. Стенд: A 227 и B 142 наводятся подряд → альбом B
+  `key=…/4365942/`, `items: 141`, альбом A свой. Осталось отдельной находкой: `[gallery-resolve]
+  failed` у резолвера сетки Gallery Save (не ховер).
+* **Галерея (`A`), колесо вне сетки — исправлено 2026-11-29 (живой стенд).** При открытой сетке
+  альбома колесо вне её листало картинку альбома и сетка сама закрывалась. Причина: `PVI.onWheel`
+  вне сетки проваливался в ховер-ветку `isScroll && PVI.TRG.IMGS_album` → `PVI.album(±1)`, а он в
+  конце вызывает `PVI.gallery(1)` (galleryState 2→1, сетка скрывается). Фикс: ветка
+  `else if (PVI.galleryState === 2) return;` перед ховер-веткой. Стенд
+  `.unlazy/eh-gallery-wheel.mjs`: до — `1280x827` → `NO BOX`, после — `919x599` → `919x599`. Лок
+  `gallery wheel is inert outside the grid`.
+* **Баннер: «Safe to close» во время скана — исправлено 2026-11-29.** `_mdTabSafeToClose` смотрел
+  только очереди воркера; в фазе `scan` они нулевые (группы анализируются после walk), и
+  подсказка говорила «Safe to close», хотя walk идёт **в этой странице** и закрытие вкладки его
+  обрывает. Теперь `(pending, phase)`, `phase === 'scan'` → false, и `hint` для scan —
+  «Do not close this tab while the scan is running: the page walk happens here.» Лок исполняет
+  predicate (scan/tail/очередь/null). Иерархия панели задана явно (жалоба владельца 2026-11-29):
+  статичное предупреждение «For long scans…» было 16px/700 (наследовало контейнер) и читалось
+  КРУПНЕЕ строки статуса 14px; теперь warning 13px/600, строка 16px, счётчики 18px/700. Стенд
+  `.unlazy/banner-type.mjs` (живой e-hentai): warning 13/600, line 16/400, counters 18/700.
+* **Gallery Save: `[gallery-resolve] failed` — исправлено 2026-11-29 (живой стенд).** Причины:
+  (1) `PVI.resolve` ставит отправку в **общий** `PVI.timers.resolver`, и любой ховер/элемент скана
+  в это окно очищал её — запрос грида молча отменялся и ждал 8 с; (2) ответ движка `null`
+  («ничего не нашлось») тоже ждался как таймаут; (3) не было повтора. Фикс: `sendNow` (5-й
+  аргумент `PVI.resolve`) — грид шлёт сразу мимо общего таймера (ховер/скан — прежний путь);
+  `fake.IMGS_c_resolved === null` → немедленный finish; один повтор на таймаут; диагностика под
+  `hz.debugRules` (`[gallery-resolve] ok/no-cands/timeout/retry`). Стенд
+  `.unlazy/eh-gallery-grid.mjs`: ok=40, timeout=0, ~150 мс на элемент (было ~305 мс). Лок
+  `the gallery resolver bypasses the hover debounce`. Остаток: `/s/`-страница, которую
+  cookieless-воркер получает как логин/ошибку, после повтора даёт warn (сигнал, не зависание).
+* **Массовая загрузка: тот же резолвер — исправлено 2026-11-29.** Скан идёт `PVI.find` →
+  `PVI.resolve` → тот же воркер, что и сетка Gallery Save, поэтому общими были и сбои: ответ,
+  пришедший после ухода `PVI.TRG` на ховер, применялся как «фоновый» (без `PVI.set`) и скан его не
+  видел; фоновое «ничего не нашлось» не оставляло отметки; ховер сбрасывал `PVI.res`/`res_trg` и
+  обрывал `{loop}`-цепочку альбома скана (`!chainOwns`). Фикс: скан читает `el.IMGS_c_resolved` /
+  `el.IMGS_album` (поллинг 150 мс, снимается в `cleanup`), `null` — сразу «пусто», патчи
+  `PVI.set`/`PVI.show` потребляют только `PVI.TRG === el`, фоновый пустой ответ ставит `null`,
+  а ховер во время walk не запускается (`m_over` при `PVI.downloadAllActive`). Стенд
+  `.unlazy/eh-scan-poke.mjs` (8-страничная галерея, курсор скачет по превью): до — walk 73.1 с,
+  timeouts 9, found 2; после — 3.9 с, 0, 17 (база без тычков: 3.7 с, 0, 17). Лок
+  `the mass walk reads its own element and hovers stay off during a scan`.
+
+## 2026-11-29 — issue #18 re-audit (each wish checked against the tree and the live stand)
+
+**Verdict: #18-1/2/3 implemented and verified; #18-4 (a release on IR 2026.11.14) implemented in
+code but NOT released.** The GitHub issue is still open in Backlog and has no maintainer reply —
+it should stay open until the release, then be answered point by point and closed.
+
+* **#18-1 (banner)** — the specific line "Filtering complete. Found 224 items to process." is gone
+  (`7092e02`; only a comment mentions it). One writer: the session poller starts at the scan's first
+  second; the walk feeds `walkStatus`; counters are the worker's ledger, the same source the progress
+  tab polls every 2 s (`getDownloadStatus` compact -> `outcomes`), so the two are the same numbers by
+  construction. Counter spans 18px/700, green `#a5d6a7` for downloaded, red `#ef9a9a` for failed.
+  Live timeline (`.unlazy/banner-timeline.mjs`, 48-image gallery): 0.12 s "Filtering 93/93… Found 71
+  candidates."; 1.16 s+ live "Scanning 20/71 elements… · Downloaded 0 file(s) · 3 failed · 5 active ·
+  40 queued", changing every second. Residual closed the same day: the prefilter line now reads
+  "Filtering 93/93…" and the start line "Filtering page elements…" — no candidate/potential count
+  that can be read as "the page has N images". Lock + G32.
+* **#18-2 (progress tab)** — primary row is Downloaded / In progress / Failed only; `stats-filteredout`
+  is gone from HTML and JS; `listNote`/`pendingNote` sit inside `<details id="stats-details">`;
+  `#mdPhaseLine` kept (it is the live "D of N").
+* **#18-3 (export)** — `prefs()` base keys `["hz","keys","tls","grants","grantUrls","da"]`; the
+  sieve keys ride only with `includeSieve`, read from the unchecked-by-default `prefs_export_sieve`.
+  No automated gate; live-verified 2026-11-28 (unchecked = 6 keys/no sieve; checked = full backup).
+* **#18-4 (release)** — the 11.14 port is committed (`d6fca04`) but `manifest.json` in both trees is
+  still `2026.11.05.1` and the newest tag is `v2026.11.05.1`: no release, and the working tree carries
+  24+ uncommitted files on top. This is the one item that needs the owner's action (bump, build, tag,
+  reply in #18, Reddit announcement).
+* **Regression found after #18 and fixed** — G4: the poller key lacked `walkStatus`, so five minutes
+  of slow-scan text stopped the poller mid-scan. Fixed 2026-11-29 (`_mdStatusKey`).
+* **Separate defect found while verifying (outside #18)** — the live e-hentai sieve now returns a
+  LAZY album (`return pages.map(e => [e, ''])`): stack items are `/s/` PAGE urls, and the hover works
+  only because the rule patches `PVI.set` to resolve each page on demand. The mass walk enqueues the
+  stack item's `[0]` directly, so every album item becomes a page download: on a 48-image gallery the
+  scan produced "Found 49 items (album)" and 48/48 failures, `Server returned HTML page`
+  (`https://e-hentai.org/s/<key>/<gid>-<n>`). The visible page's thumbnails still download through
+  their `s`-branch candidates, so a gallery-detail scan "works" with noise; a FRONT-PAGE scan (only
+  `/g/` links, albums only) would download nothing. Needs its own fix (resolve lazy album page urls
+  through the rule before `downloadMass`, e.g. the grid's `_mdResolveCandidates` path) before the
+  Reddit announcement. Evidence: `.unlazy/banner-timeline.mjs` prints the timeline and the first
+  failures; the rule dump is `.unlazy/eh-rule-dump.mjs`.
