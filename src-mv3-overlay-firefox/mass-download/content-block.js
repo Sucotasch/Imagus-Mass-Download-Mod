@@ -1795,6 +1795,7 @@
             PVI.mdAlbumQueued = new Set();
             PVI.ambiguousUrlGroups = [];
             PVI.downloadAllSendResponse = sendResponse || null;
+            PVI.mdPageRetried = new WeakSet();
 
             PVI._updateDownloadAllStatus('Filtering page elements…');
             PVI._startKeepAwake();
@@ -1927,7 +1928,23 @@
                 }
 
                 try {
-                    if (result == null || result === false) {
+                    const _noUrls = !result || (Array.isArray(result) && !result.some(u => typeof u === 'string' && /^(?:#?https?:)?\/\//i.test(u)));
+                if (_noUrls && el && typeof el.href === 'string' && /^https?:/i.test(el.href)
+                    && _mdAlbumItemNeedsResolve(el.href)
+                    && !(Array.isArray(result) && result[0] && typeof result[0] === 'object')
+                    && PVI.mdPageRetried && !PVI.mdPageRetried.has(el)) {
+                    // A page-link rule came back empty: the worker's cookieless
+                    // copy of the page was a challenge. The old element set got
+                    // a second attempt from other elements of the same page;
+                    // that is exactly what this retries, without walking them.
+                    PVI.mdPageRetried.add(el);
+                    PVI.downloadAllQueue.unshift(el);
+                    // 200 ms was the measured best (0/200/400/600 all resolve
+                    // 41–43 of ~42 posts; 600 only added ~9 s of waiting).
+                    setTimeout(PVI.processNextInQueue, 200);
+                    return;
+                }
+                if (result == null || result === false) {
                         // BG-2 diagnostics: the engine produced nothing for a
                         // prefilter-passed element (no rule match / timeout).
                         // One aggregate figure in the final summary line.

@@ -4670,5 +4670,21 @@ return mdNormalizeCandidates;`)();
 console.log('md-unit-smoke: lazy album page links become walk steps (both trees)');
 console.log('md-unit-smoke: a lazy album pick carries its other rendition as a fallback (both trees)');
 
+// --- Walk retry: an EMPTY page-link answer gets one more worker try ----------
+// Measured on rule34: the old element set won because other elements retried
+// the same post page; one explicit retry (200 ms) reproduces that (41-43 of
+// ~42 posts, 0-1 failed), while the prefilter stays the release one.
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const c = readNorm(tree, 'content/content.js');
+    assert.ok(/PVI\.mdPageRetried = new WeakSet\(\);/.test(c),
+        `RETRY: ${tree} — a per-scan WeakSet must bound the retries`);
+    assert.ok(/PVI\.mdPageRetried\.has\(el\)/.test(c) && /PVI\.mdPageRetried\.add\(el\);/.test(c)
+        && /PVI\.downloadAllQueue\.unshift\(el\);/.test(c),
+        `RETRY: ${tree} — an empty page-link answer is retried once, not forever`);
+    assert.ok(/setTimeout\(PVI\.processNextInQueue, 200\);/.test(c),
+        `RETRY: ${tree} — the measured retry delay is 200 ms`);
+}
+console.log('md-unit-smoke: the mass walk retries an empty page link once (200 ms)');
+
 console.log('md-unit-smoke: post-11.14 fix locks hold (single-save routing, grants parity, walkStatus key, resizeMode, urlHost, toast host, dead-reply removal)');
 

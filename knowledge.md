@@ -1806,3 +1806,25 @@ pacing — is **not isolated yet**; the media-only variant shows it is not simpl
 A dedicated design is required, not another quick patch. The rule34 page-fetch challenge itself is
 still an open issue (the worker's cookieless copy of the post page), and the old element set works
 around it by accident, not by design.
+
+## 2026-11-29 — rule34 fix that survived the A/B: one walk retry (200 ms)
+
+The working path is now explicit. When a page-link element's answer carries no usable URL (the
+worker's copy of a post page was challenged), the walk puts the SAME element back once, after 200 ms,
+and the worker fetches again; the WeakSet `PVI.mdPageRetried` bounds it to one retry per element.
+The **release prefilter stays** (the `ab60754` change was reverted: it dropped the elements that give
+e-hentai/rule34 their second chance — e-hentai saw 1 item instead of 18).
+
+Measured on rule34 (fresh sessions, release prefilter, one retry):
+
+| retry delay | files | failed | empty groups | walk |
+|---|---|---|---|---|
+| 0 ms | 42 / 41 | 0 / 2 | 15 / 29 | 44.7 / 46.3 s |
+| **200 ms** | **41 / 41** | **0 / 1** | 14 / 10 | **25.5 / 25.4 s** |
+| 400 ms | 41 | 0 | 14 | 33.2 s |
+| 600 ms | 42 / 43 | 1 / 0 | 9 / 28 | 34.7 / 49.7 s |
+
+The delay does not decide success (0–600 all deliver 41–43 of ~42 posts); 600 ms only added ~9 s of
+waiting. 200 ms is the chosen value. e-hentai with the retry: 18 items (same as without), so the
+retry is not a regression. The page-context XHR retry was rejected (12/43 — the XHR is challenged
+too). Lock `the mass walk retries an empty page link once`, G43.
