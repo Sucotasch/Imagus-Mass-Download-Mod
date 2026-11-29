@@ -4798,6 +4798,8 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         `RESOLVE-FALLBACK: ${tree} — only a 403 challenge goes through the tab`);
     assert.ok(/data\.rateLimited = true/.test(sw) && /mdResolveBodySet\(msg\.url, body\)/.test(sw),
         `RESOLVE-FALLBACK: ${tree} — 429/503 flagged and page bodies memoised`);
+    assert.ok(/_cf_chl_opt\|cf-chl-\|Just a moment\|CAPTCHA/.test(sw),
+        `RESOLVE-FALLBACK: ${tree} — a 200 challenge page must also be flagged`);
     const c = readNorm(tree, 'content/content.js');
     assert.ok(/d\.cmd === 'mdFetchPage'/.test(c) && /new URL\(url\)\.origin === location\.origin/.test(c),
         `RESOLVE-FALLBACK: ${tree} — the page handler is same-origin only`);

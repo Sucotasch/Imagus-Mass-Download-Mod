@@ -869,6 +869,17 @@ function handleMessage(message, sender, sendResponse) {
             _bodyPromise
                 .then((body) => {
                     mdResolveSettled();
+                    // A challenge/rate-limit page can arrive with 200 (measured
+                    // on rule34: "Rule34.xxx CAPTCHA" body, sometimes 429,
+                    // sometimes 200). Flag it before the rule parses it, so the
+                    // mass walk does not retry the same page and turn one
+                    // refusal into a burst.
+                    if (!data.rateLimited && typeof body === "string") {
+                        const head = body.slice(0, 20000);
+                        if (/_cf_chl_opt|cf-chl-|Just a moment|CAPTCHA|Rate limit|rate limit/i.test(head)) {
+                            data.rateLimited = true;
+                        }
+                    }
                     // TRIAGE C1 (2026-11-05): the media branch already posted
                     // answer #1 and returned null here - falling through used
                     // to throw on body.slice(0, 4096), and the catch posted a
