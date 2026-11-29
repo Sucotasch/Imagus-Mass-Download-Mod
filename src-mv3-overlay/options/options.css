@@ -958,3 +958,38 @@ section.warning {
 #sieve_container.moving .move-target {
   display: block;
 }
+
+/* Album handling: a full-width block (not .prow: its right-hand span is
+   floated/narrow, which squeezed the options into a column). */
+.album-mode-row {
+    display: block;
+    margin: 10px 6px;
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+.album-mode-row:hover {
+    background-color: #f0f8ff;
+}
+.album-mode-row > label {
+    display: block;
+    margin-bottom: 6px;
+}
+.album-mode-group {
+    display: block;
+}
+.album-mode-opt {
+    display: block;
+    margin: 6px 0;
+}
+.album-mode-hint {
+    display: block;
+    margin-left: 22px;
+    font-size: 12px;
+    line-height: 1.35;
+    color: #888;
+    font-weight: normal;
+}
+.album-mode-note {
+    display: block;
+    margin-top: 8px;
+}

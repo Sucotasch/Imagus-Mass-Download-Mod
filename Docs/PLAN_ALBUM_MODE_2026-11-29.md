@@ -21,20 +21,24 @@
 **Pref:** `da.albumMode` (`"visible" | "current" | "all"`), дефолт `"current"` в
 `data/defaults.json` (оба дерева).
 
-**Options (полные объяснения):** radio-карточки в секции mass-download:
-- `PREF_ALBUM_MODE` — «Album expansion»
-- `PREF_ALBUM_MODE_VISIBLE` + hint: «Scans only the elements on this page. Fastest; albums and their
-  other pages are not expanded. Example: a gallery page → only its visible thumbnails.»
-- `PREF_ALBUM_MODE_CURRENT` + hint: «Expands the album of the gallery you are viewing, all its pages.
-  Links to other galleries (front page, listings) are ignored. Recommended.»
-- `PREF_ALBUM_MODE_ALL` + hint: «Expands every album on the page, including other galleries and
-  Pagetual-loaded pages. Can queue thousands of images; you can stop the scan anytime.»
-- Отдельная строка: «Hover albums and Gallery Save always show/select the full album; this setting
-  affects the mass scan only.»
+**Options (полные объяснения):** radio-карточки в секции mass-download. Заголовок — **«Обработка
+альбомов»** (`PREF_ALBUM_MODE`), а не «разворачивание» (последнее читалось как про элементы
+страницы). Три пронумерованных варианта, у каждого своё пояснение прямо под ним:
+- `1. Только видимые` — «Сканирует только видимые элементы этой страницы. Альбомы не
+  разворачиваются.»
+- `2. Текущая галерея` (рекомендуется) — «Сканирует альбом открытой галереи со всеми его
+  страницами. Ссылки на другие галереи (главная, листинги) не трогает.»
+- `3. Все альбомы на странице` — «Сканирует каждый альбом на странице, включая другие галереи и
+  подгруженные страницы. Может быть долго; скан можно остановить.»
+- Отдельная строка: «Альбомы в ховере и Gallery Save всегда полные; настройка влияет только на
+  массовый скан.»
+- Пояснения прикреплены к своим вариантам (не отдельным блоком), чтобы не приходилось сопоставлять
+  их по порядку; в popup номер повторяется в подсказке выбранного режима.
 
 **Popup (быстрое переключение):** под `#downloadAllBtn` — нативный `<select id="albumMode">` с тремя
-пунктами и строка-пояснение выбранного режима; ссылка «More…» на секцию options. Выбор сразу
-сохраняется (`savePrefs`), пояснение меняется.
+пронумерованными пунктами («1. Только видимые» и т.д.) и строка-пояснение выбранного режима,
+начинающаяся с того же номера («2 — Сканирует альбом…»); ссылка «More…» на секцию options. Выбор
+сразу сохраняется (`savePrefs`).
 
 **Синхронизация.** Один pref на оба места:
 - `savePrefs({da:{albumMode}})` → SW `updatePrefs` → broadcast `{cmd:'prefsChanged', da:{albumMode}}`
@@ -159,3 +163,7 @@ _mdAlbumModeAllows(mode, albumUrl, pageUrl) -> boolean
   Отдельного бага нет, но таймаут тестов должен учитывать фазу.
 * **Кап/лимит не добавляли** (по решению): `All albums` на фронте/листинге — осознанно медленный,
   с фазой и остановкой.
+* **UX-находка (2026-11-29, владелец):** заголовок «Разворачивание альбомов» читается как про
+  разворачивание элементов страницы, а подсказки отдельным блоком не привязаны к вариантам.
+  Исправлено: «Обработка альбомов», нумерованные 1/2/3 варианты, пояснение внутри каждого варианта,
+  тот же номер повторяется в popup-подсказке.

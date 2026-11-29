@@ -720,25 +720,25 @@
 		"message": "Max Progress Records"
 	},
 	"DA_ALBUM_MODE": {
-		"message": "Album expansion"
+		"message": "Album handling"
 	},
 	"DA_ALBUM_MODE_VISIBLE": {
-		"message": "Visible only"
+		"message": "1. Visible only"
 	},
 	"DA_ALBUM_MODE_VISIBLE_HINT": {
-		"message": "Scans only the elements on this page. Fastest; albums and their other pages are not expanded."
+		"message": "Scans only the visible elements on this page. Albums are not expanded."
 	},
 	"DA_ALBUM_MODE_CURRENT": {
-		"message": "Current gallery"
+		"message": "2. Current gallery"
 	},
 	"DA_ALBUM_MODE_CURRENT_HINT": {
-		"message": "Expands the album of the gallery you are viewing, including all its pages. Links to other galleries (front page, listings) are ignored. Recommended."
+		"message": "Scans the album of the gallery you are viewing, all its pages. Links to other galleries (front page, listings) are ignored."
 	},
 	"DA_ALBUM_MODE_ALL": {
-		"message": "All albums on this page"
+		"message": "3. All albums on this page"
 	},
 	"DA_ALBUM_MODE_ALL_HINT": {
-		"message": "Expands every album on the page, including other galleries and scroll-loaded pages. Can queue thousands of images; you can stop the scan anytime."
+		"message": "Scans every album on the page, including other galleries and scroll-loaded pages. Can take long; stop the scan anytime."
 	},
 	"DA_ALBUM_MODE_NOTE": {
 		"message": "Hover albums and Gallery Save always use the full album; this setting affects the mass scan only."

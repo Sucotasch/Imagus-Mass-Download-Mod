@@ -18,12 +18,13 @@ document.addEventListener('DOMContentLoaded', function () {
         all: 'DA_ALBUM_MODE_ALL_HINT'
     };
     const hintFallback = {
-        visible: 'Scans only the elements on this page. Albums are not expanded.',
-        current: 'Expands the album of the gallery you are viewing. Other galleries on the page are ignored.',
-        all: 'Expands every album on this page, including other galleries. Can take a long time; stop it anytime.'
+        visible: 'Scans only the visible elements on this page. Albums are not expanded.',
+        current: 'Scans the album of the gallery you are viewing, all its pages. Other galleries on the page are ignored.',
+        all: 'Scans every album on the page, including other galleries. Can take long; stop it anytime.'
     };
+    const hintNumber = { visible: '1', current: '2', all: '3' };
     const setHint = function (mode) {
-        if (albumHint) albumHint.textContent = t(hintKeys[mode] || hintKeys.current, hintFallback[mode] || hintFallback.current);
+        if (albumHint) albumHint.textContent = (hintNumber[mode] || '2') + ' — ' + t(hintKeys[mode] || hintKeys.current, hintFallback[mode] || hintFallback.current);
     };
     const refreshScanState = function () {
         if (!albumNextScan) return;
@@ -35,11 +36,11 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     };
     const label = document.getElementById('albumModeLabel');
-    if (label) label.textContent = t('DA_ALBUM_MODE', 'Album expansion');
+    if (label) label.textContent = t('DA_ALBUM_MODE', 'Album handling');
     const optText = {
-        visible: t('DA_ALBUM_MODE_VISIBLE', 'Visible only'),
-        current: t('DA_ALBUM_MODE_CURRENT', 'Current gallery'),
-        all: t('DA_ALBUM_MODE_ALL', 'All albums on this page')
+        visible: t('DA_ALBUM_MODE_VISIBLE', '1. Visible only'),
+        current: t('DA_ALBUM_MODE_CURRENT', '2. Current gallery'),
+        all: t('DA_ALBUM_MODE_ALL', '3. All albums on this page')
     };
     if (albumMode) {
         for (const opt of albumMode.options) if (optText[opt.value]) opt.textContent = optText[opt.value];

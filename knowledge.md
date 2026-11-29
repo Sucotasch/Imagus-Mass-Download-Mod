@@ -1831,11 +1831,13 @@ too). Lock `the mass walk retries an empty page link once`, G43.
 
 ## 2026-11-29 — album expansion modes (visible/current/all) + own phase — G36–G42 met
 
-* **Pref** `da.albumMode`, default `current`. Options: radio cards with visible per-mode descriptions;
-  popup: select under Download All Media with the selected mode's hint + a "next scan" note when a scan
-  is running. One pref; the options page's storage listener updates the radios live, `savePrefs`
-  broadcasts `prefsChanged` to tabs, and the content snapshots the mode at scan start (a mid-scan change
-  applies to the next).
+* **Pref** `da.albumMode`, default `current`. Options: **“Album handling” / «Обработка альбомов»** with
+  numbered 1/2/3 options, each hint attached to its own option (the earlier “Expands…” label read as
+  expanding page elements and the separate hint block forced the reader to pair them by order); popup:
+  select under Download All Media with numbered options and the same number in the selected hint + a
+  "next scan" note when a scan is running. One pref; the options page's storage listener updates the
+  radios live, `savePrefs` broadcasts `prefsChanged` to tabs, and the content snapshots the mode at
+  scan start (a mid-scan change applies to the next).
 * **`current` contract:** same `origin + pathname` (query ignored) — an e-hentai gallery page expands
   its own album (`/g/<gid>/<hash>/?p=…`), a front page (`/`) expands nothing; `all` expands every album
   on the page; `visible` skips albums. Hover albums and Gallery Save are always full.
