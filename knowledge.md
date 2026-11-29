@@ -1863,3 +1863,25 @@ too). Lock `the mass walk retries an empty page link once`, G43.
 grid resolver (sendNow, engine no-result as final, one retry) still resolves the lazy /s/ items to
 image URLs and hands them to downloadMass; da.albumMode does not affect the grid (by design).
 Harness: .unlazy/eh-gallery-save.mjs (G44).
+
+## 2026-11-29 — literal v2026.11.05.1 benchmark: the user was right, the old build runs
+
+My earlier Port is not defined was **launching the old build ALONGSIDE the current one**
+(onlyThisExtension:false; the profile carries both unpacked paths). With only the old build
+(--disable-extensions-except=old), its userScripts register (pp.js + content.js) and the content
+boots. The simple scenario (disable the new version, load the old unpacked in the same profile) works.
+
+Fair rule34 runs, same profile, only one build at a time (.unlazy/r34-scan.mjs with R34_ONLY=1):
+
+| build | completed | failed | files | sample+orig pairs | walk | total | empty groups | generations |
+|---|---|---|---|---|---|---|---|---|
+| **v2026.11.05.1** (old) | 42 | 0 | **42** | 0 | 37.4 s | 39 s | **23** | 1 |
+| current (retry 200 + album mode) | 37 | 0 | **37** | 0 | 29.2 s | 31 s | **41** | 1 |
+
+So the current build is **faster but 5 images short** on rule34; the retry does not recover them (41
+empty groups vs 23). The suspects are the current walk changes — the immediate sendNow (no 300 ms
+debounce), the hover suppression (the old build kept hovers active during the scan), and the 200 ms
+retry itself (it doubles requests to a challenged host). The e-hentai album fix remains the current
+build’s clear win (old + live lazy sieve would send /s/ pages to downloadMass → HTML failures), but
+rule34 needs a fair isolation: retry off / walk sendNow off / hover guard off, against the old-only
+42-file baseline. Recorded for the next step; no product code changed here.
