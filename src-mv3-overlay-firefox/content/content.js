@@ -5599,6 +5599,16 @@
             Port.send({ cmd: 'scanDiagnostics', diag: payload });
         },
         _updateDownloadAllStatus: function (progressText, opts) {
+            // A fade armed by the PREVIOUS session must never dim/remove the
+            // panel a NEW session just rendered: the timers read the live
+            // PVI.downloadAllStatusEl at fire time (reproduced 2026-11-30: the
+            // panel flashed for ~4 s at the start of a scan and was removed
+            // while the walk and the downloads kept running).
+            if (PVI.mdStatusFadeTimers && PVI.mdStatusFadeTimers.length) {
+                PVI.mdStatusFadeTimers.forEach(clearTimeout);
+                PVI.mdStatusFadeTimers.length = 0;
+            }
+            if (PVI.downloadAllStatusEl) PVI.downloadAllStatusEl.style.opacity = '';
             if (!PVI.downloadAllStatusEl) {
                 PVI.downloadAllStatusEl = doc.createElement('div');
                 const style = PVI.downloadAllStatusEl.style;
@@ -5707,20 +5717,24 @@
                 PVI.downloadAllAudioEl = null;
             }
             if (PVI.downloadAllStatusEl) {
-                PVI.downloadAllStatusEl.textContent = '';
+                const panel = PVI.downloadAllStatusEl;
+                panel.textContent = '';
                 const done = doc.createElement('strong');
                 done.style.color = '#a5d6a7';
                 done.textContent = String(finalMessage == null ? '' : finalMessage);
-                PVI.downloadAllStatusEl.appendChild(done);
-                setTimeout(() => {
-                    if (PVI.downloadAllStatusEl) {
-                        PVI.downloadAllStatusEl.style.opacity = '0';
-                        setTimeout(() => {
-                            if (PVI.downloadAllStatusEl) PVI.downloadAllStatusEl.remove();
-                            PVI.downloadAllStatusEl = null;
-                        }, 500);
-                    }
-                }, 5000);
+                panel.appendChild(done);
+                if (!PVI.mdStatusFadeTimers) PVI.mdStatusFadeTimers = [];
+                PVI.mdStatusFadeTimers.push(setTimeout(() => {
+                    // Only the panel this session owned: a new scan may have
+                    // replaced it, and its status must not be wiped.
+                    if (!panel || PVI.downloadAllStatusEl !== panel) return;
+                    panel.style.opacity = '0';
+                    PVI.mdStatusFadeTimers.push(setTimeout(() => {
+                        if (PVI.downloadAllStatusEl !== panel) return;
+                        panel.remove();
+                        PVI.downloadAllStatusEl = null;
+                    }, 500));
+                }, 5000));
             }
         },
 
@@ -5831,6 +5845,12 @@
             // Terminal: real numbers, then the panel leaves exactly as it used to
             // (green line, faded out) — but the numbers are now the ledger's.
             if (phase === 'done' || phase === 'canceled') {
+                // A stale terminal answer can arrive while a NEW walk is already
+                // running in this page (the previous session's cancel/ending).
+                // Stopping the poll here left the whole new scan with no panel
+                // and no status line (reproduced 2026-11-30). Keep watching; the
+                // walk's own end calls mdEnterTail and re-polls.
+                if (PVI.downloadAllActive) return;
                 const text = _mdSummaryText(resp.summary);
                 // A question about a session that has just ended is moot.
                 PVI.mdSessionConfirmShown = false;

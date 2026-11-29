@@ -1984,5 +1984,27 @@ visible/current/all, hiRes on/off, rule34 listing) produced 0 failed rows with 4
 suspect is the duplicate album answer (same picture queued by a second walk element); that needs the
 owner's Save Log (`attempts` per row) to confirm before any change.
 
+## 2026-11-30 — the status panel died while downloads continued (owner report #1)
+
+Reproduced with a scan that starts inside the previous session's 5 s fade window (the lab harness
+stops a restored session right before each scan — the owner watched exactly such a run): the panel
+showed the new scan for ~4 s, then faded and was removed at 4.7 s, and the walk/downloads continued
+for another minute with no panel at all.
+
+Two defects, both fixed:
+
+1. `_stopKeepAwake`'s fade timers read the live `PVI.downloadAllStatusEl` at fire time. A timer armed
+   by the OLD session therefore faded and removed the NEW session's panel. The fade is now bound to
+   the element it created (`panel !== PVI.downloadAllStatusEl` → no-op), and every status render
+   cancels pending fade timers.
+2. A stale terminal answer (`done`/`canceled`, from the previous session) made `mdRenderSessionStatus`
+   stop the poll and tear the panel down while this page's walk was still running. A terminal answer
+   is now ignored while `PVI.downloadAllActive` is true; the walk's own end re-polls (`mdEnterTail`).
+
+Verified with the same restart scenario: the panel now stays from "Filtering" to "Finished. Downloaded
+60 file(s)" and only fades 5 s after the terminal line (the intended behavior), 60 files, 0 failed.
+Locked in md-unit-smoke (PANEL).
+
+
 
 

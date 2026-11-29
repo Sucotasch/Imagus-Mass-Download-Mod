@@ -4766,6 +4766,24 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         `ALBUM-QUALITY: ${tree} — the other rendition stays as the fallback`);
 }
 console.log('md-unit-smoke: bulk save takes the best rendition (album items + lazy pages)');
+
+// --- The status panel belongs to its session ---------------------------------
+// Reproduced 2026-11-30: a fade armed by the previous session read the LIVE
+// PVI.downloadAllStatusEl and removed the NEW scan's panel ~4 s in, while the
+// walk and the downloads kept running; polling was stopped by a stale terminal
+// answer. The panel must only fade for the element its session created, the
+// next render must cancel pending fades, and a terminal answer must not stop
+// the poll while this page's walk is running.
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const c = readNorm(tree, 'content/content.js');
+    assert.ok(/PVI\.mdStatusFadeTimers\.forEach\(clearTimeout\)/.test(c),
+        `PANEL: ${tree} — a new status render must cancel the previous session's fades`);
+    assert.ok(/PVI\.downloadAllStatusEl !== panel/.test(c),
+        `PANEL: ${tree} — a fade must only touch the panel it created`);
+    assert.ok(/if \(PVI\.downloadAllActive\) return;/.test(c),
+        `PANEL: ${tree} — a stale terminal answer must not stop the poll mid-walk`);
+}
+console.log('md-unit-smoke: the status panel is session-owned (fade + stale terminal answer)');
 console.log('md-unit-smoke: album expansion mode predicate holds');
 
 // --- Album expansion is its own phase; the mode is one live pref ------------
