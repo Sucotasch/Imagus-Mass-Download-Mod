@@ -768,12 +768,13 @@ function handleMessage(message, sender, sendResponse) {
             const _cachedBody = postData ? null : mdResolveBodyGet(msg.url);
             const _bodyPromise = _cachedBody != null
                 ? Promise.resolve(_cachedBody)
-                : fetch(msg.url, {
-                    method: postData ? "POST" : "GET",
-                    body: postData,
-                    headers: postData ? { "Content-Type": "application/x-www-form-urlencoded" } : {},
-                    signal: resolveController.signal,
-                })
+                : Promise.resolve()
+                    .then(() => fetch(msg.url, {
+                        method: postData ? "POST" : "GET",
+                        body: postData,
+                        headers: postData ? { "Content-Type": "application/x-www-form-urlencoded" } : {},
+                        signal: resolveController.signal,
+                    }))
                     .then((fetchResp) => {
                         const contentType = fetchResp.headers.get("Content-Type");
                         if (/^(image|video|audio)\//i.test(contentType)) {

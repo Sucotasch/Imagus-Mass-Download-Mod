@@ -2712,13 +2712,13 @@
             // walk is waiting for; only THAT target skips the debounce, so a
             // user's hover during a scan still coalesces normally.
             if (sendNow || (PVI.mdScanResolveFor && PVI.mdScanResolveFor === trg)) {
-                Port.send({ cmd: "resolve", url: URL, params: params, id: PVI.resolving.push(trg) - 1 });
+                Port.send({ cmd: "resolve", url: URL, params: params, id: PVI.resolving.push(trg) - 1, scan: PVI.downloadAllActive === true });
                 return null;
             }
             if (!PVI.resolve_delay) clearTimeout(PVI.timers.resolver);
             PVI.timers.resolver = setTimeout(function () {
                 PVI.timers.resolver = null;
-                Port.send({ cmd: "resolve", url: URL, params: params, id: PVI.resolving.push(trg) - 1 });
+                Port.send({ cmd: "resolve", url: URL, params: params, id: PVI.resolving.push(trg) - 1, scan: PVI.downloadAllActive === true });
             }, PVI.resolve_delay || (nowait ? 50 : Math.max(50, cfg.hz.delay)));
             return null;
         },
