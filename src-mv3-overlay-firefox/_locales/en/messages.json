@@ -749,6 +749,18 @@
 	"DA_ALBUM_MODE_NEXT_SCAN": {
 		"message": "Applies to the next scan while one is running."
 	},
+	"DA_GENERIC_ALBUMS": {
+		"message": "Detect galleries behind thumbnails (experimental)"
+	},
+	"DA_GENERIC_ALBUMS_HINT": {
+		"message": "When a sieve rule produced no album, follow the thumbnail's page (same site only) and open its media as an album. Site rules always win. Hover follows one page per hover; the mass scan is limited below."
+	},
+	"DA_GENERIC_SCAN_CAP": {
+		"message": "Max pages per scan"
+	},
+	"DA_GENERIC_SCAN_CAP_HINT": {
+		"message": "0 = no limit. Only new page fetches count; albums already found by a hover are reused."
+	},
 	"COPY_URL": {
 		"message": "Copy URL\nDouble click: copy whole album"
 	},

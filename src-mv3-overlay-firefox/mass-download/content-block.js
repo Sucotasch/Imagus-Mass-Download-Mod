@@ -23,6 +23,24 @@
 // Location: After IIFE opening `(function (win, doc) {`, before `var flip`
 // ============================================================
 
+    // Generic albums: find a gallery page behind a thumbnail when no sieve rule
+    // produces an album. Off by default; rules first; same-origin; no recursion.
+    // Hover has no page limit (one deliberate hover = one page), the mass scan
+    // stops after da.genericScanCap pages (0 = no limit).
+    var MD_GENERIC_SCAN_CAP_DEFAULT = 10;
+    function mdGenericAlbumsOn() {
+        return !!(cfg && cfg.da && cfg.da.genericAlbums === true);
+    }
+    function mdGenericScanCap() {
+        var n = Number(cfg && cfg.da ? cfg.da.genericScanCap : NaN);
+        return isFinite(n) && n >= 0 ? n : MD_GENERIC_SCAN_CAP_DEFAULT;
+    }
+    function mdGenericStatusSuffix() {
+        return mdGenericAlbumsOn() && PVI._genericScanUsed
+            ? ' · generic ' + PVI._genericScanUsed + '/' + (mdGenericScanCap() || '∞')
+            : '';
+    }
+
 // >>> MASS-DOWNLOAD-HELPERS
     var _isElementVisible = function (el) {
         if (!el) return false;
@@ -1320,7 +1338,7 @@
         _mdDiagInit: function () {
             PVI.downloadAllDiag = {
                 elements: 0, candidates: 0, prefiltered: 0,
-                covered: 0, unresolved: 0, timeouts: 0, albums: 0, groups: 0,
+                covered: 0, unresolved: 0, timeouts: 0, albums: 0, groups: 0, genericPages: 0,
                 albumItems: 0, tAlbumMs: null,
                 tCollectMs: null, tPrefilterMs: null, tWalkMs: null,
                 startedAt: Date.now(), _t: Date.now(), _walkStart: 0
@@ -1875,6 +1893,7 @@
             PVI.downloadAllUnresolved = 0;
             PVI.downloadAllUniqueUrls.clear();
             PVI.downloadAllCoveredElements.clear();
+            PVI._genericScanUsed = 0;
             PVI.mdAlbumQueued = new Set();
             PVI.mdAlbumMode = (cfg.da && cfg.da.albumMode) || 'current';
             PVI.mdAlbumQueue = [];
@@ -2013,7 +2032,7 @@
                 // rendered by the session poller every second, together with the
                 // live download counters — no once-per-20-items cadence, no
                 // stale "Filtering complete…" text on slow sites (issue #18).
-                Port.send({ cmd: 'updateStatus', status: `Scanning ${itemsScanned}/${PVI.downloadAllTotal} elements…`, done: false });
+                Port.send({ cmd: 'updateStatus', status: `Scanning ${itemsScanned}/${PVI.downloadAllTotal} elements…${mdGenericStatusSuffix()}`, done: false });
             }
 
             const original_set = PVI.set;
@@ -2174,8 +2193,8 @@
                         // misleading number #18 removed elsewhere — the
                         // position/total says what is happening instead.
                         Port.send({ cmd: 'updateStatus', status: albumLazy
-                            ? `Scanning ${itemsScanned}/${PVI.downloadAllTotal} elements…`
-                            : `Found ${PVI.downloadAllFound} items (album)... (${itemsScanned}/${PVI.downloadAllTotal})`, done: false });
+                            ? `Scanning ${itemsScanned}/${PVI.downloadAllTotal} elements…${mdGenericStatusSuffix()}`
+                            : `Found ${PVI.downloadAllFound} items (album)... (${itemsScanned}/${PVI.downloadAllTotal})${mdGenericStatusSuffix()}`, done: false });
                         // The album's downloads are already queued in the worker;
                         // a fixed 150 ms wait per album only idles the walk.
                         setTimeout(PVI.processNextInQueue, 10);
@@ -2319,6 +2338,7 @@
             PVI.x = x;
             PVI.y = y;
 
+            var runFind = function () {
             try {
                 const src = PVI.find(el, x, y);
 
@@ -2364,6 +2384,17 @@
                 console.error('Error during Mass Download scan:', err);
                 onResolved(null);
             }
+            };
+            if (!PVI.genericScanAlbum || !PVI.genericScanAlbum(el, function (album) {
+                if (album) {
+                    el.IMGS_album = album.key;
+                    el.IMGS_c_resolved = album.items[0][0];
+                    PVI.TRG = el;
+                    onResolved(album.items[0][0]);
+                } else {
+                    runFind();
+                }
+            })) runFind();
         },
 
         handleGroupAnalysisComplete: function (processedCount) {
@@ -2482,4 +2513,299 @@
                 });
             }
         },
+        genericScanAlbum: function (el, cb) {
+            if (!mdGenericAlbumsOn() || !el || !el.closest) return false;
+            if (PVI.mdAlbumMode === 'visible') return false;
+            var a = el.localName === 'a' ? el : el.closest('a[href]');
+            if (!a) return false;
+            var im = el.localName === 'img' ? el : a.querySelector('img');
+            if (!im) return false;
+            if (/(?:logo|icon|sprite|avatar|badge|favicon)/i.test(im.currentSrc || im.src || '')) return false;
+            if (im.naturalWidth && im.naturalWidth < 80) return false;
+            var href = a.href || '';
+            if (!/^https?:/i.test(href) || href === location.href) return false;
+            if (/\.(?:jpe?g|png|gif|webp|avif|bmp|mp4|webm|mov|mkv)(?:[?#]|$)/i.test(href)) return false;
+            try { if (new URL(href).origin !== location.origin) return false; } catch (e) { return false; }
+            // Rules first: any site rule matching the linked page URL wins.
+            var u = href.replace(/^https?:\/\//, '');
+            for (var i = 0; i < cfg.sieve.length; i++) {
+                var r = cfg.sieve[i];
+                if (r && r.link && r.link.test && r.link.test(u)) return false;
+            }
+            // current = the page's own gallery only: a linked card is not it.
+            if (PVI.mdAlbumMode === 'current') {
+                try {
+                    var pa = new URL(location.href), aa = new URL(href);
+                    var norm = function (x) { return x.replace(/\/+$/, '') || '/'; };
+                    if (pa.origin !== aa.origin || norm(pa.pathname) !== norm(aa.pathname)) return false;
+                } catch (e) { return false; }
+            }
+            if (PVI.stack[href]) {
+                cb({ key: href, items: PVI.stack[href].slice(1) });
+                return true;
+            }
+            var cap = mdGenericScanCap();
+            PVI._genericScanUsed = PVI._genericScanUsed || 0;
+            if (cap > 0 && PVI._genericScanUsed >= cap) {
+                console.log('[generic-scan]', { href: href, cap: true, used: PVI._genericScanUsed, capValue: cap });
+                return false;
+            }
+            PVI._genericScanUsed++;
+            if (PVI.downloadAllDiag) PVI.downloadAllDiag.genericPages = (PVI.downloadAllDiag.genericPages || 0) + 1;
+            var t0 = Date.now();
+            console.log('[generic-scan]', { href: href, start: true, used: PVI._genericScanUsed, capValue: cap });
+            var ctl = new AbortController();
+            var timer = setTimeout(function () { try { ctl.abort(); } catch (e) { } }, 8000);
+            fetch(href, { credentials: 'include', signal: ctl.signal })
+                .then(function (r) { return r.text(); })
+                .then(function (html) {
+                    clearTimeout(timer);
+                    var album = genericAlbum(html, href);
+                    console.log('[generic-scan]', { href: href, kind: album.kind, count: album.count, reason: album.reason, ms: Date.now() - t0, bytes: html.length });
+                    if (!album || album.kind !== 'media' || album.count < 2) { cb(null); return; }
+                    var items = album.items.map(function (url) { return [url, '']; });
+                    PVI.stack[href] = [1].concat(items);
+                    cb({ key: href, items: items });
+                })
+                .catch(function (e) {
+                    clearTimeout(timer);
+                    console.log('[generic-scan]', { href: href, error: String(e && e.message || e), ms: Date.now() - t0 });
+                    cb(null);
+                });
+            return true;
+        },
+        genericHoverAlbum: function (trg, x, y) {
+            if (!mdGenericAlbumsOn() || !trg || !trg.closest) return false;
+            var a = trg.closest('a[href]');
+            if (!a) return false;
+            var im = trg.localName === 'img' ? trg : a.querySelector('img');
+            if (!im) return false;
+            if (/(?:logo|icon|sprite|avatar|badge|favicon)/i.test(im.currentSrc || im.src || '')) return false;
+            if (im.naturalWidth && im.naturalWidth < 80) return false;
+            var href = a.href || '';
+            if (!/^https?:/i.test(href) || href === location.href) return false;
+            if (/\.(?:jpe?g|png|gif|webp|avif|bmp|mp4|webm|mov|mkv)(?:[?#]|$)/i.test(href)) return false;
+            try { if (new URL(href).origin !== location.origin) return false; } catch (e) { return false; }
+            // Rules first: any site rule that matches the linked page URL wins.
+            var u = href.replace(/^https?:\/\//, '');
+            for (var i = 0; i < cfg.sieve.length; i++) {
+                var r = cfg.sieve[i];
+                if (r && r.link && r.link.test && r.link.test(u)) return false;
+            }
+            if (PVI.stack[href]) {
+                setTimeout(function () {
+                    if (PVI.TRG !== trg) return;
+                    trg.IMGS_album = href;
+                    trg.IMGS_c_resolved = PVI.stack[href][1] && PVI.stack[href][1][0];
+                    PVI.create();
+                    PVI.album(1);
+                    PVI.show();
+                    console.log('[generic-album]', { href: href, cached: true, items: PVI.stack[href].length - 1, img: String((PVI.IMG && (PVI.IMG.currentSrc || PVI.IMG.src)) || '').slice(0, 140) });
+                }, 120);
+                return false;
+            }
+            PVI._genericPending = PVI._genericPending || {};
+            if (PVI._genericPending[href]) return false;
+            PVI._genericPending[href] = true;
+            var t0 = Date.now();
+            var fallback = function () {
+                if (PVI.TRG !== trg) return;
+                try {
+                    var s = PVI.find(trg, x, y);
+                    if (s === 1) return;
+                    if (s && s !== false) { PVI.TRG = trg; PVI.load(s); PVI.show(); }
+                    else PVI.reset();
+                } catch (e) { PVI.reset(); }
+            };
+            console.log('[generic-album]', { href: href, start: true });
+            var ctl = new AbortController();
+            var timer = setTimeout(function () { try { ctl.abort(); } catch (e) { } }, 8000);
+            fetch(href, { credentials: 'include', signal: ctl.signal })
+                .then(function (r) { return r.text(); })
+                .then(function (html) {
+                    clearTimeout(timer);
+                    delete PVI._genericPending[href];
+                    if (PVI.TRG !== trg) { console.log('[generic-album]', { href: href, stale: true, ms: Date.now() - t0 }); return; }
+                    var album = genericAlbum(html, href);
+                    console.log('[generic-album]', { href: href, kind: album.kind, count: album.count, reason: album.reason, ms: Date.now() - t0, bytes: html.length });
+                    if (!album || album.kind !== 'media' || album.count < 2) { fallback(); return; }
+                    var items = album.items.map(function (url) { return [url, '']; });
+                    PVI.stack[href] = [1].concat(items);
+                    trg.IMGS_album = href;
+                    trg.IMGS_c_resolved = items[0][0];
+                    PVI.TRG = trg;
+                    PVI.create();
+                    PVI.album(1);
+                    PVI.show();
+                    setTimeout(function () {
+                        var d = PVI.DIV;
+                        console.log('[generic-album]', { href: href, shown: true, img: String((PVI.IMG && (PVI.IMG.currentSrc || PVI.IMG.src)) || '').slice(0, 140), state: PVI.state, display: d && d.style.display, w: d && d.getBoundingClientRect ? Math.round(d.getBoundingClientRect().width) : null, idx: PVI.stack[href] && PVI.stack[href][0] });
+                    }, 1500);
+                })
+                .catch(function (e) {
+                    clearTimeout(timer);
+                    delete PVI._genericPending[href];
+                    console.log('[generic-album]', { href: href, error: String(e && e.message || e), ms: Date.now() - t0 });
+                    fallback();
+                });
+            return 'pending';
+        },
         // <<< MASS-DOWNLOAD-METHODS
+
+// GENERIC-ALBUM-RESOLVER — pure: HTML text + page URL -> album guess.
+// Runs in the content script (DOMParser available); no network, no extension APIs.
+// Used by genericHoverAlbum / genericScanAlbum when no sieve rule produced an
+// album; da.genericAlbums gates both callers.
+function genericAlbum(html, pageUrl) {
+    const out = { pageUrl, kind: null, count: 0, items: [], group: null, reason: '', stats: {} };
+    let doc;
+    try { doc = new DOMParser().parseFromString(html, 'text/html'); }
+    catch (e) { out.reason = 'parse-error'; return out; }
+
+    const baseEl = doc.querySelector('base[href]');
+    var base = pageUrl;
+    try { base = baseEl ? new URL(baseEl.getAttribute('href'), pageUrl).href : pageUrl; } catch (e) { }
+    const abs = function (u) {
+        try { return new URL(u, base).href; } catch (e) { return ''; }
+    };
+    const mediaRe = /\.(?:jpe?g|png|gif|webp|avif|bmp|mp4|webm|mov|mkv)(?:[?#]|$)/i;
+    const badUrlRe = /(?:logo|icon|sprite|avatar|badge|favicon|pixel|tracking|spacer|banner|advert|\/ads?\/|placeholder|emoji)/i;
+    const hintRe = /(?:gallery|product|media|photo|image|slide|carousel|grid|collection)/i;
+    const badGroupRe = /(?:related|recommend|similar|upsell|also|sponsor|promo|footer|header|nav|sidebar|cookie)/i;
+    const listingClassRe = /(?:product[-_ ]?list|collection|catalog|results|listing|search-results|shop-grid)/i;
+
+    // Scripts and page chrome never contribute media.
+    doc.querySelectorAll('script,style,noscript,header,footer,nav,aside,form,template,svg').forEach(function (n) { n.remove(); });
+
+    const bestSrc = function (img) {
+        const srcset = img.getAttribute('srcset');
+        if (srcset) {
+            const parts = srcset.split(',').map(function (s) {
+                const m = s.trim().split(/\s+/);
+                return { u: m[0], w: parseInt(m[1], 10) || 0 };
+            }).filter(function (x) { return x.u; });
+            if (parts.length) return parts.sort(function (a, b) { return b.w - a.w; })[0].u;
+        }
+        return img.getAttribute('data-src')
+            || img.getAttribute('data-original')
+            || img.getAttribute('data-lazy-src')
+            || img.getAttribute('data-srcset')
+            || img.getAttribute('src') || '';
+    };
+    const tooSmall = function (img) {
+        const w = parseInt(img.getAttribute('width'), 10) || 0;
+        const h = parseInt(img.getAttribute('height'), 10) || 0;
+        return !!(w && h && (w < 80 || h < 80));
+    };
+    const usable = function (img, url) {
+        if (!url || /^data:/i.test(url)) return false;
+        if (badUrlRe.test(url)) return false;
+        if (img && tooSmall(img)) return false;
+        return true;
+    };
+
+    const cands = [];
+    const seen = new Set();
+    const add = function (el, url, kind, img) {
+        url = abs(url);
+        if (!url) return;
+        const k = url.toLowerCase();
+        if (seen.has(k)) return;
+        seen.add(k);
+        cands.push({ el: el, url: url, kind: kind, img: img });
+    };
+
+    doc.querySelectorAll('a[href]').forEach(function (a) {
+        const href = a.getAttribute('href') || '';
+        if (!href || /^(?:#|javascript:|mailto:|tel:)/i.test(href)) return;
+        const url = abs(href);
+        if (!url) return;
+        const img = a.querySelector('img');
+        if (mediaRe.test(url)) {
+            if (img && !usable(img, bestSrc(img))) return;
+            add(a, url, 'media', img);
+        } else if (img) {
+            const s = bestSrc(img);
+            if (!usable(img, s)) return;
+            add(a, url, 'page', img);
+        }
+    });
+    doc.querySelectorAll('img').forEach(function (img) {
+        if (img.closest('a[href]')) return;
+        const s = bestSrc(img);
+        if (!usable(img, s)) return;
+        add(img, s, 'img', img);
+    });
+
+    // Group by the CLOSEST ancestor that already contains >=2 candidates. A slider
+    // tile wrapper (1 candidate) loses to its gallery (6); a listing card loses to
+    // its grid (many), which is then rejected as a listing.
+    const groupOf = function (el) {
+        let n = el.parentElement, fallback = null;
+        while (n && n !== doc.body) {
+            const tag = n.tagName.toLowerCase();
+            const cls = String(n.className || '');
+            const count = cands.reduce(function (acc, c) { return acc + (n.contains(c.el) ? 1 : 0); }, 0);
+            if (count >= 2) {
+                if (hintRe.test(cls) || tag === 'main' || tag === 'section' || tag === 'article') return n;
+                if (!fallback) fallback = n;
+            }
+            n = n.parentElement;
+        }
+        return fallback || doc.body;
+    };
+    const groups = new Map();
+    cands.forEach(function (c) {
+        const g = groupOf(c.el);
+        if (!groups.has(g)) groups.set(g, []);
+        groups.get(g).push(c);
+    });
+
+    const scored = [];
+    groups.forEach(function (items, g) {
+        const media = items.filter(function (x) { return x.kind === 'media' || x.kind === 'img'; });
+        const pages = items.filter(function (x) { return x.kind === 'page'; });
+        const cls = String(g.className || '');
+        const text = (g.textContent || '').replace(/\s+/g, ' ').trim().length;
+        const arts = new Set(items.map(function (x) { return x.el.closest('article'); }).filter(Boolean));
+        const withHead = [...arts].filter(function (a) { return a.querySelector('h1,h2,h3,h4'); }).length;
+        const listing = (arts.size >= 5 && withHead >= 4) || listingClassRe.test(cls);
+        const articleLike = /article|post|story|content|text/i.test(cls) || g.tagName === 'ARTICLE';
+        const textHeavy = items.length > 0 && text / items.length > 300;
+        scored.push({
+            g: g, items: items, media: media, pages: pages, cls: cls, text: text,
+            arts: arts.size, withHead: withHead, listing: listing,
+            articleLike: articleLike, textHeavy: textHeavy,
+            badGroup: badGroupRe.test(cls),
+        });
+    });
+    scored.sort(function (a, b) { return (b.media.length + b.pages.length) - (a.media.length + a.pages.length); });
+
+    const usableGroups = scored.filter(function (x) { return !x.badGroup && !x.listing && !(x.articleLike && x.textHeavy); });
+    const best = usableGroups[0];
+    const top = scored[0];
+    out.stats = {
+        candidates: cands.length, groups: scored.length,
+        top: top ? { n: top.items.length, media: top.media.length, pages: top.pages.length, cls: top.cls, listing: top.listing, textHeavy: top.textHeavy, badGroup: top.badGroup } : null,
+        rejected: scored.filter(function (x) { return x.badGroup || x.listing || (x.articleLike && x.textHeavy); })
+            .map(function (x) { return { n: x.items.length, cls: x.cls, listing: x.listing, textHeavy: x.textHeavy, badGroup: x.badGroup }; }).slice(0, 5),
+    };
+    if (!best) {
+        out.reason = !top ? 'no-candidates' : top.badGroup ? 'bad-group' : top.listing ? 'listing' : 'article-like';
+        return out;
+    }
+    if (best.media.length >= 2) {
+        out.kind = 'media';
+        out.items = best.media.map(function (x) { return x.url; }).slice(0, 60);
+    } else if (best.pages.length >= 2) {
+        out.kind = 'pages';
+        out.items = best.pages.map(function (x) { return x.url; }).slice(0, 60);
+    } else {
+        out.reason = 'mixed-too-few';
+        return out;
+    }
+    out.count = out.items.length;
+    out.group = { tag: best.g.tagName, cls: best.cls };
+    out.stats.best = { n: best.items.length, media: best.media.length, pages: best.pages.length, cls: best.cls, text: best.text, arts: best.arts };
+    return out;
+}

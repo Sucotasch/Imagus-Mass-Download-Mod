@@ -112,6 +112,8 @@
 		"downloadOnUnknown": true,
 		"resolutionTimeout": 8,
 		"albumMode": "current",
+		"genericAlbums": false,
+		"genericScanCap": 10,
 		"showProgressTab": true,
 		"maxProgressRecords": 100
 	},

@@ -4740,6 +4740,35 @@ return _mdAlbumModeAllows;`)();
 }
 console.log('md-unit-smoke: album expansion mode is wired end to end');
 
+// --- Generic albums: opt-in, rules first, hover + capped scan -----------------
+// A universal resolver behind a thumbnail is useful only as an experiment:
+// it must be off by default, obey da.genericScanCap in the mass scan, and never
+// run when the element's page already matches a sieve rule.
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const defs = JSON.parse(readFileSync(join(repoRoot, tree, 'data/defaults.json'), 'utf8'));
+    assert.strictEqual(defs.da.genericAlbums, false,
+        `GENERIC: ${tree} — generic gallery detection must be off by default`);
+    assert.strictEqual(defs.da.genericScanCap, 10,
+        `GENERIC: ${tree} — the default scan cap is 10 pages`);
+    const opts = readFileSync(join(repoRoot, tree, 'options/options.html'), 'utf8');
+    assert.ok(opts.includes('id="da_genericAlbums"') && opts.includes('id="da_genericScanCap"'),
+        `GENERIC: ${tree} — the options need the enable checkbox and the cap input`);
+    assert.ok(!/id="da_genericAlbums"[^>]*checked/.test(opts),
+        `GENERIC: ${tree} — the checkbox must start unchecked`);
+    const c = readNorm(tree, 'content/content.js');
+    assert.ok(/function mdGenericAlbumsOn\(\)/.test(c) && /function mdGenericScanCap\(\)/.test(c),
+        `GENERIC: ${tree} — the pref gates must exist`);
+    assert.ok(/genericHoverAlbum: function[\s\S]{0,240}mdGenericAlbumsOn\(\)/.test(c),
+        `GENERIC: ${tree} — hover must be gated by the pref`);
+    assert.ok(/genericScanAlbum: function[\s\S]{0,240}mdGenericAlbumsOn\(\)/.test(c),
+        `GENERIC: ${tree} — the scan must be gated by the pref`);
+    assert.ok(/if \(!PVI\.genericScanAlbum \|\| !PVI\.genericScanAlbum\(el,/.test(c),
+        `GENERIC: ${tree} — the walk must ask the generic resolver before find()`);
+    assert.ok(/mdGenericStatusSuffix\(\)/.test(c),
+        `GENERIC: ${tree} — the scan status must show the generic counter/cap`);
+}
+console.log('md-unit-smoke: generic album resolver is opt-in and capped');
+
 // --- Walk pacing: answers that only push or skip must not idle the walk ------
 // Why: the owner saw "Scanning ... 400/705" race for a few seconds and then
 // crawl. Measured on a rule34 listing (431 walk items): 317 null answers at
