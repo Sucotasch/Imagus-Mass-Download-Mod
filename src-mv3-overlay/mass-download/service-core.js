@@ -104,10 +104,14 @@ function mdSessionPhase() {
 // the session start; null when there is no session to measure.
 // Zero the ledger. Called on every new session start — ONE place, so the four
 // counters and the per-url map can never get out of step.
+// Distinct files actually written this run: completed rows deduped by the name
+// Chrome wrote (two renditions of one picture, or a retried row, count once).
+var mdSavedFileNames = new Set();
 function mdResetOutcomes() {
     mdLastWalkStatus = ''; // #18-1: a new session starts with a clean line
     MD_OUTCOME_KEYS.forEach(function (k) { mdSessionOutcomes[k] = 0; });
     mdOutcomeByUrl.clear();
+    mdSavedFileNames.clear();
 }
 
 // The live ledger as plain numbers (one shape, used by the compact payload and
@@ -117,7 +121,10 @@ function mdOutcomeCounts() {
         completed: mdSessionOutcomes.completed,
         failed: mdSessionOutcomes.failed,
         skipped: mdSessionOutcomes.skipped,
-        canceled: mdSessionOutcomes.canceled
+        canceled: mdSessionOutcomes.canceled,
+        // Distinct files written this run (completed rows deduped by the name
+        // Chrome wrote), so the UI does not read 69 rows as 69 files.
+        savedFiles: mdSavedFileNames.size
     };
 }
 
@@ -145,6 +152,7 @@ function mdSessionSummary() {
         failed: mdSessionOutcomes.failed,
         skipped: mdSessionOutcomes.skipped,
         canceled: mdSessionOutcomes.canceled,
+        savedFiles: mdSavedFileNames.size,
         elapsedSec: sessionStartTime ? Math.max(0, Math.round((Date.now() - sessionStartTime) / 1000)) : null,
         userCanceled: !!userCanceled
     };
@@ -499,7 +507,7 @@ function resetMassDownloadSession() {
         }
     }
     downloadProgress = preserved;
-    downloadStats = { found: 0, prefiltered: 0, skipped: 0, downloaded: 0 };
+    downloadStats = { found: 0, prefiltered: 0, skipped: 0, downloaded: 0, savedFiles: 0 };
     // A new session starts its own ledger (the preserved rows above are history
     // and stay visible, but they are not outcomes of THIS run).
     mdResetOutcomes();
@@ -2081,7 +2089,7 @@ function handleClearAll() {
     handleStopScanning();                 // cancels in-flight downloads and tells the page
     resetMassDownloadSession();           // sessionId++, queues, dedup, retry state, ledger
     downloadProgress = Object.create(null);
-    downloadStats = { found: 0, prefiltered: 0, skipped: 0, downloaded: 0 };
+    downloadStats = { found: 0, prefiltered: 0, skipped: 0, downloaded: 0, savedFiles: 0 };
     downloadInitiatorTabId = null;
     mdDropSessionSnapshot();
     // items:{} is required: updateStatus without items does not clear the table.
@@ -2545,6 +2553,17 @@ function updateDownloadProgress(url, status, progress, error, downloadId, task) 
     mdLastProgressAt = Date.now();
     // Outcome ledger: one call per transition, before the row is replaced.
     mdNoteOutcome(url, status);
+    // Distinct saved files (2026-11-30): the row ledger counts URL transitions,
+    // so two renditions of one picture (…jpg / …png) or a retried row inflate
+    // "Downloaded" above what is on disk (owner: 69 rows, 65 files). A file is
+    // counted once by the name Chrome actually wrote.
+    if (status === 'completed' && task) {
+        const savedName = String(task._recordedName || task.filename || mdBasename(url) || url);
+        if (savedName && !mdSavedFileNames.has(savedName)) {
+            mdSavedFileNames.add(savedName);
+            downloadStats.savedFiles = mdSavedFileNames.size;
+        }
+    }
     // P2: rows that die in the filter phase never reach
     // processDownloadQueue, so task.filename was never derived and the
     // progress tab / Save Log showed a raw URL basename ('index.php' for

@@ -2008,3 +2008,28 @@ Locked in md-unit-smoke (PANEL).
 
 
 
+
+## 2026-11-30 — LeafRake A/B with Pagetual and the "Downloaded" count
+
+The owner's page is one URL whose second page is merged by Pagetual (71 previews: 42 + 29). The lab
+profile carries Pagetual through Tampermonkey, so the same page was reproduced: load, scroll twelve
+times (71 posts in the DOM), then scan. Old vs new, back-to-back, same profile/IP:
+
+| build | files | walk |
+|---|---|---|
+| new | 69 | 34.5 s |
+| old | 70 (one of them an ad) | 52.2 s |
+
+By hash the new's 69 images are a subset of the old's 70; the only extra old file is
+`z6v2p9a8.bkcdn.net/.../044dfd7c....webp` — an **ad network** creative. Both builds miss the same two
+previews, and both posts are reachable (200, og:image present): one is a **.gif** (excluded by the
+user's `excludedExtensions`), one is an **.mp4** video (its own size rules). Not a loss, not a bug.
+
+The earlier "current 65 vs old 67" was a bad-state run: the site answers post pages with 200 and no
+og:image; the `<img>` answer normally covers the post, and when it also comes back empty the faster
+walk (sendNow) loses more. The lab's good-state run shows 69 = 69 post images.
+
+**Counter fix (2026-11-30):** the progress tile, the session summary and the Saved Log now show
+`savedFiles` — distinct names Chrome actually wrote (two renditions of one picture, or a retried row,
+count once) — while `completed` stays the item ledger. Measured on a lab scan: savedFiles=67,
+completed=67, files on disk=67.
