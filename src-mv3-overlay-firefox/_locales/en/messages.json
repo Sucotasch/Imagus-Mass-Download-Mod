@@ -750,7 +750,7 @@
 		"message": "Applies to the next scan while one is running."
 	},
 	"DA_GENERIC_ALBUMS": {
-		"message": "Detect galleries behind thumbnails (experimental)"
+		"message": "Gallery detection (experimental)"
 	},
 	"DA_GENERIC_ALBUMS_HINT": {
 		"message": "When a sieve rule produced no album, follow the thumbnail's page (same site only) and open its media as an album. Site rules always win. Hover follows one page per hover; the mass scan is limited below."

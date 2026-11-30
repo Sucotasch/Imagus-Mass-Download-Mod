@@ -149,6 +149,8 @@ hr {
     box-shadow: 2px 2px 2px #aaa;
     padding: 0 5px 12px 8px;
     position: fixed;
+    right: 0;
+    left: auto;
     text-align: center;
     top: 0;
 }
@@ -180,6 +182,7 @@ body > form > section {
     overflow: visible !important;
     width: max-content;
     min-width: 700px;
+    max-width: calc(100vw - 230px);
     padding: 12px 8px 16px 16px;
     background-color: inherit;
 }
@@ -296,6 +299,7 @@ label {
 }
 .prow label {
     flex-grow: 1;
+    min-width: 0;
 }
 .prow {
     display: flex;
@@ -339,6 +343,20 @@ h4 ~ .prow {
     overflow-wrap: anywhere;
     line-height: 16px;
     padding: 0;
+}
+/* Generic-album rows: the label must not contribute its whole localized line
+   to the max-content section width. Same contract as the rows directly after
+   the DA_MASS_DOWNLOAD heading: flex-basis 0 + a 200px floor, so the text wraps
+   inside the row instead of stretching the page and pushing Save/version off. */
+.prow.da-generic-row > label {
+    flex: 1 1 0;
+    min-width: 200px;
+}
+.prow.da-generic-row > span:not(.clean) {
+    flex: 0 0 auto;
+}
+.prow.da-generic-row input[type="number"] {
+    width: 80px;
 }
 .prow input[type="text"] {
     width: 300px;
