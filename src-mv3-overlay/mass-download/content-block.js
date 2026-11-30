@@ -2748,7 +2748,53 @@ function genericAlbum(html, pageUrl) {
     const listingClassRe = /(?:product[-_ ]?list|collection|catalog|results|listing|search-results|shop-grid)/i;
 
     // Scripts and page chrome never contribute media.
-    doc.querySelectorAll('script,style,noscript,header,footer,nav,aside,form,template,svg').forEach(function (n) { n.remove(); });
+    // Inline JSON first: a JS-rendered gallery usually ships its media in a
+    // JSON block (Next.js __NEXT_DATA__, Nuxt payload, JSON-LD) instead of
+    // static <img>. Used only when the DOM pass below finds no album, and the
+    // longest array of image URLs wins — gallery media is a longer run than
+    // the "related"/"recommended" lists that ride in the same payload.
+    const jsonArrays = [];
+    const jsonFlat = [];
+    const jsonSeen = new Set();
+    const jsonUrl = function (raw) {
+        if (typeof raw !== 'string') return '';
+        const s = raw.trim();
+        if (!s || s.length > 2000 || !/^(?:https?:|\/|\.\.?\/)/i.test(s)) return '';
+        if (!mediaRe.test(s.split('?')[0]) || badUrlRe.test(s)) return '';
+        const u = abs(s);
+        if (!u || jsonSeen.has(u.toLowerCase())) return '';
+        return u;
+    };
+    const jsonWalk = function (v, depth, arr) {
+        if (depth > 8) return;
+        if (typeof v === 'string') {
+            const u = jsonUrl(v);
+            if (u) { jsonSeen.add(u.toLowerCase()); jsonFlat.push(u); if (arr) arr.push(u); }
+            return;
+        }
+        if (!v || typeof v !== 'object') return;
+        if (Array.isArray(v)) {
+            const here = [];
+            for (let i = 0; i < v.length && i < 400; i++) jsonWalk(v[i], depth + 1, here);
+            if (here.length >= 2) jsonArrays.push(here);
+            return;
+        }
+        Object.keys(v).forEach(function (k) {
+            const t = typeof v[k];
+            if (t === 'string' || (v[k] && t === 'object')) jsonWalk(v[k], depth + 1, arr);
+        });
+    };
+    doc.querySelectorAll('script[type]').forEach(function (s) {
+        const t = (s.getAttribute('type') || '').toLowerCase();
+        if (t !== 'application/json' && t !== 'application/ld+json') return;
+        const text = (s.textContent || '').trim();
+        if (!text || text.length > 2 * 1024 * 1024) return;
+        try { jsonWalk(JSON.parse(text), 0, null); } catch (e) { }
+    });
+    jsonArrays.sort(function (a, b) { return b.length - a.length; });
+
+    const removeChrome = function (n) { n.remove(); };
+    doc.querySelectorAll('script,style,noscript,header,footer,nav,aside,form,template,svg').forEach(removeChrome);
 
     const bestSrc = function (img) {
         const srcset = img.getAttribute('srcset');
@@ -2864,6 +2910,16 @@ function genericAlbum(html, pageUrl) {
             .map(function (x) { return { n: x.items.length, cls: x.cls, listing: x.listing, textHeavy: x.textHeavy, badGroup: x.badGroup }; }).slice(0, 5),
     };
     if (!best) {
+        const jsonPick = jsonArrays.length ? jsonArrays[0] : (jsonFlat.length >= 2 ? jsonFlat : null);
+        if (jsonPick && jsonPick.length >= 2) {
+            out.kind = 'media';
+            out.items = jsonPick.slice(0, 60);
+            out.thumbs = out.items.slice();
+            out.count = out.items.length;
+            out.group = { tag: 'JSON', cls: 'inline-json' };
+            out.stats.json = { arrays: jsonArrays.length, flat: jsonFlat.length, picked: out.count };
+            return out;
+        }
         out.reason = !top ? 'no-candidates' : top.badGroup ? 'bad-group' : top.listing ? 'listing' : 'article-like';
         return out;
     }

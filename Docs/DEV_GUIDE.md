@@ -616,6 +616,18 @@ G18 (single save) и G19 (тост после закрытия попапа) п�
   страницу. Проверка: синтетика `/collection-xdomain` (страница на `127.0.0.1`, карточки на
   `localhost` — другой origin) в `all` cap3 — 3 альбома × 6, 18 файлов, 3 page fetch через
   воркер; тот же URL в `current` — 0 fetch, 0 альбомов.
+- **Inline JSON (2026-12-01):** JS-галереи часто отдают медиа не тегом `<img>`, а блоком JSON
+  (Next.js `__NEXT_DATA__`, Nuxt payload, JSON-LD). Читаются все `<script type="application/json">`
+  и `application/ld+json` (до 2 МБ, глубина 8), DOM-проход остаётся первым; JSON — **fallback**,
+  когда DOM не дал альбома. Побеждает **самый длинный массив** URL-картинок: галерея длиннее
+  «похожих товаров» в том же payload. Требуются расширения картинок, мусор (`logo/icon/...`)
+  отсекается тем же фильтром; итог — `kind: media`, ≤60 кадров.
+  Синтетика (`/collection-json`, `/collection-jsonld`, `/collection-nuxt`; в payload 6 кадров
+  галереи + 4 «рекомендации» + logo): 3 альбома × 6 = 18 файлов, скачаны ровно 6 галерейных
+  кадров на альбом. Негативный контроль `/collection-jsdom` (медиа строится скриптом, JSON нет)
+  — 0 альбомов, `no-candidates`. Регрессий нет: `/collection-small` — 18 файлов.
+  Живые JS-галереи ещё не замерялись: precision/recall на реальных сайтах неизвестен.
 - Замок: `md-unit-smoke` «generic album resolver is opt-in and capped» (defaults, UI, guards,
-  scan hook, status suffix) и «generic albums read cross-domain pages through the worker»
-  (case, cookieless, лимиты, http(s), `all`-gate).
+  scan hook, status suffix), «generic albums read cross-domain pages through the worker»
+  (case, cookieless, лимиты, http(s), `all`-gate) и «generic albums read inline JSON when the
+  DOM has no media».

@@ -4801,6 +4801,23 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
 }
 console.log('md-unit-smoke: generic albums read cross-domain pages through the worker');
 
+// --- Generic albums: inline JSON for JS-rendered galleries -------------------
+// Next.js / Nuxt / JSON-LD ship the media as JSON instead of <img>. The DOM
+// pass runs first; the JSON pass is a fallback and keeps the longest array of
+// image URLs (gallery media outnumbers "recommended" lists).
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const c = readNorm(tree, 'content/content.js');
+    assert.ok(/application\/ld\+json/.test(c) && /t !== 'application\/json'/.test(c),
+        `GENERIC-JSON: ${tree} — JSON and JSON-LD script blocks must be read`);
+    assert.ok(/jsonArrays/.test(c) && /jsonFlat/.test(c),
+        `GENERIC-JSON: ${tree} — the inline-JSON collector is missing`);
+    assert.ok(/jsonArrays\.sort\(function \(a, b\) \{ return b\.length - a\.length; \}\)/.test(c),
+        `GENERIC-JSON: ${tree} — the longest image array must win`);
+    assert.ok(/out\.group = \{ tag: 'JSON', cls: 'inline-json' \}/.test(c),
+        `GENERIC-JSON: ${tree} — the JSON album must be a media fallback only`);
+}
+console.log('md-unit-smoke: generic albums read inline JSON when the DOM has no media');
+
 // --- Walk pacing: answers that only push or skip must not idle the walk ------
 // Why: the owner saw "Scanning ... 400/705" race for a few seconds and then
 // crawl. Measured on a rule34 listing (431 walk items): 317 null answers at
