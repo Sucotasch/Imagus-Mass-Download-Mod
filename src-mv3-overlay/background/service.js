@@ -611,6 +611,40 @@ function mdFetchViaTab(sender, url, postData) {
         .catch(() => null);
 }
 
+// --- Generic gallery cross-domain page fetch (opt-in, exp/generic-albums) ----
+// The content resolver reads a page behind a thumbnail with the page's own
+// fetch when it is same-origin. A thumbnail may link to another site, where
+// the content script is CORS-bound but the worker is not (host permissions).
+// Deliberately cookieless: this reads public pages, it is not a proxy for the
+// user's sessions. A login-gated cross-domain gallery simply yields no album.
+// shortcut: any http(s) host is allowed, including LAN/localhost - home
+// galleries are legitimate and the body never reaches the page. Add an
+// IP-range guard if this ever accepts URLs from outside our content script.
+var MD_GENERIC_FETCH_MS = 8000;
+var MD_GENERIC_FETCH_MAX = 8 * 1024 * 1024;
+function mdGenericFetch(url) {
+    return new Promise((resolve) => {
+        let u;
+        try { u = new URL(url); } catch (_) { resolve({ ok: false, reason: "bad-url" }); return; }
+        if (!/^https?:$/.test(u.protocol)) { resolve({ ok: false, reason: "bad-scheme" }); return; }
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), MD_GENERIC_FETCH_MS);
+        fetch(u.href, { credentials: "omit", signal: ctl.signal })
+            .then((r) => {
+                if (!r.ok) return { ok: false, status: r.status, reason: "http-" + r.status };
+                const len = Number(r.headers.get("Content-Length") || 0);
+                if (len > MD_GENERIC_FETCH_MAX) { return { ok: false, status: r.status, reason: "too-big" }; }
+                return r.text().then((body) => ({
+                    ok: true,
+                    status: r.status,
+                    body: body.length > MD_GENERIC_FETCH_MAX ? body.slice(0, MD_GENERIC_FETCH_MAX) : body,
+                }));
+            })
+            .then((r) => { clearTimeout(timer); resolve(r); })
+            .catch((e) => { clearTimeout(timer); resolve({ ok: false, reason: String((e && e.name) || e) }); });
+    });
+}
+
 function handleMessage(message, sender, sendResponse) {
     let msg, context;
     if (sender === null) {
@@ -891,6 +925,15 @@ function handleMessage(message, sender, sendResponse) {
         }
 
         // === MASS DOWNLOAD CASES ===
+        case 'genericFetch': {
+            // Cross-domain page body for the generic gallery resolver. The
+            // answer is the reply to this message (see mdGenericPageText).
+            if (!context) break;
+            mdGenericFetch(msg.url).then((r) => {
+                context.postMessage(Object.assign({ cmd: "genericFetchResult" }, r));
+            });
+            return true;
+        }
         case 'downloadAll':
             return handleDownloadAll(msg, sender, sendResponse);
         case 'openDownloadProgress':

@@ -221,6 +221,50 @@
         });
     }
 
+    // Generic gallery page text (exp/generic-albums): a same-origin page is
+    // read with the page's own fetch, cookies included - login-gated galleries
+    // need them. A cross-domain page is fetched by the worker, which is not
+    // CORS-bound (host permissions) and is cookieless on purpose. Both paths
+    // give up after 8 s and answer '' so the caller's album parse just fails.
+    function mdGenericPageText(href) {
+        var same = false;
+        try { same = new URL(href).origin === location.origin; } catch (e) { return Promise.resolve(''); }
+        if (same) {
+            var ctl = new AbortController();
+            var timer = setTimeout(function () { try { ctl.abort(); } catch (e) { } }, 8000);
+            return fetch(href, { credentials: 'include', signal: ctl.signal })
+                .then(function (r) { return r.text(); })
+                .then(function (t) { clearTimeout(timer); return t; })
+                .catch(function () { clearTimeout(timer); return ''; });
+        }
+        return new Promise(function (resolve) {
+            var settled = false;
+            var timer = null;
+            var finish = function (body) {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                resolve(typeof body === 'string' ? body : '');
+            };
+            timer = setTimeout(function () { finish(''); }, 8000);
+            try {
+                var p = Port.send({ cmd: 'genericFetch', url: href }, function (r) {
+                    finish(r && r.ok && typeof r.body === 'string' ? r.body : '');
+                });
+                if (p && typeof p.then === 'function') p.catch(function () { finish(''); });
+            } catch (e) { finish(''); }
+        });
+    }
+
+    // Cross-domain albums are only followed in the "all" mode: "current" is by
+    // definition the gallery of this page, so it never leaves the site.
+    function mdGenericLinkAllowed(href) {
+        try {
+            if (new URL(href).origin === location.origin) return true;
+        } catch (e) { return false; }
+        return PVI.mdAlbumMode === 'all';
+    }
+
     // NOTE: _getMediaExt removed (Audit N-09) — its result fed only the
     // `ext`/`priorityExt` task fields that the service worker never read.
 
@@ -6808,22 +6852,13 @@
         },
         genericPageImage: function (href, cb) {
             if (!mdGenericAlbumsOn() || typeof href !== 'string' || !/^https?:/i.test(href)) { cb(null); return; }
-            try { if (new URL(href).origin !== location.origin) { cb(null); return; } } catch (e) { cb(null); return; }
             var t0 = Date.now();
-            var ctl = new AbortController();
-            var timer = setTimeout(function () { try { ctl.abort(); } catch (e) { } }, 8000);
-            fetch(href, { credentials: 'include', signal: ctl.signal })
-                .then(function (r) { return r.text(); })
+            mdGenericPageText(href)
                 .then(function (html) {
-                    clearTimeout(timer);
+                    if (!html) { console.log('[generic-page]', { href: href, error: 'no-body', ms: Date.now() - t0 }); cb(null); return; }
                     var img = genericPageImageFromHtml(html, href);
                     console.log('[generic-page]', { href: href, img: String(img || '').slice(0, 140), ms: Date.now() - t0, bytes: html.length });
                     cb(img || null);
-                })
-                .catch(function (e) {
-                    clearTimeout(timer);
-                    console.log('[generic-page]', { href: href, error: String(e && e.message || e), ms: Date.now() - t0 });
-                    cb(null);
                 });
         },
         genericScanAlbum: function (el, cb) {
@@ -6838,7 +6873,7 @@
             var href = a.href || '';
             if (!/^https?:/i.test(href) || href === location.href) return false;
             if (/\.(?:jpe?g|png|gif|webp|avif|bmp|mp4|webm|mov|mkv)(?:[?#]|$)/i.test(href)) return false;
-            try { if (new URL(href).origin !== location.origin) return false; } catch (e) { return false; }
+            if (!mdGenericLinkAllowed(href)) return false;
             // Rules first: any site rule matching the linked page URL wins.
             var u = href.replace(/^https?:\/\//, '');
             for (var i = 0; i < cfg.sieve.length; i++) {
@@ -6867,12 +6902,8 @@
             if (PVI.downloadAllDiag) PVI.downloadAllDiag.genericPages = (PVI.downloadAllDiag.genericPages || 0) + 1;
             var t0 = Date.now();
             console.log('[generic-scan]', { href: href, start: true, used: PVI._genericScanUsed, capValue: cap });
-            var ctl = new AbortController();
-            var timer = setTimeout(function () { try { ctl.abort(); } catch (e) { } }, 8000);
-            fetch(href, { credentials: 'include', signal: ctl.signal })
-                .then(function (r) { return r.text(); })
+            mdGenericPageText(href)
                 .then(function (html) {
-                    clearTimeout(timer);
                     var album = genericAlbum(html, href);
                     console.log('[generic-scan]', { href: href, kind: album.kind, count: album.count, reason: album.reason, ms: Date.now() - t0, bytes: html.length });
                     if (!album || (album.kind !== 'media' && album.kind !== 'pages') || album.count < 2) { cb(null); return; }
@@ -6883,7 +6914,6 @@
                     cb({ key: href, items: items });
                 })
                 .catch(function (e) {
-                    clearTimeout(timer);
                     console.log('[generic-scan]', { href: href, error: String(e && e.message || e), ms: Date.now() - t0 });
                     cb(null);
                 });
@@ -6900,7 +6930,7 @@
             var href = a.href || '';
             if (!/^https?:/i.test(href) || href === location.href) return false;
             if (/\.(?:jpe?g|png|gif|webp|avif|bmp|mp4|webm|mov|mkv)(?:[?#]|$)/i.test(href)) return false;
-            try { if (new URL(href).origin !== location.origin) return false; } catch (e) { return false; }
+            if (!mdGenericLinkAllowed(href)) return false;
             // Rules first: any site rule that matches the linked page URL wins.
             var u = href.replace(/^https?:\/\//, '');
             for (var i = 0; i < cfg.sieve.length; i++) {
@@ -6934,12 +6964,8 @@
                 } catch (e) { PVI.reset(); }
             };
             console.log('[generic-album]', { href: href, start: true });
-            var ctl = new AbortController();
-            var timer = setTimeout(function () { try { ctl.abort(); } catch (e) { } }, 8000);
-            fetch(href, { credentials: 'include', signal: ctl.signal })
-                .then(function (r) { return r.text(); })
+            mdGenericPageText(href)
                 .then(function (html) {
-                    clearTimeout(timer);
                     delete PVI._genericPending[href];
                     if (PVI.TRG !== trg) { console.log('[generic-album]', { href: href, stale: true, ms: Date.now() - t0 }); return; }
                     var album = genericAlbum(html, href);
@@ -6963,7 +6989,6 @@
                     }, 1500);
                 })
                 .catch(function (e) {
-                    clearTimeout(timer);
                     delete PVI._genericPending[href];
                     console.log('[generic-album]', { href: href, error: String(e && e.message || e), ms: Date.now() - t0 });
                     fallback();

@@ -4773,6 +4773,34 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
 }
 console.log('md-unit-smoke: generic album resolver is opt-in and capped');
 
+// --- Generic albums: cross-domain pages are read by the worker ---------------
+// A thumbnail may link to another site; the content script cannot fetch it
+// (CORS), the worker can (host permissions). Cookieless by design, bounded in
+// time/size, http(s) only, and only the "all" mode may leave the site.
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const s = readNorm(tree, 'background/service.js');
+    assert.ok(/case 'genericFetch':/.test(s),
+        `GENERIC-X: ${tree} — the worker needs the genericFetch case`);
+    assert.ok(/function mdGenericFetch\(url\)/.test(s),
+        `GENERIC-X: ${tree} — the worker fetch helper is missing`);
+    assert.ok(/credentials: "omit"/.test(s),
+        `GENERIC-X: ${tree} — the worker fetch must stay cookieless`);
+    assert.ok(/MD_GENERIC_FETCH_MS = 8000/.test(s) && /MD_GENERIC_FETCH_MAX = 8 \* 1024 \* 1024/.test(s),
+        `GENERIC-X: ${tree} — the 8 s / 8 MB limits are missing`);
+    assert.ok(/\/\^https\?:\$\/\.test\(u\.protocol\)/.test(s),
+        `GENERIC-X: ${tree} — only http(s) targets are allowed`);
+    const c = readNorm(tree, 'content/content.js');
+    assert.ok(/function mdGenericPageText\(href\)/.test(c),
+        `GENERIC-X: ${tree} — the page-text helper is missing`);
+    assert.ok(/cmd: 'genericFetch'/.test(c),
+        `GENERIC-X: ${tree} — the content must ask the worker for a cross-domain page`);
+    assert.ok(/function mdGenericLinkAllowed\(href\)/.test(c) && /PVI\.mdAlbumMode === 'all'/.test(c),
+        `GENERIC-X: ${tree} — only the "all" mode may follow a cross-domain link`);
+    assert.ok(!/new URL\(href\)\.origin !== location\.origin\) return false/.test(c),
+        `GENERIC-X: ${tree} — the old same-origin gate must be gone`);
+}
+console.log('md-unit-smoke: generic albums read cross-domain pages through the worker');
+
 // --- Walk pacing: answers that only push or skip must not idle the walk ------
 // Why: the owner saw "Scanning ... 400/705" race for a few seconds and then
 // crawl. Measured on a rule34 listing (431 walk items): 317 null answers at
