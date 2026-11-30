@@ -6913,9 +6913,10 @@
                     trg.IMGS_album = href;
                     trg.IMGS_c_resolved = PVI.stack[href][1] && PVI.stack[href][1][0];
                     PVI.create();
-                    PVI.album(1);
+                    // "1" = ABSOLUTE item 1; a number would be a +1 delta in PVI.album().
+                    PVI.album("1");
                     PVI.show();
-                    console.log('[generic-album]', { href: href, cached: true, items: PVI.stack[href].length - 1, img: String((PVI.IMG && (PVI.IMG.currentSrc || PVI.IMG.src)) || '').slice(0, 140) });
+                    console.log('[generic-album]', { href: href, cached: true, items: PVI.stack[href].length - 1, idx: PVI.stack[href][0], img: String((PVI.IMG && (PVI.IMG.currentSrc || PVI.IMG.src)) || '').slice(0, 140) });
                 }, 120);
                 return false;
             }
@@ -6953,11 +6954,12 @@
                     trg.IMGS_c_resolved = items[0][0];
                     PVI.TRG = trg;
                     PVI.create();
-                    PVI.album(1);
+                    // "1" = ABSOLUTE item 1; a number would be a +1 delta in PVI.album().
+                    PVI.album("1");
                     PVI.show();
                     setTimeout(function () {
                         var d = PVI.DIV;
-                        console.log('[generic-album]', { href: href, shown: true, img: String((PVI.IMG && (PVI.IMG.currentSrc || PVI.IMG.src)) || '').slice(0, 140), state: PVI.state, display: d && d.style.display, w: d && d.getBoundingClientRect ? Math.round(d.getBoundingClientRect().width) : null, idx: PVI.stack[href] && PVI.stack[href][0] });
+                        console.log('[generic-album]', { href: href, shown: true, img: String((PVI.IMG && (PVI.IMG.currentSrc || PVI.IMG.src)) || '').slice(0, 140), first: PVI.stack[href] && PVI.stack[href][1] && PVI.stack[href][1][0], state: PVI.state, display: d && d.style.display, w: d && d.getBoundingClientRect ? Math.round(d.getBoundingClientRect().width) : null, idx: PVI.stack[href] && PVI.stack[href][0] });
                     }, 1500);
                 })
                 .catch(function (e) {
