@@ -960,10 +960,18 @@ section.warning {
 }
 
 /* Album handling: a full-width block (not .prow: its right-hand span is
-   floated/narrow, which squeezed the options into a column). */
+   floated/narrow, which squeezed the options into a column).
+   Width:0 + min-width:100% is the same contract as .prow > span.da-hint:
+   the section is sized to max-content, so an unconstrained block of hint
+   text contributes its whole line and stretches the page (711 -> 1140),
+   pushing Save/version off-screen. Zero intrinsic width keeps the row at
+   the width the other rows give; min-width then fills it and the text wraps. */
 .album-mode-row {
     display: block;
-    margin: 10px 6px;
+    box-sizing: border-box;
+    width: 0;
+    min-width: 100%;
+    margin: 10px 0;
     padding: 2px 6px;
     border-radius: 4px;
 }
