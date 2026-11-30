@@ -149,8 +149,6 @@ hr {
     box-shadow: 2px 2px 2px #aaa;
     padding: 0 5px 12px 8px;
     position: fixed;
-    right: 0;
-    left: auto;
     text-align: center;
     top: 0;
 }
