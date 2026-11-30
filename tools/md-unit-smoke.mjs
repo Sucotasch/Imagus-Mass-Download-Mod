@@ -1458,9 +1458,8 @@ return { mdDnrRequestFor: mdDnrRequestFor, mdRuleIdForHost: mdRuleIdForHost, hos
         // 2026-11-05 (#17-C): the tile moved to the outcome ledger (items, not
         // transitions — a retried item is counted once). The invariant the cap
         // cannot falsify it is KEPT: mdPhaseTick reads the ledger counter, and
-        // updateGlobalStats no longer writes the tile. 2026-11-30: the ledger's
-        // distinct-file figure (savedFiles) when present, `completed` otherwise.
-        assert.ok(/statsDownloadedEl\.textContent = Number\(out\.savedFiles != null \? out\.savedFiles : out\.completed\) \|\| 0/.test(cutFnBalanced(tab, 'mdPhaseTick'))
+        // updateGlobalStats no longer writes the tile.
+        assert.ok(/statsDownloadedEl\.textContent = Number\(out\.completed\) \|\| 0/.test(cutFnBalanced(tab, 'mdPhaseTick'))
             && !/statsDownloadedEl\.textContent = stats\.downloaded/.test(cutFnBalanced(tab, 'updateGlobalStats')),
             `ROWS: ${tree} — the Downloaded tile must be fed by the outcome ledger (the cap cannot falsify it)`);
         const tabHtml = readNorm(tree, 'options/download-progress.html');
@@ -4808,26 +4807,6 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         `RESOLVE-FALLBACK: ${tree} — the walk must not retry a rate-limited page`);
 }
 console.log('md-unit-smoke: resolve fallback (403 via tab), 429 guard and body memo');
-
-// --- The visible "Downloaded" count is distinct FILES, not rows ---------------
-// Owner (2026-11-30): 69 completed rows, 65 files on disk — two renditions of
-// one picture (…jpg / …png) or a retried row inflated the count. The ledger
-// still counts items; `savedFiles` counts the names Chrome actually wrote.
-for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
-    const core = readNorm(tree, 'mass-download/service-core.js');
-    assert.ok(/var mdSavedFileNames = new Set\(\)/.test(core) && /mdSavedFileNames\.clear\(\)/.test(core),
-        `SAVED-FILES: ${tree} — a per-session set of written file names`);
-    assert.ok(/status === 'completed' && task/.test(core) && /mdSavedFileNames\.add\(savedName\)/.test(core),
-        `SAVED-FILES: ${tree} — a completed row adds its written name once`);
-    assert.ok(/savedFiles: mdSavedFileNames\.size/.test(core),
-        `SAVED-FILES: ${tree} — the compact payload and summary expose savedFiles`);
-    const ui = readNorm(tree, 'options/download-progress.js');
-    assert.ok(/out\.savedFiles != null \? out\.savedFiles : out\.completed/.test(ui),
-        `SAVED-FILES: ${tree} — the Downloaded tile uses savedFiles`);
-    assert.ok(/savedFiles=' \+ \(stats\.savedFiles/.test(ui),
-        `SAVED-FILES: ${tree} — the Saved Log prints savedFiles`);
-}
-console.log('md-unit-smoke: "Downloaded" counts distinct saved files');
 console.log('md-unit-smoke: album expansion mode predicate holds');
 
 // --- Album expansion is its own phase; the mode is one live pref ------------

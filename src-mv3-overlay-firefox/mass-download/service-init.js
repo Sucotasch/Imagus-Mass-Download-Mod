@@ -57,7 +57,7 @@ var downloadProgress = Object.create(null); // BT-08: null-prototype (keys are U
 // Audit BUG-08: `prefiltered` = DOM pre-filter rejects (content side),
 // `skipped` = size/type rejects (SW side). They were previously conflated
 // in one `filtered` counter.
-var downloadStats = { found: 0, prefiltered: 0, skipped: 0, downloaded: 0, savedFiles: 0 };
+var downloadStats = { found: 0, prefiltered: 0, skipped: 0, downloaded: 0 };
 // Terminal-outcome ledger (2026-09-14). The row table is capped and evicted
 // (mdEvictOldestRows), so "how many files did this run deliver / lose" cannot be
 // read off it: the live log 2026-09-14 07:35 kept 185 downloaded but showed only

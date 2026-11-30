@@ -525,10 +525,7 @@
         // all 404'd is ONE failure — and the walk can produce items the grid has
         // no preview for — so the failure number legitimately exceeds the
         // preview count and must not read as "nothing was downloaded".
-        // 2026-11-30: `savedFiles` is the distinct-file count (two renditions of
-        // one picture are one file); fall back to `completed` for old payloads.
-        const saved = summary.savedFiles != null ? n(summary.savedFiles) : n(summary.completed);
-        const parts = ['Downloaded ' + saved + ' file(s)'];
+        const parts = ['Downloaded ' + n(summary.completed) + ' file(s)'];
         if (n(summary.failed)) parts.push(n(summary.failed) + ' item(s) failed');
         if (n(summary.skipped)) parts.push(n(summary.skipped) + ' item(s) skipped');
         if (n(summary.canceled)) parts.push(n(summary.canceled) + ' item(s) canceled');
@@ -605,7 +602,7 @@
             if (chrome.runtime.lastError || !resp || !resp.phase) return;
             const out = resp.outcomes || {};
             const pd = resp.pending || {};
-            if (statsDownloadedEl) statsDownloadedEl.textContent = Number(out.savedFiles != null ? out.savedFiles : out.completed) || 0;
+            if (statsDownloadedEl) statsDownloadedEl.textContent = Number(out.completed) || 0;
             if (statsFailedLedgerEl) statsFailedLedgerEl.textContent = Number(out.failed) || 0;
             if (statsActiveEl) statsActiveEl.textContent =
                 (Number(pd.downloading) || 0) + (Number(pd.retries) || 0);
@@ -1024,8 +1021,7 @@
         lines.push('Stats (scan totals, live counters): elements=' + (stats.found || 0)
             + ' prefiltered=' + (stats.prefiltered || 0)
             + ' skipped=' + (stats.skipped || 0)
-            + ' downloaded=' + (stats.downloaded || 0)
-            + ' savedFiles=' + (stats.savedFiles != null ? stats.savedFiles : '-'));
+            + ' downloaded=' + (stats.downloaded || 0));
         lines.push(...mdPendingLogLines(data.pending));
         lines.push('Rows in this log: ' + items.length + ' of the scan\'s own rows'
             + ' (list capped at da.maxProgressRecords=' + maxProgressRecords
