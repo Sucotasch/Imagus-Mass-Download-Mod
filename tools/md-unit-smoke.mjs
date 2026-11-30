@@ -4766,6 +4766,10 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         `GENERIC: ${tree} — the walk must ask the generic resolver before find()`);
     assert.ok(/mdGenericStatusSuffix\(\)/.test(c),
         `GENERIC: ${tree} — the scan status must show the generic counter/cap`);
+    assert.ok(/album\.kind === 'pages'/.test(c) && /const aPage = Array\.isArray\(aItem\)/.test(c),
+        `GENERIC: ${tree} — page galleries must become lazy walk steps, not downloads`);
+    assert.ok(/genericPageImage: function/.test(c) && /function genericPageImageFromHtml/.test(c),
+        `GENERIC: ${tree} — a lazy page must resolve its full image without a site rule`);
 }
 console.log('md-unit-smoke: generic album resolver is opt-in and capped');
 
