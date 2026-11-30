@@ -9,6 +9,20 @@ TL;DR: This is a deeply modified version of the **Imagus** extension, rebuilt fo
 
 > **Note:** The `mv3-version` branch is the current development line for the Manifest V3 overlay, rebuilt on top of Imagus Reborn to comply with Google Chrome's latest security and performance requirements.
 
+## What's new in v2026.12.01.1
+
+Everything below landed since **v2026.11.05.1**; the full list is in the GitHub release notes.
+
+- **Upstream v2026.11.14 port:** image copy action + popup message box, grant-toggle fix, sieve editor dragging and `!`/regex search, hotkey/FZ fixes, hovered-video pause, caption wrap state, download-domain substitution / custom filenames, locale updates.
+- **Issue #18:** one banner writer with live counters from scan start, the progress tab shows only Downloaded / In progress / Failed, and the sieve export is an explicit checkbox.
+- **Album handling in the mass scan:** *Visible only* / *Visible + this gallery* / *All galleries on the page*. Hover albums and Gallery Save stay complete; the setting affects the mass scan only.
+- **Mass-scan reliability:** a 200 ms retry for an empty page-link answer, no fixed pauses on answers that do no work, the resolver sends immediately during a scan, 403 retried through the initiating tab, 429/503 marked rate-limited (not retried as a burst), page bodies memoized.
+- **Honest counters:** an HTML login/error page saved as `.htm` is no longer adopted as a downloaded file; the completed count matches files on disk.
+- **Status panel:** a panel belongs to the session that created it (no stale fade, no terminal answer from the previous session).
+- **Bulk album quality:** album/Grid Save always take the best rendition, with the other rendition as the download fallback.
+- **Firefox:** the mirrored tree is code-identical except the three canonical files; live Firefox checks are listed below.
+
+
 ## Key Features
 Core:
 Enlarges thumbnails and shows images/videos when hovering over links.
@@ -17,6 +31,7 @@ Enlarges thumbnails and shows images/videos when hovering over links.
 
 Mod:
 - **Advanced Mass Download:** A completely redesigned two-phase algorithm scans the page, validates URLs in the background, and uses heuristics to find the best quality media, ensuring more accurate and reliable downloads.
+- **Album handling:** the mass scan can save only the visible items, the visible items plus every page of the gallery you are in, or every gallery reachable from the page. Choose it in **Options → Download All → Album handling** or the popup's **Albums** selector.
 - **Gallery Save:** Open Imagus' gallery grid, tick items with checkboxes, and save them all — cells carry proven full-size URLs; links without a preview yet are resolved through the engine automatically.
 - **Copy URL Button (C):** The hover-popup toolbar has a **C** button (upstream 9.6): one click copies the current media URL, a double click copies the whole album as clean URLs (one per line, no `data:` URIs). The classic **Ctrl+C** double-press still copies the hovered item's *title text* — unlike upstream, this behavior was deliberately kept (upstream users filed [issue #144](https://github.com/hababr/Imagus-Reborn/issues/144) after losing it).
 - **Quick Start Hotkey:** Press `Ctrl+Q` to instantly start the mass download process on the current page.
@@ -25,10 +40,10 @@ Mod:
   - **Pre-scan Filtering:** In-page filtering of invisible elements and elements matching stop-words *before* the main scan, significantly improving performance on large pages.
   - **Stop-Words:** Configure a list of keywords in the settings to exclude links containing them (e.g., "avatar", "profile").
   - **Filter by Type & Size:** Automatically skips common UI image types and checks file sizes before downloading to avoid tiny images or videos. These values are configurable.
-- **Hotlink Protection (Referer-Retry):** When a CDN rejects the download with 403/404 (rule34/e-hentai class of sites), the URL is retried through a page-context fetch that sends the site's cookies + Referer.
+- **Hotlink Protection (Referer-Retry):** when a CDN rejects the resolution/download with 403, the worker asks the initiating tab for the same page (same-origin, cookies + Referer); 429/503 answers are marked rate-limited and are not retried as a burst.
 - **Operation Control:** The download process can be fully canceled at any time. Failed or canceled downloads can be retried individually from the progress page.
 - **Download Diagnostics:** The progress tab can export a text log of every item (content type, file size, HTTP status, filter method, HD flag, source) along with session statistics and active settings — useful for debugging blocked or skipped downloads.
-- **Firefox build:** a mirrored `src-mv3-overlay-firefox` tree ships the same feature set for Firefox 136+ (see installation below). Firefox support is real only from **v2026.8.20.9** — earlier overlay releases shipped a background that died on load, so the extension did nothing there. Current release: **v2026.10.28.1** (upstream v2026.10.25 port: full caption on hover, copy-caption button and hotkey, video re-hover fix, rebindable pause).
+- **Firefox build:** a mirrored `src-mv3-overlay-firefox` tree ships the same feature set for Firefox 136+ (see installation below). Firefox support is real only from **v2026.8.20.9** — earlier overlay releases shipped a background that died on load, so the extension did nothing there. Current release: **v2026.12.01.1** (upstream v2026.11.14 port, album handling, honest counters and the panel/session fixes).
 
 ## 🛠 Installation (Developer Mode)
 
@@ -113,11 +128,12 @@ This community-driven modification focuses on feature expansion and long-term co
 | Feature | Description |
 |---------|-------------|
 | **Two-Phase Download Algorithm** | Scans page → Validates URLs → Selects best quality → Downloads |
+| **Album Handling** | Visible only / visible + the open gallery's pages / every gallery reachable from the page (mass scan only) |
 | **Gallery Save** | Checkboxes in the gallery grid: tick items and save them all at once |
 | **Quick Start Hotkey** | `Ctrl+Q` instantly starts mass download on current page |
 | **Persistent Progress UI** | Dedicated tab shows real-time download statistics |
 | **Pre-download Filtering** | Filter by type, size, stop-words before downloading |
-| **Hotlink Protection** | 403/404 URLs retried via page-context fetch (site cookies + Referer) |
+| **Hotlink Protection** | 403 resolution retried through the initiating tab; 429/503 is rate-limited, not retried as a burst |
 | **Circuit Breaker Protection** | Auto-disables validation on high failure rates (>70%) |
 | **Operation Control** | Cancel, retry failed downloads individually |
 
@@ -327,6 +343,7 @@ git checkout mv3-version
 | Stop Words | ad, banner, icon, logo, avatar, profile, user | Exclude URLs containing these |
 | Download Unknown Types | true | Download files with unknown MIME type |
 | Resolution Timeout | 8 s | Max time to resolve a sieve rule |
+| Album Handling | Visible + this gallery | Mass-scan album scope: `visible`, `current` (the open gallery's pages), `all` (every gallery reachable from the page) |
 | Show Progress Tab | true | Auto-open progress tab on scan start |
 | Max Progress Records | 100 | Limit entries in download history |
 
@@ -342,6 +359,7 @@ These values live under the `"da"` key in `data/defaults.json`:
     "excludedKeywords": "ad, banner, icon, logo, avatar, profile, user",
     "downloadOnUnknown": true,
     "resolutionTimeout": 8,
+    "albumMode": "current",
     "showProgressTab": true,
     "maxProgressRecords": 100
 }
@@ -809,6 +827,7 @@ git checkout mv3-version
     "excludedKeywords": "ad, banner, icon, logo, avatar, profile, user",
     "downloadOnUnknown": true,
     "resolutionTimeout": 8,
+    "albumMode": "current",
     "showProgressTab": true,
     "maxProgressRecords": 100
 }
