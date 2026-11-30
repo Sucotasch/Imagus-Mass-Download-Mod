@@ -574,5 +574,5 @@ FF-эквиваленты рабочей нагрузки (Pagetual usermonkey, 
 FF-прогон — отдельная задача после релиза (загрузить `src-mv3-overlay-firefox`, выдать
 `userScripts`, hover → Ctrl+Q → progress → файлы → Cancel → приватное окно → Browser Console).
 
-Не проверено в этом релизе: живой Firefox, G19 (тост после закрытия попапа), `kind: pages` и
-JS-галереи в generic-режиме. G18 single save подтверждён владельцем вручную.
+Не проверено в этом релизе: живой Firefox, `kind: pages` и JS-галереи в generic-режиме.
+G18 (single save) и G19 (тост после закрытия попапа) подтверждены владельцем вручную.

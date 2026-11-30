@@ -20,7 +20,7 @@ Everything below landed since **v2026.11.05.1**; the full list is in the GitHub 
 - **Honest counters:** an HTML login/error page saved as `.htm` is no longer adopted as a downloaded file; the completed count matches files on disk.
 - **Status panel:** a panel belongs to the session that created it (no stale fade, no terminal answer from the previous session).
 - **Bulk album quality:** album/Grid Save always take the best rendition, with the other rendition as the download fallback.
-- **Firefox:** the mirrored tree is code-identical except the three canonical files; live Firefox checks are listed below.
+- **Firefox:** the mirrored tree is code-identical except the three canonical files; a live Firefox run is still pending (see `Docs/DEV_GUIDE.md` §12.4).
 
 
 ## Key Features
