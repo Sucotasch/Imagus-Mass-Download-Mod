@@ -729,19 +729,19 @@
 		"message": "Visible only"
 	},
 	"DA_ALBUM_MODE_VISIBLE_HINT": {
-		"message": "Scans only the visible elements on this page. Albums are not expanded."
+		"message": "Only the items visible on this page. Albums are not expanded."
 	},
 	"DA_ALBUM_MODE_CURRENT": {
-		"message": "Current gallery"
+		"message": "Visible + this gallery"
 	},
 	"DA_ALBUM_MODE_CURRENT_HINT": {
-		"message": "Scans the album of the gallery you are viewing, all its pages. Links to other galleries (front page, listings) are ignored."
+		"message": "The same, plus every page (pagination) of the gallery you are in. Galleries linked from the page are not touched."
 	},
 	"DA_ALBUM_MODE_ALL": {
-		"message": "All albums on this page"
+		"message": "All galleries on the page"
 	},
 	"DA_ALBUM_MODE_ALL_HINT": {
-		"message": "Scans every album on the page, including other galleries and scroll-loaded pages. Can take long; stop the scan anytime."
+		"message": "Every gallery reachable from the page — the one you are in, linked and scroll-loaded ones — with all their pages. The most expensive mode; the scan can be stopped."
 	},
 	"DA_ALBUM_MODE_NOTE": {
 		"message": "Hover albums and Gallery Save always use the full album; this setting affects the mass scan only."

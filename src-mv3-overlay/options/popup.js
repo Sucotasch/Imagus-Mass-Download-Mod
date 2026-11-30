@@ -18,9 +18,9 @@ document.addEventListener('DOMContentLoaded', function () {
         all: 'DA_ALBUM_MODE_ALL_HINT'
     };
     const hintFallback = {
-        visible: 'Scans only the visible elements on this page. Albums are not expanded.',
-        current: 'Scans the album of the gallery you are viewing, all its pages. Other galleries on the page are ignored.',
-        all: 'Scans every album on the page, including other galleries. Can take long; stop it anytime.'
+        visible: 'Only the items visible on this page. Albums are not expanded.',
+        current: 'The same, plus every page (pagination) of the gallery you are in. Galleries linked from the page are not touched.',
+        all: 'Every gallery reachable from the page — the one you are in, linked and scroll-loaded ones — with all their pages. The most expensive mode; the scan can be stopped.'
     };
     const setHint = function (mode) {
         if (albumHint) albumHint.textContent = t(hintKeys[mode] || hintKeys.current, hintFallback[mode] || hintFallback.current);
@@ -38,8 +38,8 @@ document.addEventListener('DOMContentLoaded', function () {
     if (label) label.textContent = t('DA_ALBUM_MODE_SHORT', 'Albums');
     const optText = {
         visible: t('DA_ALBUM_MODE_VISIBLE', 'Visible only'),
-        current: t('DA_ALBUM_MODE_CURRENT', 'Current gallery'),
-        all: t('DA_ALBUM_MODE_ALL', 'All albums on this page')
+        current: t('DA_ALBUM_MODE_CURRENT', 'Visible + this gallery'),
+        all: t('DA_ALBUM_MODE_ALL', 'All galleries on the page')
     };
     if (albumMode) {
         for (const opt of albumMode.options) if (optText[opt.value]) opt.textContent = optText[opt.value];
