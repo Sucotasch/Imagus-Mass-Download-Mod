@@ -179,7 +179,11 @@ body > form > section {
     position: relative;
     overflow: visible !important;
     width: max-content;
-    min-width: 700px;
+    /* Every tab used to size itself to max-content, so the page and the
+       side panel jumped on each switch (700..832 px here). Filters is the
+       widest tab at 832; a shared floor keeps all tabs the same width while
+       still letting a longer locale grow a tab instead of clipping it. */
+    min-width: 832px;
     padding: 12px 8px 16px 16px;
     background-color: inherit;
 }
@@ -782,9 +786,6 @@ textarea.expanded {
     position: absolute;
     top: 0;
     width: 100%;
-}
-#grants_sec {
-    min-width: 720px;
 }
 .grants {
     box-sizing: border-box;
