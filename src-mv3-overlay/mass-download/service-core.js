@@ -493,9 +493,16 @@ function resetMassDownloadSession() {
     // first session reset (the declaration in service-init.js would be moot).
     const preserved = Object.create(null);
     for (const url in downloadProgress) {
-        const s = downloadProgress[url].status;
+        const entry = downloadProgress[url];
+        const s = entry.status;
+        // A 'completed' row whose file was an HTML page is not history, it is a
+        // miscount: keeping it would carry 69 completed rows over 65 files into
+        // the next scan. (The completion path deletes the .htm; the row that
+        // adoption/snapshot restore made of it is what this keeps out.)
+        if (s === 'completed' && entry.task
+            && mdHtmlEntry({ mime: entry.task.contentType, name: entry.task._recordedName })) continue;
         if (s === 'completed' || s === 'skipped') {
-            preserved[url] = downloadProgress[url];
+            preserved[url] = entry;
         }
     }
     downloadProgress = preserved;
@@ -1698,12 +1705,45 @@ function mdApplySnapshot(snap) {
 
     // Row table first: the tasks are pushed through the normal pipeline below,
     // which overwrites each row's status as it picks the item up.
+    //
+    // Can the restored 'completed' total be assumed to count every completed row
+    // here? The ledger is uncapped and the rows are not, so normally yes (the total
+    // is >= the rows). It is smaller only when some rows were PRESERVED from an
+    // earlier scan in the same worker: mdResetOutcomes zeroed the ledger, so those
+    // rows were never counted by this generation. That distinction matters below,
+    // where an HTML row has to leave the completed bucket.
+    const completedRowsInSnap = rows.reduce(function (n, r) {
+        return n + (r && r.status === 'completed' ? 1 : 0);
+    }, 0);
+    const completedCovered = (Number(snap.outcomes && snap.outcomes.completed) || 0) >= completedRowsInSnap;
     rows.forEach(function (row) {
         if (!row || typeof row.url !== 'string' || !row.url) return;
         const src = row.task || null;
         const task = mdTaskFromSnapshot(src);
         let status = row.status || 'pending';
         let error = row.error || null;
+        let progress = row.progress || 0;
+        // A completed row whose task is an HTML page is not a delivered item. The
+        // snapshot-adopt path before 2026-11-30 could restore one as completed (the
+        // browser had saved a login/error page); its record and its ledger bucket
+        // must not survive the restart as a success. Restore it as failed, drop the
+        // page if it is still on disk, and move the ledger's completed count with
+        // it — the snapshot's own totals still include this row.
+        const htmlRow = status === 'completed' && task
+            && mdHtmlEntry({ mime: task.contentType, name: task.filename });
+        if (htmlRow) {
+            status = 'failed';
+            error = 'Server returned HTML page';
+            progress = 0;
+            if (row.downloadId != null) mdRemoveFileThenErase(row.downloadId);
+            if (completedCovered) {
+                if (mdSessionOutcomes.completed > 0) mdSessionOutcomes.completed--;
+                mdSessionOutcomes.failed++;
+                // The transition counter restored from the snapshot counted this
+                // write too; it was a page, not a file.
+                if (downloadStats.downloaded > 0) downloadStats.downloaded--;
+            }
+        }
         const nonTerminal = status === 'scanning' || status === 'pending' || status === 'downloading';
         if (nonTerminal) {
             if (status === 'downloading' && row.downloadId != null && task && !seenIds.has(row.downloadId)) {
@@ -1730,7 +1770,7 @@ function mdApplySnapshot(snap) {
         downloadProgress[row.url] = {
             url: row.url,
             status: status,
-            progress: row.progress || 0,
+            progress: progress,
             error: error,
             downloadId: row.downloadId != null ? row.downloadId : null,
             task: task,
@@ -1741,8 +1781,10 @@ function mdApplySnapshot(snap) {
         // ALREADY terminal in the snapshot was counted by the interrupted
         // generation (snap.outcomes) — only the map is seeded. A row this very
         // restore just failed (a volatile task dropped here) was never counted,
-        // so it is counted now.
-        if (MD_TERMINAL_STATUSES[status]) {
+        // so it is counted now. An HTML row the snapshot's totals did NOT count
+        // (see completedCovered) is left out of the map for the same reason: a
+        // bucket for it would move a count it never had.
+        if (MD_TERMINAL_STATUSES[status] && !(htmlRow && !completedCovered)) {
             if (MD_TERMINAL_STATUSES[row.status]) mdOutcomeByUrl.set(row.url, status);
             else mdNoteOutcome(row.url, status);
         }
@@ -1795,6 +1837,22 @@ function mdApplySnapshot(snap) {
                 return;
             }
             if (found.state === 'complete') {
+                // Chrome finished this download while the previous worker was dead.
+                // If the server answered with an HTML page (login / Cloudflare /
+                // error), the .htm on disk is not the item: clean it up and let the
+                // chain continue, exactly as the live completion path does. Without
+                // this, the restore itself invented a 'completed' row for a file
+                // that never was the picture (2026-11-30: 69 completed rows vs 65
+                // files on disk, the extra ones all text/html).
+                if (mdHtmlEntry({ mime: found.mime, name: mdBasename(found.filename) })) {
+                    mdRemoveFileThenErase(item.downloadId);
+                    if (!advanceToNextCandidate(item.task, 'HTML page')) {
+                        updateDownloadProgress(item.task.url, 'failed', 0,
+                            mdItemFailedText(item.task, 'Server returned HTML page'), item.downloadId, item.task);
+                    }
+                    releaseDownloadSlot(item.task);
+                    return;
+                }
                 if (found.mime) item.task.contentType = found.mime;
                 if (found.fileSize) item.task.fileSize = found.fileSize;
                 updateDownloadProgress(item.task.url, 'completed', 100, null, item.downloadId, item.task);
@@ -3636,11 +3694,15 @@ function mdFindAlreadyWritten(task, index) {
     }
     for (let i = 0; i < urls.length; i++) {
         const key = mdWrittenUrlKey(urls[i]);
-        if (key && index.byUrl.has(key)) return index.byUrl.get(key);
+        const byUrl = key ? index.byUrl.get(key) : null;
+        // An HTML record is a saved login/error page, not the item: keep looking at
+        // the other candidates instead of letting it satisfy the task.
+        if (byUrl && !mdHtmlEntry(byUrl)) return byUrl;
     }
     const name = mdTargetName(task);
     if (name && index.byName.has(name)) {
         const byName = index.byName.get(name);
+        if (mdHtmlEntry(byName)) return null;
         // Name identity is WEAKER than URL identity: two hosts can serve different
         // files under one human name ('banner.png'), and adopting the wrong one
         // would be worse than the duplicate this check prevents. So the name is
@@ -3664,6 +3726,19 @@ function mdBlobEntry(entry) {
 // as mediaHashKey(), which the dedup sets already trust as file identity.
 function mdHashShapedName(name) {
     return /^[0-9a-f]{16,}\.[a-z0-9]{1,8}$/.test(String(name || '').toLowerCase());
+}
+
+// A download record that is an HTML page, not media: the browser saved a login /
+// Cloudflare / error page (Chrome renames it to .htm) and the completion path
+// removed the file — but its history record can still be adopted later. It must
+// never satisfy an image task (2026-11-30: 69 completed rows vs 65 files on disk,
+// the difference being exactly such text/html rows).
+function mdHtmlEntry(entry) {
+    if (!entry) return false;
+    const mime = String(entry.mime || '').toLowerCase();
+    const name = String(entry.name || entry.filename || '').toLowerCase();
+    return mime.indexOf('text/html') === 0 || mime.indexOf('application/xhtml+xml') === 0
+        || /\.html?$/.test(name);
 }
 
 // One query per run, cached, and never more often than MD_WRITTEN_INDEX_MS. The

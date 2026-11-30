@@ -1506,8 +1506,8 @@ return { mdDnrRequestFor: mdDnrRequestFor, mdRuleIdForHost: mdRuleIdForHost, hos
             `SUPERSEDE: ${tree} — the filter-phase requeue must mark the rejected candidate too`);
         assert.ok(!/trying alternate URL/.test(coreCode),
             `SUPERSEDE REGRESSION: ${tree} — no row may claim "trying alternate URL": at the chain's end nothing is retried`);
-        assert.ok((coreCode.match(/mdItemFailedText\(/g) || []).length === 11,
-            `SUPERSEDE: ${tree} — all 10 exhausted-chain sites + the definition must use mdItemFailedText`);
+        assert.ok((coreCode.match(/mdItemFailedText\(/g) || []).length === 12,
+            `SUPERSEDE: ${tree} — all 11 exhausted-chain sites + the definition must use mdItemFailedText`);
         assert.ok(/all ' \+ n \+ ' candidate URLs failed/.test(cutFnFrom(core, 'mdItemFailedText')),
             `SUPERSEDE: ${tree} — the terminal row must say how many candidates died`);
         // 2026-09-21 (owner report): "all 9 candidate URLs failed" was read as nine
@@ -3063,6 +3063,7 @@ return { iterations: iterations, isRestored: mdIsRestoredTask, keys: mdRestoredK
             + '\n' + cutFnSource(core, 'mdWrittenUrlKey')
             + '\n' + cutFnSource(core, 'mdBlobEntry')
             + '\n' + cutFnSource(core, 'mdHashShapedName')
+            + '\n' + cutFnSource(core, 'mdHtmlEntry')
             + '\n' + cutFnSource(core, 'mdBasename');
         const matcher = new Function('deriveFilename', `${matchSrc}; return { find: mdFindAlreadyWritten, name: mdTargetName, key: mdWrittenUrlKey };`)(
             () => '');
@@ -3121,6 +3122,17 @@ return { iterations: iterations, isRestored: mdIsRestoredTask, keys: mdRestoredK
             `DUP-2: ${tree} — another item's file must not be adopted`);
         assert.strictEqual(matcher.find({ url: 'not a url' }, idx([entry({ url: A })])), null,
             `DUP-2: ${tree} — an unparsable URL must be a miss, not a crash`);
+        // (f) 2026-11-30 — an HTML record is not a file of the item. Chrome saved a
+        // login/Cloudflare page under this URL; adopting it is how the run reported
+        // 69 completed rows over 65 files on disk.
+        assert.strictEqual(matcher.find({ url: A }, idx([entry({ url: A, mime: 'text/html' })])), null,
+            `ACCT: ${tree} — an HTML download record must never satisfy the item`);
+        assert.strictEqual(matcher.find({ url: A, filename: 'abc123def456abc123def456abc123de.png' },
+            idx([entry({ url: 'blob:x', name: 'abc123def456abc123def456abc123de.png', mime: 'text/html' })])), null,
+            `ACCT: ${tree} — nor may a hash-shaped HTML record be adopted by name`);
+        assert.strictEqual(matcher.find({ url: A, _candidates: [{ url: SAMPLE }] },
+            idx([entry({ url: A, mime: 'text/html' }), entry({ url: SAMPLE })])).id, 7,
+            `ACCT: ${tree} — an HTML candidate must not stop the chain from adopting a real file of the same item`);
 
         copies[tree] = helper;
         guards[tree] = cutFnSource(core, 'mdHistoryGuard');

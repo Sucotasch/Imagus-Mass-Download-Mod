@@ -2005,6 +2005,51 @@ Verified with the same restart scenario: the panel now stays from "Filtering" to
 60 file(s)" and only fades 5 s after the terminal line (the intended behavior), 60 files, 0 failed.
 Locked in md-unit-smoke (PANEL).
 
+## 2026-11-30 — the counter lied because HTML rows were adopted (fixed; .htm writes deferred)
+
+Owner's report: "Downloaded 69" over 65 files. The folder/log reconciliation
+(`.unlazy/match-folders-logs.mjs`, stem match so `name.jpg`/`name.png` of one file are comparable)
+found the difference exactly:
+
+| run | files | completed rows | text/html rows | matched images |
+|---|---|---|---|---|
+| OLD | 67 | 69 | 3 (`restored: yes`, `browser wrote … .htm`) | 66 + 1 extra `18d2fc….jpg` |
+| NEW | 65 | 69 | 4 (2 restored `.htm` + 2 restored completed) | 65 |
+
+The completion path already deleted the `.htm`; the lie came from restore/adoption resurrecting its
+download record as `completed`:
+
+1. snapshot adoption of a download Chrome finished while the worker was dead — `mime: text/html` was
+   accepted as complete;
+2. a snapshot row already `completed` with `task.contentType = text/html` restored verbatim, and its
+   bucket stayed in `snap.outcomes.completed`;
+3. `mdFindAlreadyWritten` accepted a history entry whose MIME is HTML (both adopt paths use it);
+4. `resetMassDownloadSession` preserved a completed-HTML row into the next scan's history.
+
+Fixed with one predicate `mdHtmlEntry` (`text/html`, `application/xhtml+xml`, `.htm/.html` name):
+adoption rejects it (the candidate chain keeps looking), the snapshot-adopt path removes the file,
+erases the record and advances/fails, a restored completed-HTML row becomes failed and the ledger's
+completed count is moved to failed (only when the snapshot's total actually covered that row — a row
+preserved from an earlier scan was never in the ledger and must not borrow a count), and reset does
+not preserve such rows. No download-path behaviour changed: HTML still advances to the next candidate.
+
+Live proof on the real worker (`.unlazy/html-accounting-live.mjs`, profile `cft-md`): a completed
+`text/html` download is not adopted and its file/history record are removed; the written-file index
+returns no match for an existing HTML record; a restored completed-HTML row comes out failed with
+ledger `completed:1, failed:1`; a new session keeps a completed image and a skipped row but drops the
+HTML row. `md-unit-smoke` executes `mdFindAlreadyWritten` against HTML/hash-name/candidate fixtures.
+Gates: 13/13 `scripts/verify-*.mjs`, `md-unit-smoke`, `md-marker-check`, `md-ff-delta`, `_chk_defaults`.
+
+**Deferred, measured, documented** (owner: do not double traffic to the site): the browser fallback
+still writes an `.htm` and then deletes it for every HTML answer (~800 writes/deletes on 800 dead
+links). Variant A (page `<img>` precheck) costs a full extra request per valid fallback image — the
+cache is not reused (`/img.png` = 2 requests) — so it is rejected. B (`onDeterminingFilename` +
+`cancel`) does not fire for programmatic `downloads.download` (0 of 4) and its listener made Chrome
+ignore the requested `filename`. C (host breaker) would block live images on rule34's single media
+host. D (fetch→blob, one request, no garbage) is the future candidate but needs streaming/limits.
+Details in `Docs/PLAN_R34_FALLBACK_PIXIV_CURRENT_2026-11-30.md`.
+
+
 
 
 
