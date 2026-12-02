@@ -194,12 +194,18 @@ section.scroll {
 }
 nav {
     text-align: center;
-    padding: 6px 0 12px;
+    padding: 6px 14px 12px;
     position: sticky;
-    height: 32px;
+    height: auto;
+    min-height: 32px;
     top: 0;
     z-index: 10;
     background-color: inherit;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
 }
 nav > a {
     border-bottom: 3px solid transparent;
@@ -625,9 +631,8 @@ span.clear_search:hover {
     border-color: #888;
 }
 .options_search {
-    position: absolute;
-    right: 14px;
-    top: 8px;
+    position: static;
+    margin-left: 12px;
     display: flex;
     align-items: center;
 }
