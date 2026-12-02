@@ -230,7 +230,7 @@ User Action → Content Script → Service Worker → Storage/Network
 | Clean URL | +10 | No query parameters |
 | Script URLs | -15 | .php, .asp, .jsp, .cgi, .do |
 
-> The `sample` penalty is deliberate: rule34 marks the *downscaled* sample with `#`
+> The `sample` penalty is deliberate: some sites mark the *downscaled* sample with `#`
 > (`low_quality_first`), so a naive "`#` first" tiebreak would pick the sample over
 > the full-size original. HD preference only applies within one quality class.
 
@@ -719,7 +719,7 @@ src-mv3-overlay/
 | Чистый URL | +10 | Без параметров запроса |
 | Скрипт URL | -15 | .php, .asp, .jsp, .cgi, .do |
 
-> Штраф за `sample` намеренный: rule34 помечает уменьшенный sample маркером `#`
+> Штраф за `sample` намеренный: некоторые сайты помечают уменьшенный sample маркером `#`
 > (`low_quality_first`), поэтому наивный tiebreak «`#` первым» выбрал бы sample вместо
 > полного оригинала. Предпочтение HD применяется только внутри одного класса качества.
 
