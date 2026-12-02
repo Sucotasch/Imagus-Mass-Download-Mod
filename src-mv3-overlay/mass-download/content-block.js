@@ -136,6 +136,38 @@
     // while the page itself loads (measured). The worker asks THIS page for the
     // body; same-origin only, so the page is never used as an open proxy. The
     // worker re-checks the origin before asking (defense in depth).
+    async function mdReadTextCapped(response, maxBytes) {
+        const declared = Number(response.headers.get('Content-Length') || 0);
+        if (declared > maxBytes) {
+            try { if (response.body) await response.body.cancel(); } catch (e) { /* already gone */ }
+            return null;
+        }
+        if (!response.body || !response.body.getReader) {
+            const text = await response.text();
+            return text.length > maxBytes ? null : text;
+        }
+        const reader = response.body.getReader();
+        const chunks = [];
+        let bytes = 0;
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            bytes += value.byteLength;
+            if (bytes > maxBytes) {
+                try { await reader.cancel(); } catch (e) { /* already gone */ }
+                return null;
+            }
+            chunks.push(value);
+        }
+        const buf = new Uint8Array(bytes);
+        let off = 0;
+        for (const chunk of chunks) {
+            buf.set(chunk, off);
+            off += chunk.byteLength;
+        }
+        return new TextDecoder().decode(buf);
+    }
+
     function mdFetchPageFromPage(d) {
         return new Promise(function (resolve) {
             var url = d && typeof d.url === 'string' ? d.url : '';
@@ -150,11 +182,12 @@
                 credentials: 'include',
                 signal: ctrl ? ctrl.signal : undefined
             }).then(function (r) {
-                return r.text().then(function (body) {
-                    resolve({
-                        ok: r.ok, status: r.status,
-                        body: body.length > 8 * 1024 * 1024 ? body.slice(0, 8 * 1024 * 1024) : body
-                    });
+                return mdReadTextCapped(r, 8 * 1024 * 1024).then(function (body) {
+                    if (body === null) {
+                        resolve({ ok: false, reason: 'too-big' });
+                        return;
+                    }
+                    resolve({ ok: r.ok, status: r.status, body: body });
                 });
             }).catch(function () { resolve({ ok: false }); }).then(function () { clearTimeout(timer); });
         });
@@ -172,8 +205,8 @@
             var ctl = new AbortController();
             var timer = setTimeout(function () { try { ctl.abort(); } catch (e) { } }, 8000);
             return fetch(href, { credentials: 'include', signal: ctl.signal })
-                .then(function (r) { return r.text(); })
-                .then(function (t) { clearTimeout(timer); return t; })
+                .then(function (r) { return mdReadTextCapped(r, 8 * 1024 * 1024); })
+                .then(function (t) { clearTimeout(timer); return t === null ? '' : t; })
                 .catch(function () { clearTimeout(timer); return ''; });
         }
         return new Promise(function (resolve) {
@@ -1917,6 +1950,13 @@
                 return;
             }
             PVI.downloadAllActive = true;
+            // Acknowledge the popup/worker BEFORE the walk: the walk is long,
+            // and a worker that waits for its response cannot tell delivery from
+            // a closed channel. The final 'done' reply is no longer needed.
+            if (sendResponse) {
+                sendResponse({ status: 'initiated' });
+                sendResponse = null;
+            }
             // #18-1: the session poller is the ONLY banner writer now (the
             // walk no longer writes the line itself), so instead of stopping
             // it we RESTART it here — the panel is owned by the poller from
@@ -2765,7 +2805,7 @@ function genericAlbum(html, pageUrl) {
         if (!u || jsonSeen.has(u.toLowerCase())) return '';
         return u;
     };
-    const jsonWalk = function (v, depth, arr) {
+    const jsonWalk = function (v, depth, arr, key) {
         if (depth > 8) return;
         if (typeof v === 'string') {
             const u = jsonUrl(v);
@@ -2775,13 +2815,13 @@ function genericAlbum(html, pageUrl) {
         if (!v || typeof v !== 'object') return;
         if (Array.isArray(v)) {
             const here = [];
-            for (let i = 0; i < v.length && i < 400; i++) jsonWalk(v[i], depth + 1, here);
-            if (here.length >= 2) jsonArrays.push(here);
+            for (let i = 0; i < v.length && i < 400; i++) jsonWalk(v[i], depth + 1, here, key);
+            if (here.length >= 2) jsonArrays.push({ items: here, key: String(key || '').toLowerCase() });
             return;
         }
         Object.keys(v).forEach(function (k) {
             const t = typeof v[k];
-            if (t === 'string' || (v[k] && t === 'object')) jsonWalk(v[k], depth + 1, arr);
+            if (t === 'string' || (v[k] && t === 'object')) jsonWalk(v[k], depth + 1, arr, k);
         });
     };
     doc.querySelectorAll('script[type]').forEach(function (s) {
@@ -2789,9 +2829,19 @@ function genericAlbum(html, pageUrl) {
         if (t !== 'application/json' && t !== 'application/ld+json') return;
         const text = (s.textContent || '').trim();
         if (!text || text.length > 2 * 1024 * 1024) return;
-        try { jsonWalk(JSON.parse(text), 0, null); } catch (e) { }
+        try { jsonWalk(JSON.parse(text), 0, null, ''); } catch (e) { }
     });
-    jsonArrays.sort(function (a, b) { return b.length - a.length; });
+    const jsonBadKeyRe = /(?:recommend|related|similar|upsell|sponsor|promo|suggest|also|more|other)/i;
+    const jsonGoodKeyRe = /(?:gallery|images?|photos?|media|items?|pictures?|slides?|product|assets)/i;
+    jsonArrays.sort(function (a, b) {
+        const ab = jsonBadKeyRe.test(a.key);
+        const bb = jsonBadKeyRe.test(b.key);
+        if (ab !== bb) return ab ? 1 : -1;
+        const ag = jsonGoodKeyRe.test(a.key);
+        const bg = jsonGoodKeyRe.test(b.key);
+        if (ag !== bg) return ag ? -1 : 1;
+        return b.items.length - a.items.length;
+    });
 
     const removeChrome = function (n) { n.remove(); };
     doc.querySelectorAll('script,style,noscript,header,footer,nav,aside,form,template,svg').forEach(removeChrome);
@@ -2859,12 +2909,22 @@ function genericAlbum(html, pageUrl) {
     // Group by the CLOSEST ancestor that already contains >=2 candidates. A slider
     // tile wrapper (1 candidate) loses to its gallery (6); a listing card loses to
     // its grid (many), which is then rejected as a listing.
+    // One pass over the ancestors: the old `cands.reduce(...n.contains(c.el))`
+    // per ancestor was O(candidates^2) and took ~795 ms at 2 000 candidates.
+    const ancestorCounts = new Map();
+    cands.forEach(function (c) {
+        let n = c.el;
+        while (n && n !== doc.body) {
+            ancestorCounts.set(n, (ancestorCounts.get(n) || 0) + 1);
+            n = n.parentElement;
+        }
+    });
     const groupOf = function (el) {
         let n = el.parentElement, fallback = null;
         while (n && n !== doc.body) {
             const tag = n.tagName.toLowerCase();
             const cls = String(n.className || '');
-            const count = cands.reduce(function (acc, c) { return acc + (n.contains(c.el) ? 1 : 0); }, 0);
+            const count = ancestorCounts.get(n) || 0;
             if (count >= 2) {
                 if (hintRe.test(cls) || tag === 'main' || tag === 'section' || tag === 'article') return n;
                 if (!fallback) fallback = n;
@@ -2910,7 +2970,7 @@ function genericAlbum(html, pageUrl) {
             .map(function (x) { return { n: x.items.length, cls: x.cls, listing: x.listing, textHeavy: x.textHeavy, badGroup: x.badGroup }; }).slice(0, 5),
     };
     if (!best) {
-        const jsonPick = jsonArrays.length ? jsonArrays[0] : (jsonFlat.length >= 2 ? jsonFlat : null);
+        const jsonPick = jsonArrays.length ? jsonArrays[0].items : (jsonFlat.length >= 2 ? jsonFlat : null);
         if (jsonPick && jsonPick.length >= 2) {
             out.kind = 'media';
             out.items = jsonPick.slice(0, 60);

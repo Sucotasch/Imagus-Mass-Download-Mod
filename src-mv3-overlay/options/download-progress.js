@@ -608,7 +608,7 @@
                 (Number(pd.downloading) || 0) + (Number(pd.retries) || 0);
             if (!mdPhaseLineEl) return;
             if (resp.phase === 'scan') {
-                mdPhaseLineEl.textContent = 'Scanning — ' + (Number(st.found) || 0)
+                mdPhaseLineEl.textContent = 'Scanning — ' + (Number(resp.stats && resp.stats.found) || 0)
                     + ' elements collected so far; downloads start as items are validated.';
             } else if (resp.phase === 'tail') {
                 const n = (Number(out.completed) || 0) + (Number(out.failed) || 0)

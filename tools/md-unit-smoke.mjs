@@ -4803,16 +4803,19 @@ console.log('md-unit-smoke: generic albums read cross-domain pages through the w
 
 // --- Generic albums: inline JSON for JS-rendered galleries -------------------
 // Next.js / Nuxt / JSON-LD ship the media as JSON instead of <img>. The DOM
-// pass runs first; the JSON pass is a fallback and keeps the longest array of
-// image URLs (gallery media outnumbers "recommended" lists).
+// pass runs first; the JSON pass is a fallback and ranks gallery-like fields
+// above recommendation/related lists, then by length.
 for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
     const c = readNorm(tree, 'content/content.js');
     assert.ok(/application\/ld\+json/.test(c) && /t !== 'application\/json'/.test(c),
         `GENERIC-JSON: ${tree} — JSON and JSON-LD script blocks must be read`);
     assert.ok(/jsonArrays/.test(c) && /jsonFlat/.test(c),
         `GENERIC-JSON: ${tree} — the inline-JSON collector is missing`);
-    assert.ok(/jsonArrays\.sort\(function \(a, b\) \{ return b\.length - a\.length; \}\)/.test(c),
-        `GENERIC-JSON: ${tree} — the longest image array must win`);
+    assert.ok(/jsonArrays\.push\(\{ items: here, key: String\(key \|\| ''\)\.toLowerCase\(\) \}\)/.test(c),
+        `GENERIC-JSON: ${tree} — each JSON array must keep its field name`);
+    assert.ok(/jsonBadKeyRe/.test(c) && /jsonGoodKeyRe/.test(c)
+        && /jsonBadKeyRe\.test\(a\.key\)/.test(c),
+        `GENERIC-JSON: ${tree} — recommendation arrays must rank below gallery arrays`);
     assert.ok(/out\.group = \{ tag: 'JSON', cls: 'inline-json' \}/.test(c),
         `GENERIC-JSON: ${tree} — the JSON album must be a media fallback only`);
 }

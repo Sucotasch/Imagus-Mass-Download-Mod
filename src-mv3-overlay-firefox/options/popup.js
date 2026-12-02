@@ -77,6 +77,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (chrome.runtime.lastError) {
                     statusDiv.textContent = 'Error: Could not connect to the page. Please refresh the page and ensure Developer Mode is on.';
                     downloadBtn.disabled = false;
+                } else if (response && response.status === 'error') {
+                    statusDiv.textContent = 'Error: ' + (response.message || 'The page did not acknowledge the scan.');
+                    downloadBtn.disabled = false;
+                } else if (response && response.status === 'already running') {
+                    statusDiv.textContent = 'A scan is already running on this page.';
+                    downloadBtn.disabled = false;
                 } else {
                     // Audit N-10: the popup never receives updateStatus (the SW
                     // pushes status only to the progress tab) and it closes

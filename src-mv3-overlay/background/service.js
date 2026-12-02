@@ -371,6 +371,18 @@ function cacheSieve(newSieve) {
 
     for (var ruleName in newSieve) {
         var rule = newSieve[ruleName];
+        if (!rule || typeof rule !== 'object' || Array.isArray(rule)) {
+            console.warn(`Skipping sieve rule ${ruleName}: not an object`);
+            continue;
+        }
+        if (rule.link != null && typeof rule.link !== 'string') {
+            console.warn(`Skipping sieve rule ${ruleName}: link is not a string`);
+            continue;
+        }
+        if (rule.img != null && typeof rule.img !== 'string') {
+            console.warn(`Skipping sieve rule ${ruleName}: img is not a string`);
+            continue;
+        }
         if ((!rule.link && !rule.img) || (rule.img && !rule.to && !rule.res)) continue;
         try {
             if (rule.off) throw ruleName + " is off";
@@ -381,6 +393,13 @@ function cacheSieve(newSieve) {
             }
             if (rule.img && typeof rule.img === 'string' && !isSafeRegex(rule.img)) {
                 console.warn(`Skipping potentially dangerous regex in rule ${ruleName} (img)`);
+                continue;
+            }
+            try {
+                if (rule.link) new RegExp(rule.link, rule.ci && rule.ci & 1 ? 'i' : '');
+                if (rule.img) new RegExp(rule.img, rule.ci && rule.ci & 2 ? 'i' : '');
+            } catch (e) {
+                console.warn(`Skipping sieve rule ${ruleName}: invalid regex`);
                 continue;
             }
 
@@ -455,76 +474,97 @@ function syncIgnoreElementMenu(enabled) {
 }
 
 let prefsMutex = Promise.resolve();
+function mdPrefOwn(prefs, key) {
+    return Object.prototype.hasOwnProperty.call(prefs, key);
+}
+
+function mdPrefScalar(prefs, storedPrefs, defaults, key) {
+    let value = mdPrefOwn(prefs, key)
+        ? prefs[key]
+        : (storedPrefs[key] !== undefined ? storedPrefs[key] : defaults[key]);
+    if (typeof value !== typeof defaults[key]) {
+        value = defaults[key];
+    }
+    return value;
+}
+
+function mdPrefArray(prefs, storedPrefs, defaults, key) {
+    const value = mdPrefOwn(prefs, key)
+        ? prefs[key]
+        : (storedPrefs[key] !== undefined ? storedPrefs[key] : defaults[key]);
+    return Array.isArray(value) ? value : defaults[key];
+}
+
 async function updatePrefs(prefs, callback) {
     prefs = prefs || {};
     let saveError = null;
 
-    let defaults = await (await fetch("/data/defaults.json")).json();
-    let storedPrefs = await cfg.get(Object.keys(defaults));
-    let newPrefs = {};
-    let changes = {};
+    // The read-merge-write is one transaction: two concurrent savePrefs used to
+    // read the same old storage and the later write silently reverted the other
+    // change (A-01). updateSieve() stays OUTSIDE this queue — it calls
+    // updatePrefs({sieve}) and would otherwise wait on itself.
+    await (prefsMutex = prefsMutex.then(async () => {
+        let defaults = await (await fetch("/data/defaults.json")).json();
+        let storedPrefs = await cfg.get(Object.keys(defaults));
+        let newPrefs = {};
+        let changes = {};
 
-    for (let key in defaults) {
-        let isChanged = false;
-        if (typeof defaults[key] === "object") {
-            isChanged = true;
-            if (Array.isArray(defaults[key])) {
-                newPrefs[key] = prefs[key] || storedPrefs[key] || defaults[key];
-            } else {
-                newPrefs[key] = Object.assign({}, defaults[key], storedPrefs[key], prefs[key]);
-                for (let subKey in defaults[key]) {
-                    if (newPrefs[key][subKey] === undefined ||
-                        typeof newPrefs[key][subKey] !== typeof defaults[key][subKey])
-                    {
-                        newPrefs[key][subKey] =
-                            cachedPrefs?.[key]?.[subKey] !== undefined
-                            ? cachedPrefs[key][subKey]
-                            : defaults[key][subKey];
+        for (let key in defaults) {
+            let isChanged = false;
+            if (typeof defaults[key] === "object") {
+                isChanged = true;
+                if (Array.isArray(defaults[key])) {
+                    newPrefs[key] = mdPrefArray(prefs, storedPrefs, defaults, key);
+                } else {
+                    newPrefs[key] = Object.assign({}, defaults[key], storedPrefs[key], prefs[key]);
+                    for (let subKey in defaults[key]) {
+                        if (newPrefs[key][subKey] === undefined ||
+                            typeof newPrefs[key][subKey] !== typeof defaults[key][subKey])
+                        {
+                            newPrefs[key][subKey] =
+                                cachedPrefs?.[key]?.[subKey] !== undefined
+                                ? cachedPrefs[key][subKey]
+                                : defaults[key][subKey];
+                        }
                     }
                 }
+            } else {
+                let value = mdPrefScalar(prefs, storedPrefs, defaults, key);
+                if (!cachedPrefs || cachedPrefs[key] !== value) {
+                    isChanged = true;
+                }
+                newPrefs[key] = value;
             }
-        } else {
-            let value = prefs[key] || storedPrefs[key] || defaults[key];
-            if (typeof value !== typeof defaults[key]) {
-                value = defaults[key];
-            }
-            if (!cachedPrefs || cachedPrefs[key] !== value) {
-                isChanged = true;
-            }
-            newPrefs[key] = value;
-        }
-        if (isChanged || storedPrefs[key] === undefined) {
-            changes[key] = newPrefs[key];
-        }
-    }
-
-    const grants = Array.isArray(newPrefs.grants) ? newPrefs.grants : [];
-    const processedGrants = [];
-    for (let i = 0; i < grants.length; ++i) {
-        const grant = grants[i];
-        if (!grant || typeof grant.op !== "string" || typeof grant.url !== "string") continue;
-        if (grant.op === ";" || grant.op.length < 1 || grant.op.length > 2 || !grant.url) continue;
-        if (grant.op.length === 2) {
-            try {
-                new RegExp(grant.url, "i");
-            } catch (e) {
-                console.warn(manifest.name + ": invalid grant regex skipped: " + grant.url);
-                continue;
+            if (isChanged || storedPrefs[key] === undefined) {
+                changes[key] = newPrefs[key];
             }
         }
-        processedGrants.push({ op: grant.op, url: grant.url });
-    }
-    newPrefs.grants = processedGrants;
-    mdCompileGrants(processedGrants);
 
-    cachedPrefs = newPrefs;
-    await toggleIgnoreElementMenu(newPrefs?.hz?.grantUrlsEnabled);
-    if (prefs.sieve) {
-        changes.sieve = typeof prefs.sieve === "string" ? JSON.parse(prefs.sieve) : prefs.sieve;
-        cacheSieve(changes.sieve);
-    }
+        const grants = Array.isArray(newPrefs.grants) ? newPrefs.grants : [];
+        const processedGrants = [];
+        for (let i = 0; i < grants.length; ++i) {
+            const grant = grants[i];
+            if (!grant || typeof grant.op !== "string" || typeof grant.url !== "string") continue;
+            if (grant.op === ";" || grant.op.length < 1 || grant.op.length > 2 || !grant.url) continue;
+            if (grant.op.length === 2) {
+                try {
+                    new RegExp(grant.url, "i");
+                } catch (e) {
+                    console.warn(manifest.name + ": invalid grant regex skipped: " + grant.url);
+                    continue;
+                }
+            }
+            processedGrants.push({ op: grant.op, url: grant.url });
+        }
+        newPrefs.grants = processedGrants;
+        mdCompileGrants(processedGrants);
 
-    await (prefsMutex = prefsMutex.then(async () => {
+        cachedPrefs = newPrefs;
+        await toggleIgnoreElementMenu(newPrefs?.hz?.grantUrlsEnabled);
+        if (prefs.sieve) {
+            changes.sieve = typeof prefs.sieve === "string" ? JSON.parse(prefs.sieve) : prefs.sieve;
+            cacheSieve(changes.sieve);
+        }
         await cfg.set(changes);
     }).catch(err => {
         saveError = err;
@@ -634,11 +674,11 @@ function mdGenericFetch(url) {
                 if (!r.ok) return { ok: false, status: r.status, reason: "http-" + r.status };
                 const len = Number(r.headers.get("Content-Length") || 0);
                 if (len > MD_GENERIC_FETCH_MAX) { return { ok: false, status: r.status, reason: "too-big" }; }
-                return r.text().then((body) => ({
-                    ok: true,
-                    status: r.status,
-                    body: body.length > MD_GENERIC_FETCH_MAX ? body.slice(0, MD_GENERIC_FETCH_MAX) : body,
-                }));
+                return readBodyCapped(r, MD_GENERIC_FETCH_MAX).then((capped) => {
+                    if (capped.tooLarge) return { ok: false, status: r.status, reason: "too-big" };
+                    if (!capped.blob) return { ok: false, status: r.status, reason: capped.error || "no-body" };
+                    return capped.blob.text().then((body) => ({ ok: true, status: r.status, body }));
+                });
             })
             .then((r) => { clearTimeout(timer); resolve(r); })
             .catch((e) => { clearTimeout(timer); resolve({ ok: false, reason: String((e && e.name) || e) }); });
@@ -1381,7 +1421,21 @@ async function mdWarnUserScriptsMissing(why) {
     }
 }
 
-async function registerContentScripts() {
+let mdRegistrationPromise = null;
+
+function mdRegistrationAlreadyDone(error) {
+    const text = String(error && error.message || error || '');
+    return text.includes('is already registered') || text.includes('Duplicate script ID');
+}
+
+function registerContentScripts() {
+    if (mdRegistrationPromise) return mdRegistrationPromise;
+    mdRegistrationPromise = mdDoRegisterContentScripts()
+        .finally(() => { mdRegistrationPromise = null; });
+    return mdRegistrationPromise;
+}
+
+async function mdDoRegisterContentScripts() {
     if (!chrome.userScripts) {
         mdWarnUserScriptsMissing("chrome.userScripts API not available - user scripts will not be registered");
         return;
@@ -1418,7 +1472,7 @@ async function registerContentScripts() {
         mdUsRetryAt = 0;
         try { chrome.action.setTitle({ title: MD_ACTION_TITLE }); } catch {}
     } catch(error) {
-        if (error?.message?.includes("is already registered")) {
+        if (mdRegistrationAlreadyDone(error)) {
             return;
         }
         console.error("Failed to register user scripts:", error);

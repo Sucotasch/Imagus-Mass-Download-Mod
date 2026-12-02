@@ -461,15 +461,21 @@ async function readBodyCapped(response, maxBytes) {
 
 function handleDownloadAll(msg, sender, sendResponse) {
     chrome.tabs.query({ active: true, currentWindow: true }, function (tabs) {
-        if (tabs[0]) {
-            downloadInitiatorTabId = tabs[0].id;
-            mdSendToContent(tabs[0].id, { cmd: 'downloadAll' }, { frameId: 0 }).catch(() => {
-                console.warn(manifest.name + ': Failed to send downloadAll to content script');
-            });
-            sendResponse({ status: 'initiated' });
-        } else {
+        if (!tabs[0]) {
             sendResponse({ status: 'error', message: 'No active tab' });
+            return;
         }
+        const tabId = tabs[0].id;
+        downloadInitiatorTabId = tabId;
+        mdSendToContent(tabId, { cmd: 'downloadAll' }, { frameId: 0 })
+            .then(function () {
+                sendResponse({ status: 'initiated' });
+            })
+            .catch(function (e) {
+                downloadInitiatorTabId = null;
+                console.warn(manifest.name + ': Failed to send downloadAll to content script');
+                sendResponse({ status: 'error', message: String(e && e.message || e) });
+            });
     });
     return true;
 }
@@ -1095,6 +1101,13 @@ function mdFitSnapshot(snap, limit) {
         snap.downloadQueue = [];
         mdStripSnapshotHeavy(snap.rows);
     }
+    if (snap._full) {
+        snap.truncated = {
+            rows: Math.max(0, snap._full.rows - (snap.rows || []).length),
+            filterQueue: Math.max(0, snap._full.filterQueue - (snap.filterQueue || []).length),
+            downloadQueue: Math.max(0, snap._full.downloadQueue - (snap.downloadQueue || []).length)
+        };
+    }
     return snap;
 }
 // 1 s, not less: the download phase fires a delta per chunk, and each flush
@@ -1445,6 +1458,11 @@ function mdCheckInitiatorGone() {
 
 function mdBuildSnapshot() {
     const rows = [];
+    const full = {
+        rows: Object.keys(downloadProgress).length,
+        filterQueue: filterQueue.length,
+        downloadQueue: downloadQueue.length
+    };
     for (const url in downloadProgress) {
         const e = downloadProgress[url];
         if (!e) continue;
@@ -1459,7 +1477,7 @@ function mdBuildSnapshot() {
         });
         if (rows.length >= MD_SNAPSHOT_MAX_TASKS) break;
     }
-    return {
+    const snap = {
         v: MD_SNAPSHOT_VERSION,
         workerStart: workerStartMs,
         // GEN-3 (2026-09-14): when this snapshot was written = the last moment
@@ -1513,8 +1531,17 @@ function mdBuildSnapshot() {
         processedUrls: Array.from(globalProcessedUrls).slice(-MD_SNAPSHOT_MAX_KEYS),
         processedHashes: Array.from(globalProcessedMediaHashes).slice(-MD_SNAPSHOT_MAX_KEYS),
         filterQueue: filterQueue.slice(0, MD_SNAPSHOT_MAX_TASKS).map(mdSnapshotTask).filter(Boolean),
-        downloadQueue: downloadQueue.slice(0, MD_SNAPSHOT_MAX_TASKS).map(mdSnapshotTask).filter(Boolean)
+        downloadQueue: downloadQueue.slice(0, MD_SNAPSHOT_MAX_TASKS).map(mdSnapshotTask).filter(Boolean),
+        truncated: {
+            rows: Math.max(0, full.rows - rows.length),
+            filterQueue: Math.max(0, full.filterQueue - Math.min(full.filterQueue, MD_SNAPSHOT_MAX_TASKS)),
+            downloadQueue: Math.max(0, full.downloadQueue - Math.min(full.downloadQueue, MD_SNAPSHOT_MAX_TASKS))
+        }
     };
+    // Non-enumerable: mdFitSnapshot needs the uncapped totals to report what the
+    // byte fit dropped, but they must never travel inside the snapshot itself.
+    Object.defineProperty(snap, '_full', { value: full, enumerable: false });
+    return snap;
 }
 
 // Trailing-edge debounce with a hard minimum gap: the download phase fires a
@@ -1614,6 +1641,12 @@ function mdRequeueRestoredTask(task) {
 
 function mdApplySnapshot(snap) {
     const rows = Array.isArray(snap.rows) ? snap.rows : [];
+    const truncated = snap.truncated && typeof snap.truncated === 'object' ? snap.truncated : null;
+    const lost = truncated
+        ? (Number(truncated.rows) || 0)
+            + (Number(truncated.filterQueue) || 0)
+            + (Number(truncated.downloadQueue) || 0)
+        : 0;
     const requeue = [];
     const adopt = [];
     const seenIds = new Set();
@@ -1903,7 +1936,8 @@ function mdApplySnapshot(snap) {
         // F-10c: restored in-flight rows whose Chrome record was our own erased
         // stub — re-queued instead of being reported as lost files.
         requeuedLost: 0,
-        droppedVolatile: droppedVolatile
+        droppedVolatile: droppedVolatile,
+        truncated: truncated
     };
 
     ensureSessionKeepalive();
@@ -1916,7 +1950,11 @@ function mdApplySnapshot(snap) {
     processDownloadQueue();
     sendToProgressTab({
         cmd: 'updateStatus',
-        status: scanInProgress ? 'Scanning... (recovered after a background restart)' : '',
+        status: scanInProgress
+            ? (lost
+                ? 'Scanning... (recovered; ' + lost + ' unfinished task(s) were not restored)'
+                : 'Scanning... (recovered after a background restart)')
+            : '',
         items: serializeAllProgress(),
         stats: downloadStats,
         sessionStart: sessionStartTime
@@ -1925,7 +1963,9 @@ function mdApplySnapshot(snap) {
         + restoredRows + ' rows, ' + requeue.length + ' re-queued, ' + dedupedRows + ' duplicate row(s) already queued, '
         + adopt.length + ' in-flight download(s) checked, '
         + droppedVolatile + ' row(s) needing a manual Retry, '
-        + ((mdRecoveredInfo && mdRecoveredInfo.requeuedLost) || 0) + ' lost-record row(s) re-queued; previous session start '
+        + ((mdRecoveredInfo && mdRecoveredInfo.requeuedLost) || 0) + ' lost-record row(s) re-queued'
+        + (lost ? '; ' + lost + ' task(s) NOT restored (snapshot cap)' : '')
+        + '; previous session start '
         + (snap.sessionStart ? new Date(snap.sessionStart).toISOString() : '-'));
     // The queues are ours again; the page's half of the conversation is not —
     // ask it to re-send the groups it is still waiting on (see the function).

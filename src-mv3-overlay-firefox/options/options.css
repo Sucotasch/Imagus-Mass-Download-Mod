@@ -159,7 +159,7 @@ section {
 #app_installed,
 #app_updated,
 .hidden {
-    display: none;
+    display: none !important;
 }
 .logo {
     background: url(../common/img/icon.png) no-repeat 50%;
@@ -622,6 +622,34 @@ button.alert {
     visibility: hidden;
 }
 span.clear_search:hover {
+    border-color: #888;
+}
+.options_search {
+    position: absolute;
+    right: 14px;
+    top: 8px;
+    display: flex;
+    align-items: center;
+}
+.options_search .searchinput {
+    height: 26px;
+    width: 180px;
+    padding: 4px 24px 4px 6px;
+    font-size: 12px;
+}
+.clear_options_search {
+    position: absolute;
+    right: 6px;
+    border: 1px solid #dddddd00;
+    color: #000000;
+    border-radius: 3px;
+    line-height: 18px;
+    padding: 0px 4px;
+    cursor: pointer;
+    transition: color 0.2s, border-color 0.2s;
+    visibility: hidden;
+}
+span.clear_options_search:hover {
     border-color: #888;
 }
 #sieve_container > div {
