@@ -9,25 +9,6 @@ TL;DR: This is a deeply modified version of the **Imagus** extension, rebuilt fo
 
 > **Note:** The `mv3-version` branch is the current development line for the Manifest V3 overlay, rebuilt on top of Imagus Reborn to comply with Google Chrome's latest security and performance requirements.
 
-## What's new in v2026.12.02.1
-
-Everything below landed since **v2026.12.01.1**; the full v2026.12.01.1 list (upstream port,
-issue #18, album modes, reliability, counters, panel) is in that release's notes.
-
-- **Gallery detection (experimental):** when no site rule produces an album, follow a
-  thumbnail's page and use its media as an album — hover, mass scan, or both. Rules always
-  win; off by default; the scan cap defaults to all pages.
-- **Originals on Shopify CDN:** `?width=`/`?height=` renditions resolve to the source image,
-  and duplicate renditions collapse (colorsuper: 12/10/10 → 6/5/7 distinct originals).
-- **Album handling correctness:** `Visible + this gallery` compares the full gallery identity,
-  not only the pathname; a rule34 listing and a post are no longer the same gallery.
-  Pagination is still added by the site rule (`{loop}`), not by the mode.
-- **Live preferences:** changing the gallery toggle or the page cap applies to open tabs
-  without a reload.
-- **Options layout (issue #19):** the album hints no longer stretch the page; Save and the
-  version stay on screen, and the nav search no longer overlaps the tabs.
-
-
 ## Key Features
 Core:
 Enlarges thumbnails and shows images/videos when hovering over links.
@@ -37,7 +18,7 @@ Enlarges thumbnails and shows images/videos when hovering over links.
 Mod:
 - **Advanced Mass Download:** A completely redesigned two-phase algorithm scans the page, validates URLs in the background, and uses heuristics to find the best quality media, ensuring more accurate and reliable downloads.
 - **Album handling:** the mass scan can save only the visible items, the visible items plus the pages of the gallery you are in (as far as its site rule expands them), or every gallery reachable from the page. Choose it in **Options → Download All → Album handling** or the popup's **Albums** selector.
-- **Gallery detection (experimental):** when no site rule produced an album, follow a thumbnail's page and use its media as an album. Hover follows one page per deliberate hover; the mass scan follows **Gallery detection** pages (default: all) and can be stopped. Rules always win; off by default.
+- **Gallery detection (experimental):** when no site rule produced an album, follow a thumbnail's page and use its media as an album. Hover follows one page per deliberate hover; the mass scan follows linked pages up to **Max gallery pages per scan** (0 = all). Rules always win; off by default.
 - **Gallery Save:** Open Imagus' gallery grid, tick items with checkboxes, and save them all — cells carry proven full-size URLs; links without a preview yet are resolved through the engine automatically.
 - **Copy URL Button (C):** The hover-popup toolbar has a **C** button (upstream 9.6): one click copies the current media URL, a double click copies the whole album as clean URLs (one per line, no `data:` URIs). The classic **Ctrl+C** double-press still copies the hovered item's *title text* — unlike upstream, this behavior was deliberately kept (upstream users filed [issue #144](https://github.com/hababr/Imagus-Reborn/issues/144) after losing it).
 - **Quick Start Hotkey:** Press `Ctrl+Q` to instantly start the mass download process on the current page.
@@ -49,7 +30,7 @@ Mod:
 - **Hotlink Protection (Referer-Retry):** when a CDN rejects the resolution/download with 403, the worker asks the initiating tab for the same page (same-origin, cookies + Referer); 429/503 answers are marked rate-limited and are not retried as a burst.
 - **Operation Control:** The download process can be fully canceled at any time. Failed or canceled downloads can be retried individually from the progress page.
 - **Download Diagnostics:** The progress tab can export a text log of every item (content type, file size, HTTP status, filter method, HD flag, source) along with session statistics and active settings — useful for debugging blocked or skipped downloads.
-- **Firefox build:** a mirrored `src-mv3-overlay-firefox` tree ships the same feature set for Firefox 136+ (see installation below). Firefox support is real only from **v2026.8.20.9** — earlier overlay releases shipped a background that died on load, so the extension did nothing there. Current release: **v2026.12.02.1** (gallery detection, Shopify originals, album-mode correctness, options layout, live prefs; upstream v2026.11.14 port, issue #18 and the panel/session fixes are in v2026.12.01.1).
+- **Firefox build:** a mirrored `src-mv3-overlay-firefox` tree ships the same feature set for Firefox 136+ (see installation below). Firefox support is real only from **v2026.8.20.9** — earlier overlay releases shipped a background that died on load, so the extension did nothing there. Current release: **v2026.12.02.1**.
 
 ## 🛠 Installation (Developer Mode)
 
@@ -460,9 +441,7 @@ Optional settings inherited from upstream Imagus Reborn 2026.9:
 ```
 
 Rules always win: a page matched by a sieve rule is never parsed generically. Hover follows
-one page per deliberate hover; the mass scan is the only path limited by the cap. On Shopify
-CDN the album carries the source image (width/height renditions are stripped), and duplicate
-renditions collapse into one item.
+one page per deliberate hover; the mass scan is the only path limited by the cap.
 
 ### Gallery Save
 
