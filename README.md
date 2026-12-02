@@ -9,18 +9,23 @@ TL;DR: This is a deeply modified version of the **Imagus** extension, rebuilt fo
 
 > **Note:** The `mv3-version` branch is the current development line for the Manifest V3 overlay, rebuilt on top of Imagus Reborn to comply with Google Chrome's latest security and performance requirements.
 
-## What's new in v2026.12.01.1
+## What's new in v2026.12.02.1
 
-Everything below landed since **v2026.11.05.1**; the full list is in the GitHub release notes.
+Everything below landed since **v2026.12.01.1**; the full v2026.12.01.1 list (upstream port,
+issue #18, album modes, reliability, counters, panel) is in that release's notes.
 
-- **Upstream v2026.11.14 port:** image copy action + popup message box, grant-toggle fix, sieve editor dragging and `!`/regex search, hotkey/FZ fixes, hovered-video pause, caption wrap state, download-domain substitution / custom filenames, locale updates.
-- **Issue #18:** one banner writer with live counters from scan start, the progress tab shows only Downloaded / In progress / Failed, and the sieve export is an explicit checkbox.
-- **Album handling in the mass scan:** *Visible only* / *Visible + this gallery* / *All galleries on the page*. Hover albums and Gallery Save stay complete; the setting affects the mass scan only.
-- **Mass-scan reliability:** a 200 ms retry for an empty page-link answer, no fixed pauses on answers that do no work, the resolver sends immediately during a scan, 403 retried through the initiating tab, 429/503 marked rate-limited (not retried as a burst), page bodies memoized.
-- **Honest counters:** an HTML login/error page saved as `.htm` is no longer adopted as a downloaded file; the completed count matches files on disk.
-- **Status panel:** a panel belongs to the session that created it (no stale fade, no terminal answer from the previous session).
-- **Bulk album quality:** album/Grid Save always take the best rendition, with the other rendition as the download fallback.
-- **Firefox:** the mirrored tree is code-identical except the three canonical files; a live Firefox run is still pending (see `Docs/DEV_GUIDE.md` §12.4).
+- **Gallery detection (experimental):** when no site rule produces an album, follow a
+  thumbnail's page and use its media as an album — hover, mass scan, or both. Rules always
+  win; off by default; the scan cap defaults to all pages.
+- **Originals on Shopify CDN:** `?width=`/`?height=` renditions resolve to the source image,
+  and duplicate renditions collapse (colorsuper: 12/10/10 → 6/5/7 distinct originals).
+- **Album handling correctness:** `Visible + this gallery` compares the full gallery identity,
+  not only the pathname; a rule34 listing and a post are no longer the same gallery.
+  Pagination is still added by the site rule (`{loop}`), not by the mode.
+- **Live preferences:** changing the gallery toggle or the page cap applies to open tabs
+  without a reload.
+- **Options layout (issue #19):** the album hints no longer stretch the page; Save and the
+  version stay on screen, and the nav search no longer overlaps the tabs.
 
 
 ## Key Features
@@ -31,7 +36,8 @@ Enlarges thumbnails and shows images/videos when hovering over links.
 
 Mod:
 - **Advanced Mass Download:** A completely redesigned two-phase algorithm scans the page, validates URLs in the background, and uses heuristics to find the best quality media, ensuring more accurate and reliable downloads.
-- **Album handling:** the mass scan can save only the visible items, the visible items plus every page of the gallery you are in, or every gallery reachable from the page. Choose it in **Options → Download All → Album handling** or the popup's **Albums** selector.
+- **Album handling:** the mass scan can save only the visible items, the visible items plus the pages of the gallery you are in (as far as its site rule expands them), or every gallery reachable from the page. Choose it in **Options → Download All → Album handling** or the popup's **Albums** selector.
+- **Gallery detection (experimental):** when no site rule produced an album, follow a thumbnail's page and use its media as an album. Hover follows one page per deliberate hover; the mass scan follows **Gallery detection** pages (default: all) and can be stopped. Rules always win; off by default.
 - **Gallery Save:** Open Imagus' gallery grid, tick items with checkboxes, and save them all — cells carry proven full-size URLs; links without a preview yet are resolved through the engine automatically.
 - **Copy URL Button (C):** The hover-popup toolbar has a **C** button (upstream 9.6): one click copies the current media URL, a double click copies the whole album as clean URLs (one per line, no `data:` URIs). The classic **Ctrl+C** double-press still copies the hovered item's *title text* — unlike upstream, this behavior was deliberately kept (upstream users filed [issue #144](https://github.com/hababr/Imagus-Reborn/issues/144) after losing it).
 - **Quick Start Hotkey:** Press `Ctrl+Q` to instantly start the mass download process on the current page.
@@ -43,7 +49,7 @@ Mod:
 - **Hotlink Protection (Referer-Retry):** when a CDN rejects the resolution/download with 403, the worker asks the initiating tab for the same page (same-origin, cookies + Referer); 429/503 answers are marked rate-limited and are not retried as a burst.
 - **Operation Control:** The download process can be fully canceled at any time. Failed or canceled downloads can be retried individually from the progress page.
 - **Download Diagnostics:** The progress tab can export a text log of every item (content type, file size, HTTP status, filter method, HD flag, source) along with session statistics and active settings — useful for debugging blocked or skipped downloads.
-- **Firefox build:** a mirrored `src-mv3-overlay-firefox` tree ships the same feature set for Firefox 136+ (see installation below). Firefox support is real only from **v2026.8.20.9** — earlier overlay releases shipped a background that died on load, so the extension did nothing there. Current release: **v2026.12.01.1** (upstream v2026.11.14 port, album handling, honest counters and the panel/session fixes).
+- **Firefox build:** a mirrored `src-mv3-overlay-firefox` tree ships the same feature set for Firefox 136+ (see installation below). Firefox support is real only from **v2026.8.20.9** — earlier overlay releases shipped a background that died on load, so the extension did nothing there. Current release: **v2026.12.02.1** (gallery detection, Shopify originals, album-mode correctness, options layout, live prefs; upstream v2026.11.14 port, issue #18 and the panel/session fixes are in v2026.12.01.1).
 
 ## 🛠 Installation (Developer Mode)
 
@@ -129,6 +135,7 @@ This community-driven modification focuses on feature expansion and long-term co
 |---------|-------------|
 | **Two-Phase Download Algorithm** | Scans page → Validates URLs → Selects best quality → Downloads |
 | **Album Handling** | Visible only / visible + the open gallery's pages / every gallery reachable from the page (mass scan only) |
+| **Gallery Detection** | Experimental: when no site rule finds an album, follow a thumbnail's page and use its media as an album (off by default) |
 | **Gallery Save** | Checkboxes in the gallery grid: tick items and save them all at once |
 | **Quick Start Hotkey** | `Ctrl+Q` instantly starts mass download on current page |
 | **Persistent Progress UI** | Dedicated tab shows real-time download statistics |
@@ -342,8 +349,10 @@ git checkout mv3-version
 | Excluded Extensions | .svg, .ico, .gif | Don't download these file types (matched by MIME and/or URL extension) |
 | Stop Words | ad, banner, icon, logo, avatar, profile, user | Exclude URLs containing these |
 | Download Unknown Types | true | Download files with unknown MIME type |
-| Resolution Timeout | 8 s | Max time to resolve a sieve rule |
-| Album Handling | Visible + this gallery | Mass-scan album scope: `visible`, `current` (the open gallery's pages), `all` (every gallery reachable from the page) |
+| Resolution Timeout | 8 s | Max time to resolve a sieve rule (also the generic page-fetch timeout) |
+| Album Handling | Visible + this gallery | Mass-scan album scope: `visible`, `current` (the open gallery's own pages, as far as its rule expands them), `all` (every gallery reachable from the page) |
+| Gallery Detection | false | Experimental: follow a thumbnail's page when no sieve rule produced an album, and use its media as an album |
+| Max Gallery Pages per Scan | 0 (all) | Discovery budget for Gallery Detection in the mass scan; only new page fetches count |
 | Show Progress Tab | true | Auto-open progress tab on scan start |
 | Max Progress Records | 100 | Limit entries in download history |
 
@@ -360,6 +369,8 @@ These values live under the `"da"` key in `data/defaults.json`:
     "downloadOnUnknown": true,
     "resolutionTimeout": 8,
     "albumMode": "current",
+    "genericAlbums": false,
+    "genericScanCap": 0,
     "showProgressTab": true,
     "maxProgressRecords": 100
 }
@@ -436,6 +447,22 @@ Optional settings inherited from upstream Imagus Reborn 2026.9:
 4. Monitor download status in real-time
 5. Cancel or retry failed downloads as needed
 ```
+
+### Gallery Detection (Experimental)
+
+```
+1. Options → Download All → enable Gallery detection (off by default)
+2. Open a site where no sieve rule finds an album (e.g., a shop collection)
+3. Hover a thumbnail: the linked page opens as an album if it has 2+ images
+4. Scroll the album with the wheel, press A for the grid, or Save it
+5. For the mass scan, set Album handling to "All galleries on the page"
+   and, if needed, Max gallery pages per scan (0 = all pages)
+```
+
+Rules always win: a page matched by a sieve rule is never parsed generically. Hover follows
+one page per deliberate hover; the mass scan is the only path limited by the cap. On Shopify
+CDN the album carries the source image (width/height renditions are stripped), and duplicate
+renditions collapse into one item.
 
 ### Gallery Save
 
@@ -599,6 +626,8 @@ This build is an experimental overlay on top of Imagus Reborn. Compared with the
 | Функция | Описание |
 |---------|----------|
 | **Двухфазный алгоритм загрузки** | Сканирование страницы → Валидация URL → Выбор лучшего качества → Загрузка |
+| **Обработка альбомов** | Массовый скан: только видимое, видимое + страницы открытой галереи (насколько их добавляет правило сайта), или все галереи на странице |
+| **Поиск галерей (экспериментально)** | Если правило сайта не дало альбом, открывает страницу за превью и показывает её медиа как альбом. Правила в приоритете, опция выключена по умолчанию, лимит страниц — 0 (все) |
 | **Gallery Save** | Чекбоксы в сетке галереи: отметьте элементы и сохраните все сразу |
 | **Горячая клавиша быстрого старта** | `Ctrl+Q` мгновенно запускает массовую загрузку на текущей странице |
 | **Постоянный UI прогресса** | Отдельная вкладка показывает статистику загрузок в реальном времени |
