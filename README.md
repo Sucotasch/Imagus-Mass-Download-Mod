@@ -18,7 +18,7 @@ Enlarges thumbnails and shows images/videos when hovering over links.
 Mod:
 - **Advanced Mass Download:** A completely redesigned two-phase algorithm scans the page, validates URLs in the background, and uses heuristics to find the best quality media, ensuring more accurate and reliable downloads.
 - **Album handling:** the mass scan can save only the visible items, the visible items plus the pages of the gallery you are in (as far as its site rule expands them), or every gallery reachable from the page. Choose it in **Options → Download All → Album handling** or the popup's **Albums** selector.
-- **Gallery detection (experimental):** when no site rule produced an album, follow a thumbnail's page and use its media as an album. Hover follows one page per deliberate hover; the mass scan follows linked pages up to **Max gallery pages per scan** (0 = all). Rules always win; off by default.
+- **Gallery detection (experimental):** when a thumbnail's link is not covered by a site rule, follow its page and use its media as an album. Hover follows one page per deliberate hover; the mass scan follows linked pages up to **Max gallery pages per scan** (0 = all). Rules always win; off by default.
 - **Gallery Save:** Open Imagus' gallery grid, tick items with checkboxes, and save them all — cells carry proven full-size URLs; links without a preview yet are resolved through the engine automatically.
 - **Copy URL Button (C):** The hover-popup toolbar has a **C** button (upstream 9.6): one click copies the current media URL, a double click copies the whole album as clean URLs (one per line, no `data:` URIs). The classic **Ctrl+C** double-press still copies the hovered item's *title text* — unlike upstream, this behavior was deliberately kept (upstream users filed [issue #144](https://github.com/hababr/Imagus-Reborn/issues/144) after losing it).
 - **Quick Start Hotkey:** Press `Ctrl+Q` to instantly start the mass download process on the current page.
@@ -116,7 +116,7 @@ This community-driven modification focuses on feature expansion and long-term co
 |---------|-------------|
 | **Two-Phase Download Algorithm** | Scans page → Validates URLs → Selects best quality → Downloads |
 | **Album Handling** | Visible only / visible + the open gallery's pages / every gallery reachable from the page (mass scan only) |
-| **Gallery Detection** | Experimental: when no site rule finds an album, follow a thumbnail's page and use its media as an album (off by default) |
+| **Gallery Detection** | Experimental: when no site rule matches the link, follow the thumbnail's page and use its media as an album (off by default) |
 | **Gallery Save** | Checkboxes in the gallery grid: tick items and save them all at once |
 | **Quick Start Hotkey** | `Ctrl+Q` instantly starts mass download on current page |
 | **Persistent Progress UI** | Dedicated tab shows real-time download statistics |
@@ -332,7 +332,7 @@ git checkout mv3-version
 | Download Unknown Types | true | Download files with unknown MIME type |
 | Resolution Timeout | 8 s | Max time to resolve a sieve rule (also the generic page-fetch timeout) |
 | Album Handling | Visible + this gallery | Mass-scan album scope: `visible`, `current` (the open gallery's own pages, as far as its rule expands them), `all` (every gallery reachable from the page) |
-| Gallery Detection | false | Experimental: follow a thumbnail's page when no sieve rule produced an album, and use its media as an album |
+| Gallery Detection | false | Experimental: follow a thumbnail's page when no site rule matches the link, and use its media as an album |
 | Max Gallery Pages per Scan | 0 (all) | Discovery budget for Gallery Detection in the mass scan; only new page fetches count |
 | Show Progress Tab | true | Auto-open progress tab on scan start |
 | Max Progress Records | 100 | Limit entries in download history |
@@ -433,15 +433,36 @@ Optional settings inherited from upstream Imagus Reborn 2026.9:
 
 ```
 1. Options → Download All → enable Gallery detection (off by default)
-2. Open a site where no sieve rule finds an album (e.g., a shop collection)
+2. Open a site where the thumbnail's link is not covered by a sieve rule (e.g., a shop collection)
 3. Hover a thumbnail: the linked page opens as an album if it has 2+ images
 4. Scroll the album with the wheel, press A for the grid, or Save it
 5. For the mass scan, set Album handling to "All galleries on the page"
    and, if needed, Max gallery pages per scan (0 = all pages)
 ```
 
-Rules always win: a page matched by a sieve rule is never parsed generically. Hover follows
-one page per deliberate hover; the mass scan is the only path limited by the cap.
+Rules always win: a page matched by a sieve rule is never parsed generically.
+
+**The two options**
+
+- **Gallery detection** — the master switch; off by default. When enabled, a thumbnail
+  whose page has 2+ usable images opens as an album, but only if no site rule matches
+  that link.
+- **Max gallery pages per scan** — how many linked pages the mass scan may open while
+  looking for galleries. `0` = all pages. Only new page fetches count; an album already
+  found by hovering is reused, and hover itself is not limited by this number.
+
+**How it interacts with Album handling**
+
+| Album handling | Gallery detection in the mass scan |
+|---|---|
+| Visible only | Off: only the items visible on the page, no linked pages are opened |
+| Visible + this gallery | Only the page's own gallery; linked cards are not followed (pagination is rule-driven, not generic) |
+| All galleries on the page | Linked pages, including other sites in this mode, up to the page cap |
+
+The mode is read when the scan starts, so changing it during a scan applies to the next
+one. Hover on the same site works in every mode; a page on another site is only followed
+in **All galleries**. These options control discovery only — Gallery Save always uses the
+full album of the gallery you opened.
 
 ### Gallery Save
 
@@ -606,7 +627,7 @@ This build is an experimental overlay on top of Imagus Reborn. Compared with the
 |---------|----------|
 | **Двухфазный алгоритм загрузки** | Сканирование страницы → Валидация URL → Выбор лучшего качества → Загрузка |
 | **Обработка альбомов** | Массовый скан: только видимое, видимое + страницы открытой галереи (насколько их добавляет правило сайта), или все галереи на странице |
-| **Поиск галерей (экспериментально)** | Если правило сайта не дало альбом, открывает страницу за превью и показывает её медиа как альбом. Правила в приоритете, опция выключена по умолчанию, лимит страниц — 0 (все) |
+| **Поиск галерей (экспериментально)** | Если ссылка не покрыта правилом сайта, открывает страницу за превью и показывает её медиа как альбом. Правила в приоритете, опция выключена по умолчанию, лимит страниц — 0 (все) |
 | **Gallery Save** | Чекбоксы в сетке галереи: отметьте элементы и сохраните все сразу |
 | **Горячая клавиша быстрого старта** | `Ctrl+Q` мгновенно запускает массовую загрузку на текущей странице |
 | **Постоянный UI прогресса** | Отдельная вкладка показывает статистику загрузок в реальном времени |
