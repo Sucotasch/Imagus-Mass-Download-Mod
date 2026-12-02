@@ -735,16 +735,16 @@
 		"message": "Visible + this gallery"
 	},
 	"DA_ALBUM_MODE_CURRENT_HINT": {
-		"message": "The same, plus every page (pagination) of the gallery you are in. Galleries linked from the page are not touched."
+		"message": "The same, plus the pages of the gallery you are in — as far as its site rule can follow them (not every site has one). Galleries linked from the page are not touched."
 	},
 	"DA_ALBUM_MODE_ALL": {
 		"message": "All galleries on the page"
 	},
 	"DA_ALBUM_MODE_ALL_HINT": {
-		"message": "Every gallery reachable from the page — the one you are in, linked and scroll-loaded ones — with all their pages. The most expensive mode; the scan can be stopped."
+		"message": "Every gallery reachable from the page, the open one included, expanded as far as the site rules allow. Only what is already loaded in the page is scanned — scroll it first to load more. The most expensive mode; the scan can be stopped."
 	},
 	"DA_ALBUM_MODE_NOTE": {
-		"message": "Hover albums and Gallery Save always use the full album; this setting affects the mass scan only."
+		"message": "Hover albums and Gallery Save always use the full album; this setting affects the mass scan and cross-site gallery detection."
 	},
 	"DA_ALBUM_MODE_NEXT_SCAN": {
 		"message": "Applies to the next scan while one is running."
@@ -756,10 +756,10 @@
 		"message": "When a sieve rule produced no album, follow the thumbnail's page (same site only) and open its media as an album. Site rules always win. Hover follows one page per hover; the mass scan is limited below."
 	},
 	"DA_GENERIC_SCAN_CAP": {
-		"message": "Max pages per scan"
+		"message": "Max gallery pages per scan"
 	},
 	"DA_GENERIC_SCAN_CAP_HINT": {
-		"message": "0 = no limit. Only new page fetches count; albums already found by a hover are reused."
+		"message": "How many linked pages the scan may open to look for a gallery. 0 = no limit. Only new fetches count; albums already found by a hover are reused."
 	},
 	"COPY_URL": {
 		"message": "Copy URL\nDouble click: copy whole album"

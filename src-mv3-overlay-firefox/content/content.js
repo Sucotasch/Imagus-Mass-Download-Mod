@@ -2,16 +2,23 @@
 (function (win, doc) {
     if (!doc || doc instanceof win.HTMLDocument === false) return;
     // Generic albums: find a gallery page behind a thumbnail when no sieve rule
-    // produces an album. Off by default; rules first; same-origin; no recursion.
+    // produces an album. Off by default; rules first; no recursion; another
+    // site is only fetched by the worker in the 'all' mode (cookieless).
     // Hover has no page limit (one deliberate hover = one page), the mass scan
-    // stops after da.genericScanCap pages (0 = no limit).
-    var MD_GENERIC_SCAN_CAP_DEFAULT = 10;
+    // opens at most da.genericScanCap pages (0 = no limit, the default).
+    var MD_GENERIC_SCAN_CAP_DEFAULT = 0;
     function mdGenericAlbumsOn() {
         return !!(cfg && cfg.da && cfg.da.genericAlbums === true);
     }
     function mdGenericScanCap() {
         var n = Number(cfg && cfg.da ? cfg.da.genericScanCap : NaN);
         return isFinite(n) && n >= 0 ? n : MD_GENERIC_SCAN_CAP_DEFAULT;
+    }
+    // The page fetch is the user's own resolution timeout: a hardcoded 8 s was
+    // as arbitrary as the default and ignored da.resolutionTimeout.
+    function mdGenericPageTimeout() {
+        var n = Number(cfg && cfg.da ? cfg.da.resolutionTimeout : NaN);
+        return (isFinite(n) && n > 0 ? n : 8) * 1000;
     }
     function mdGenericStatusSuffix() {
         return mdGenericAlbumsOn() && PVI._genericScanUsed
@@ -264,7 +271,7 @@
         try { same = new URL(href).origin === location.origin; } catch (e) { return Promise.resolve(''); }
         if (same) {
             var ctl = new AbortController();
-            var timer = setTimeout(function () { try { ctl.abort(); } catch (e) { } }, 8000);
+            var timer = setTimeout(function () { try { ctl.abort(); } catch (e) { } }, mdGenericPageTimeout());
             return fetch(href, { credentials: 'include', signal: ctl.signal })
                 .then(function (r) { return mdReadTextCapped(r, 8 * 1024 * 1024); })
                 .then(function (t) { clearTimeout(timer); return t === null ? '' : t; })
@@ -279,7 +286,7 @@
                 clearTimeout(timer);
                 resolve(typeof body === 'string' ? body : '');
             };
-            timer = setTimeout(function () { finish(''); }, 8000);
+            timer = setTimeout(function () { finish(''); }, mdGenericPageTimeout());
             try {
                 var p = Port.send({ cmd: 'genericFetch', url: href }, function (r) {
                     finish(r && r.ok && typeof r.body === 'string' ? r.body : '');
@@ -301,19 +308,47 @@
     // NOTE: _getMediaExt removed (Audit N-09) — its result fed only the
     // `ext`/`priorityExt` task fields that the service worker never read.
 
-    // Album expansion mode: 'visible' = no albums, 'current' = the page's own
-    // gallery only, 'all' = every album on the page. Same pathname is the
-    // "own gallery" contract (e-hentai /g/<gid>/<hash>/, ?p= ignored); a site
-    // whose identity lives in the query fails closed (no album expansion).
+    // 'current' = the page's own gallery only. Same pathname alone is NOT the
+    // same gallery: rule34's /index.php?page=post&s=view&id=... and its
+    // /index.php?page=post&s=list&tags=... share it, so comparing paths let
+    // "current" expand every linked post. Only a pagination-only query
+    // difference still means "this gallery" (e-hentai's ?p= is why the
+    // pathname compare existed at all).
+    // >>> ALBUM-MODE-SAME-GALLERY (tools/verify-album-mode.mjs extracts this)
+    var _mdPageParam = /^(?:p|pg|page|pagenum|page_num|pageindex|page_index|pid|offset|start|startindex|skip)$/i;
+    var _mdQueryMap = function (u) {
+        var m = {};
+        u.searchParams.forEach(function (v, k) {
+            k = k.toLowerCase();
+            (m[k] = m[k] || []).push(v);
+        });
+        for (var k in m) m[k].sort();
+        return m;
+    };
+    var _mdSameGallery = function (a, p) {
+        if (a.origin !== p.origin) return false;
+        var norm = function (x) { return x.replace(/\/+$/, '') || '/'; };
+        if (norm(a.pathname) !== norm(p.pathname)) return false;
+        var ma = _mdQueryMap(a), mp = _mdQueryMap(p);
+        var keys = Object.keys(ma).concat(Object.keys(mp));
+        for (var i = 0; i < keys.length; i++) {
+            var k = keys[i];
+            if (_mdPageParam.test(k)) continue;
+            var va = ma[k] || [], vp = mp[k] || [];
+            if (va.length !== vp.length) return false;
+            for (var j = 0; j < va.length; j++) if (va[j] !== vp[j]) return false;
+        }
+        return true;
+    };
+    // <<< ALBUM-MODE-SAME-GALLERY
     var _mdAlbumModeAllows = function (mode, albumUrl, pageUrl) {
         if (mode === 'all') return true;
         if (mode !== 'current') return false;
         try {
-            var a = new URL(String(albumUrl), String(pageUrl));
-            var p = new URL(String(pageUrl));
-            if (a.origin !== p.origin) return false;
-            var norm = function (x) { return x.replace(/\/+$/, '') || '/'; };
-            return norm(a.pathname) === norm(p.pathname);
+            return _mdSameGallery(
+                new URL(String(albumUrl), String(pageUrl)),
+                new URL(String(pageUrl))
+            );
         } catch (_) {
             return false;
         }
@@ -6925,9 +6960,7 @@
             // current = the page's own gallery only: a linked card is not it.
             if (PVI.mdAlbumMode === 'current') {
                 try {
-                    var pa = new URL(location.href), aa = new URL(href);
-                    var norm = function (x) { return x.replace(/\/+$/, '') || '/'; };
-                    if (pa.origin !== aa.origin || norm(pa.pathname) !== norm(aa.pathname)) return false;
+                    if (!_mdSameGallery(new URL(href), new URL(location.href))) return false;
                 } catch (e) { return false; }
             }
             if (PVI.stack[href]) {
@@ -7044,6 +7077,28 @@
 // Runs in the content script (DOMParser available); no network, no extension APIs.
 // Used by genericHoverAlbum / genericScanAlbum when no sieve rule produced an
 // album; da.genericAlbums gates both callers.
+
+// Shopify's CDN serves a resized copy for ?width=/?height= and the source image
+// when they are absent: measured on colorsuper 2026-12-02, width=1200 was
+// 1200x1503, while width=2048 and no width were the same 1300x1628 original.
+// A generic album must show the original, not whichever rendition the page
+// happened to reference. Other hosts are left alone - their resize contract is
+// unmeasured, and stripping a required parameter would break the URL.
+// >>> CDN-ORIGINAL-URL (tools/verify-album-mode.mjs extracts this)
+function genericOriginalUrl(u) {
+    try {
+        const x = new URL(u);
+        const shop = /\/cdn\/shop\/(?:files|s\/files)\//i.test(x.pathname)
+            || /(?:^|\.)shopify\.com$/i.test(x.hostname) && /\/s\/files\//i.test(x.pathname);
+        if (!shop) return u;
+        if (!x.searchParams.has('width') && !x.searchParams.has('height')) return u;
+        x.searchParams.delete('width');
+        x.searchParams.delete('height');
+        return x.href;
+    } catch (e) { return u; }
+}
+// <<< CDN-ORIGINAL-URL
+
 function genericAlbum(html, pageUrl) {
     const out = { pageUrl, kind: null, count: 0, items: [], thumbs: [], group: null, reason: '', stats: {} };
     let doc;
@@ -7081,6 +7136,9 @@ function genericAlbum(html, pageUrl) {
         return u;
     };
     const jsonWalk = function (v, depth, arr, key) {
+        // Parser guard, not an album cap: an over-deep payload is skipped and
+        // the DOM pass above still stands. Measured on colorsuper 2026-12-02:
+        // the deepest product JSON was 5 levels, so 8 has real headroom.
         if (depth > 8) return;
         if (typeof v === 'string') {
             const u = jsonUrl(v);
@@ -7090,7 +7148,7 @@ function genericAlbum(html, pageUrl) {
         if (!v || typeof v !== 'object') return;
         if (Array.isArray(v)) {
             const here = [];
-            for (let i = 0; i < v.length && i < 400; i++) jsonWalk(v[i], depth + 1, here, key);
+            for (let i = 0; i < v.length; i++) jsonWalk(v[i], depth + 1, here, key);
             if (here.length >= 2) jsonArrays.push({ items: here, key: String(key || '').toLowerCase() });
             return;
         }
@@ -7103,6 +7161,9 @@ function genericAlbum(html, pageUrl) {
         const t = (s.getAttribute('type') || '').toLowerCase();
         if (t !== 'application/json' && t !== 'application/ld+json') return;
         const text = (s.textContent || '').trim();
+        // Same contract as the depth guard: skipping one oversized block does
+        // not truncate the album, the DOM pass still runs. The measured
+        // colorsuper blocks are ~10 KB; this is only a pathological bound.
         if (!text || text.length > 2 * 1024 * 1024) return;
         try { jsonWalk(JSON.parse(text), 0, null, ''); } catch (e) { }
     });
@@ -7248,7 +7309,7 @@ function genericAlbum(html, pageUrl) {
         const jsonPick = jsonArrays.length ? jsonArrays[0].items : (jsonFlat.length >= 2 ? jsonFlat : null);
         if (jsonPick && jsonPick.length >= 2) {
             out.kind = 'media';
-            out.items = jsonPick.slice(0, 60);
+            out.items = Array.from(new Set(jsonPick.map(genericOriginalUrl)));
             out.thumbs = out.items.slice();
             out.count = out.items.length;
             out.group = { tag: 'JSON', cls: 'inline-json' };
@@ -7260,12 +7321,12 @@ function genericAlbum(html, pageUrl) {
     }
     if (best.media.length >= 2) {
         out.kind = 'media';
-        out.items = best.media.map(function (x) { return x.url; }).slice(0, 60);
+        out.items = Array.from(new Set(best.media.map(function (x) { return genericOriginalUrl(x.url); })));
         out.thumbs = out.items.slice();
     } else if (best.pages.length >= 2) {
         out.kind = 'pages';
-        out.items = best.pages.map(function (x) { return x.url; }).slice(0, 60);
-        out.thumbs = best.pages.map(function (x) { return x.thumb || ''; }).slice(0, 60);
+        out.items = best.pages.map(function (x) { return x.url; });
+        out.thumbs = best.pages.map(function (x) { return x.thumb || ''; });
     } else {
         out.reason = 'mixed-too-few';
         return out;
@@ -7288,7 +7349,7 @@ function genericPageImageFromHtml(html, pageUrl) {
     const abs = function (u) { try { return u ? new URL(u, base).href : ''; } catch (e) { return ''; } };
     const og = doc.querySelector('meta[property="og:image"], meta[property="og:image:url"], meta[name="twitter:image"]');
     const ogUrl = og && (og.getAttribute('content') || '');
-    if (ogUrl && !/^data:/i.test(ogUrl)) return abs(ogUrl);
+    if (ogUrl && !/^data:/i.test(ogUrl)) return genericOriginalUrl(abs(ogUrl));
     doc.querySelectorAll('script,style,noscript,header,footer,nav,aside,form,template,svg').forEach(function (n) { n.remove(); });
     let best = '', bestArea = 0;
     doc.querySelectorAll('main img, article img, img').forEach(function (img) {
@@ -7307,7 +7368,7 @@ function genericPageImageFromHtml(html, pageUrl) {
         const area = w * h;
         if (area > bestArea) { bestArea = area; best = abs(src); }
     });
-    return best;
+    return genericOriginalUrl(best);
 }
 
     window.addEventListener("mousemove", PVI.onInitMouseMove, true);

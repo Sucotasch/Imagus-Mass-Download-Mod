@@ -35,6 +35,7 @@ for (const tree of trees) {
 // Execute genericAlbum with a minimal JSON-only DOM: gallery (6) must beat recommendations (10).
 const source = fs.readFileSync(trees[0].content, 'utf8');
 const fn = cutFn(source, 'genericAlbum');
+const cdn = (source.match(/\/\/ >>> CDN-ORIGINAL-URL[\s\S]*?\/\/ <<< CDN-ORIGINAL-URL/) || [''])[0];
 const gallery = Array.from({ length: 6 }, (_, i) => `https://fixture.invalid/media/gallery-${i}.png`);
 const recommendations = Array.from({ length: 10 }, (_, i) => `https://fixture.invalid/media/recommend-${i}.png`);
 const script = {
@@ -49,7 +50,7 @@ const doc = {
 class TestDOMParser {
   parseFromString() { return doc; }
 }
-const genericAlbum = new Function('DOMParser', 'URL', `${fn}\nreturn genericAlbum;`)(TestDOMParser, URL);
+const genericAlbum = new Function('DOMParser', 'URL', `${cdn}\n${fn}\nreturn genericAlbum;`)(TestDOMParser, URL);
 const album = genericAlbum('<html></html>', 'https://fixture.invalid/post');
 assert.equal(album.kind, 'media', 'JSON album must be media');
 assert.equal(album.count, 6, `expected gallery count 6, got ${album.count}`);

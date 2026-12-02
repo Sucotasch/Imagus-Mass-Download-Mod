@@ -736,12 +736,15 @@ function handleMessage(message, sender, sendResponse) {
         case "savePrefs":
             updatePrefs(msg.prefs, function (err) {
                 context.postMessage(err ? { error: err.message || String(err) } : {});
-                // The album mode is read by the content at scan start; a popup
-                // change must reach open tabs without a page reload.
-                if (!err && msg.prefs && msg.prefs.da && typeof msg.prefs.da.albumMode === "string") {
+                // Every da pref is read by the content at scan start (album mode,
+                // generic detection and its cap, sizes...). Broadcast the whole
+                // block, not just albumMode: a cap changed in the popup used to
+                // reach no open tab until the page was reloaded.
+                if (!err && msg.prefs && msg.prefs.da && typeof msg.prefs.da === "object") {
+                    const da = msg.prefs.da;
                     chrome.tabs.query({ url: "<all_urls>" }).then(function (tabs) {
                         tabs.forEach(function (tab) {
-                            chrome.tabs.sendMessage(tab.id, { cmd: "prefsChanged", da: { albumMode: msg.prefs.da.albumMode } }).catch(function () { });
+                            chrome.tabs.sendMessage(tab.id, { cmd: "prefsChanged", da: da }).catch(function () { });
                         });
                     }).catch(function () { });
                 }

@@ -113,7 +113,7 @@
 		"resolutionTimeout": 8,
 		"albumMode": "current",
 		"genericAlbums": false,
-		"genericScanCap": 10,
+		"genericScanCap": 0,
 		"showProgressTab": true,
 		"maxProgressRecords": 100
 	},

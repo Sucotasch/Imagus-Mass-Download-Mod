@@ -4717,7 +4717,10 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         && pop.includes('value="current"') && pop.includes('value="all"'),
         `ALBUM-MODE: ${tree} — the popup select must offer all three modes`);
     const c = readNorm(tree, 'content/content.js');
+    const sameGallery = (c.match(/\/\/ >>> ALBUM-MODE-SAME-GALLERY[\s\S]*?\/\/ <<< ALBUM-MODE-SAME-GALLERY/) || [''])[0];
+    assert.ok(sameGallery, `ALBUM-MODE: ${tree} — the same-gallery block is missing`);
     const allows = new Function(`
+${sameGallery}
 ${cutVarFn(c, '_mdAlbumModeAllows')}
 return _mdAlbumModeAllows;`)();
     const page = 'https://e-hentai.org/g/1/abc/';
@@ -4727,6 +4730,9 @@ return _mdAlbumModeAllows;`)();
         `ALBUM-MODE: ${tree} — Current gallery expands the page's own album (pagination ignored)`);
     assert.strictEqual(allows('current', 'https://e-hentai.org/g/2/def/', page), false,
         `ALBUM-MODE: ${tree} — Current gallery ignores another gallery's album`);
+    assert.strictEqual(allows('current', 'https://rule34.xxx/index.php?page=post&s=view&id=1',
+        'https://rule34.xxx/index.php?page=post&s=list&tags=x'), false,
+        `ALBUM-MODE: ${tree} — a query-only sibling is not the page's own gallery`);
     assert.strictEqual(allows('current', 'https://e-hentai.org/g/1/abc/', 'https://e-hentai.org/'), false,
         `ALBUM-MODE: ${tree} — a front page does not expand linked galleries`);
     assert.strictEqual(allows('current', 'https://other.example/g/1/abc/', page), false,
@@ -4748,8 +4754,8 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
     const defs = JSON.parse(readFileSync(join(repoRoot, tree, 'data/defaults.json'), 'utf8'));
     assert.strictEqual(defs.da.genericAlbums, false,
         `GENERIC: ${tree} — generic gallery detection must be off by default`);
-    assert.strictEqual(defs.da.genericScanCap, 10,
-        `GENERIC: ${tree} — the default scan cap is 10 pages`);
+    assert.strictEqual(defs.da.genericScanCap, 0,
+        `GENERIC: ${tree} - the default scan cap is 0 (all pages; a cap is opt-in)`);
     const opts = readFileSync(join(repoRoot, tree, 'options/options.html'), 'utf8');
     assert.ok(opts.includes('id="da_genericAlbums"') && opts.includes('id="da_genericScanCap"'),
         `GENERIC: ${tree} — the options need the enable checkbox and the cap input`);
