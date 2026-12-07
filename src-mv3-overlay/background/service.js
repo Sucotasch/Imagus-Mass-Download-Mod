@@ -885,7 +885,7 @@ function handleMessage(message, sender, sendResponse) {
                 if (context) context.postMessage({ cmd: "resolved", id: msg.id, m: null, params: msg.params });
                 return true;
             }
-            if ((msg.sieveRev | 0) !== sieveRev) {
+            if (typeof msg.sieveRev === 'number' && (msg.sieveRev | 0) !== sieveRev) {
                 // The page holds an older rule array; a shifted id would run
                 // the wrong rule (F-18). Send the current array once; the
                 // content refreshes and retries on the next hover.

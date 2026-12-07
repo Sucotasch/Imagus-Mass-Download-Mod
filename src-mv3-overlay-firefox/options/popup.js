@@ -6,24 +6,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Album expansion mode: the same da.albumMode pref the options page edits.
     const albumMode = document.getElementById('albumMode');
-    const albumHint = document.getElementById('albumHint');
     const albumMore = document.getElementById('albumMoreLink');
     const albumNextScan = document.getElementById('albumNextScan');
     const t = function (key, fallback) {
         try { return chrome.i18n.getMessage(key) || fallback; } catch (e) { return fallback; }
-    };
-    const hintKeys = {
-        visible: 'DA_ALBUM_MODE_VISIBLE_HINT',
-        current: 'DA_ALBUM_MODE_CURRENT_HINT',
-        all: 'DA_ALBUM_MODE_ALL_HINT'
-    };
-    const hintFallback = {
-        visible: 'Only the items visible on this page. Albums are not expanded.',
-        current: 'The same, plus every page (pagination) of the gallery you are in. Galleries linked from the page are not touched.',
-        all: 'Every gallery reachable from the page — the one you are in, linked and scroll-loaded ones — with all their pages. The most expensive mode; the scan can be stopped.'
-    };
-    const setHint = function (mode) {
-        if (albumHint) albumHint.textContent = t(hintKeys[mode] || hintKeys.current, hintFallback[mode] || hintFallback.current);
     };
     const refreshScanState = function () {
         if (!albumNextScan) return;
@@ -48,11 +34,9 @@ document.addEventListener('DOMContentLoaded', function () {
             try { if (typeof da === 'string') da = JSON.parse(da); } catch (e) { da = null; }
             const mode = (da && da.albumMode) || 'current';
             albumMode.value = mode;
-            setHint(mode);
             refreshScanState();
         });
         albumMode.addEventListener('change', function () {
-            setHint(albumMode.value);
             refreshScanState();
             chrome.runtime.sendMessage({ cmd: 'savePrefs', prefs: { da: { albumMode: albumMode.value } } }, function () {
                 void chrome.runtime.lastError;

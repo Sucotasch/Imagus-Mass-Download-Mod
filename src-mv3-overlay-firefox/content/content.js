@@ -5277,8 +5277,8 @@
                 if (d.sieveStale) {
                     // The worker re-cached the sieve (weekly update/options
                     // save) and this page's rule array is older. Adopt the new
-                    // array; the current hover loses its answer, the next one
-                    // resolves by the new ids (F-18).
+                    // array and retry the element once with the new ids; only a
+                    // real failure shows the R_res error (F-18).
                     if (Array.isArray(d.sieve)) {
                         cfg.sieve = d.sieve;
                         cfg.sieveRev = d.sieveRev;
@@ -5286,7 +5286,16 @@
                         PVI.resetAllNodes();
                         PVI.stack = {};
                     }
+                    var staleTrg = PVI.resolving[d.id];
                     delete PVI.resolving[d.id];
+                    if (staleTrg) {
+                        PVI.TRG = staleTrg;
+                        try {
+                            var again = PVI.find(staleTrg, PVI.x || 0, PVI.y || 0);
+                            if (again === 1 || again === null) return 1;
+                            if (again && again !== false) { PVI.load(again); PVI.show(); return 1; }
+                        } catch (_) { }
+                    }
                     PVI.show("R_res");
                     return 1;
                 }
@@ -5907,7 +5916,7 @@
             warning.style.fontWeight = '600';
             warning.textContent = (opts && opts.warning)
                 ? String(opts.warning)
-                : 'For long scans (hundreds of images), switching to another tab may stop the download. Short scans finish on their own.';
+                : 'For long scans switching to another tab may stop the download.';
             const line = doc.createElement('div');
             line.style.fontSize = '16px';
             line.textContent = String(progressText == null ? '' : progressText);
@@ -6171,7 +6180,7 @@
             PVI._updateDownloadAllStatus(line, {
                 lineParts: lineParts,
                 warning: resp.phase === 'scan'
-                    ? 'For long scans (hundreds of images), switching to another tab may stop the download. Short scans finish on their own.'
+                    ? 'For long scans switching to another tab may stop the download.'
                     : safe
                     ? 'Downloads are still running — this tab can be closed.'
                     : 'Downloads are still running — keep this tab open.',
@@ -7053,7 +7062,7 @@
             if (/\.(?:jpe?g|png|gif|webp|avif|bmp|mp4|webm|mov|mkv)(?:[?#]|$)/i.test(href)) return false;
             if (!mdGenericLinkAllowed(href, PVI.mdAlbumMode)) return false;
             // Rules first: any site rule matching the linked page URL wins.
-            var u = href.replace(/^https?:\/\//, '');
+            var u = href.replace(PVI.rgxHTTPs, '');
             for (var i = 0; i < cfg.sieve.length; i++) {
                 var r = cfg.sieve[i];
                 if (r && r.link && r.link.test && r.link.test(u)) return false;
@@ -7114,7 +7123,7 @@
             if (/\.(?:jpe?g|png|gif|webp|avif|bmp|mp4|webm|mov|mkv)(?:[?#]|$)/i.test(href)) return false;
             if (!mdGenericLinkAllowed(href, cfg.da && cfg.da.albumMode)) return false;
             // Rules first: any site rule that matches the linked page URL wins.
-            var u = href.replace(/^https?:\/\//, '');
+            var u = href.replace(PVI.rgxHTTPs, '');
             for (var i = 0; i < cfg.sieve.length; i++) {
                 var r = cfg.sieve[i];
                 if (r && r.link && r.link.test && r.link.test(u)) return false;

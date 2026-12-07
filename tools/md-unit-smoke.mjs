@@ -4853,6 +4853,10 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         `GENERIC-X: ${tree} — the content must ask the worker for a cross-domain page`);
     assert.ok(/function mdGenericLinkAllowed\(href, mode\)/.test(c) && /\(mode \|\| PVI\.mdAlbumMode\) === 'all'/.test(c),
         `GENERIC-X: ${tree} — only the "all" mode may follow a cross-domain link (hover passes the live pref, the scan its snapshot)`);
+    assert.ok(/href\.replace\(PVI\.rgxHTTPs, ''\)/.test(c),
+        `GENERIC-X: ${tree} — the rules-first check must use the same www-stripping as find`);
+    assert.ok(/typeof msg\.sieveRev === 'number' && \(msg\.sieveRev \| 0\) !== sieveRev/.test(s),
+        `GENERIC-X: ${tree} — a page without sieveRev (old content script) must not be marked stale`);
     assert.ok(!/new URL\(href\)\.origin !== location\.origin\) return false/.test(c),
         `GENERIC-X: ${tree} — the old same-origin gate must be gone`);
 }

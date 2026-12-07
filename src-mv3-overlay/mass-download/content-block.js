@@ -1543,7 +1543,7 @@
             warning.style.fontWeight = '600';
             warning.textContent = (opts && opts.warning)
                 ? String(opts.warning)
-                : 'For long scans (hundreds of images), switching to another tab may stop the download. Short scans finish on their own.';
+                : 'For long scans switching to another tab may stop the download.';
             const line = doc.createElement('div');
             line.style.fontSize = '16px';
             line.textContent = String(progressText == null ? '' : progressText);
@@ -1807,7 +1807,7 @@
             PVI._updateDownloadAllStatus(line, {
                 lineParts: lineParts,
                 warning: resp.phase === 'scan'
-                    ? 'For long scans (hundreds of images), switching to another tab may stop the download. Short scans finish on their own.'
+                    ? 'For long scans switching to another tab may stop the download.'
                     : safe
                     ? 'Downloads are still running — this tab can be closed.'
                     : 'Downloads are still running — keep this tab open.',
@@ -2689,7 +2689,7 @@
             if (/\.(?:jpe?g|png|gif|webp|avif|bmp|mp4|webm|mov|mkv)(?:[?#]|$)/i.test(href)) return false;
             if (!mdGenericLinkAllowed(href, PVI.mdAlbumMode)) return false;
             // Rules first: any site rule matching the linked page URL wins.
-            var u = href.replace(/^https?:\/\//, '');
+            var u = href.replace(PVI.rgxHTTPs, '');
             for (var i = 0; i < cfg.sieve.length; i++) {
                 var r = cfg.sieve[i];
                 if (r && r.link && r.link.test && r.link.test(u)) return false;
@@ -2750,7 +2750,7 @@
             if (/\.(?:jpe?g|png|gif|webp|avif|bmp|mp4|webm|mov|mkv)(?:[?#]|$)/i.test(href)) return false;
             if (!mdGenericLinkAllowed(href, cfg.da && cfg.da.albumMode)) return false;
             // Rules first: any site rule that matches the linked page URL wins.
-            var u = href.replace(/^https?:\/\//, '');
+            var u = href.replace(PVI.rgxHTTPs, '');
             for (var i = 0; i < cfg.sieve.length; i++) {
                 var r = cfg.sieve[i];
                 if (r && r.link && r.link.test && r.link.test(u)) return false;
