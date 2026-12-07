@@ -298,11 +298,11 @@
 
     // Cross-domain albums are only followed in the "all" mode: "current" is by
     // definition the gallery of this page, so it never leaves the site.
-    function mdGenericLinkAllowed(href) {
+    function mdGenericLinkAllowed(href, mode) {
         try {
             if (new URL(href).origin === location.origin) return true;
         } catch (e) { return false; }
-        return PVI.mdAlbumMode === 'all';
+        return (mode || PVI.mdAlbumMode) === 'all';
     }
 
     // NOTE: _getMediaExt removed (Audit N-09) — its result fed only the
@@ -1117,7 +1117,10 @@
                     url: url,
                     referer: window.location.href,
                     isHd: !!isHd,
-                    elementInfo: { tag: 'gallery', src: '' }
+                    elementInfo: { tag: 'gallery', src: '' },
+                    pageDomain: mdTopDomain(window.location.href),
+                    linkDomain: '',
+                    fileDomain: mdTopDomain(url)
                 });
             };
 
@@ -1666,7 +1669,7 @@
             if (PVI.isVideo() && e.target.closest(".vjs-control-bar")) return;
 
             if (PVI.fullZm) {
-                if (e.ctrlKey || PVI.CAP.contains(e.target) || PVI.fullZm === 2) {
+                if (e.ctrlKey || PVI.CAP?.contains(e.target) || PVI.fullZm === 2) {
                     mdownstart = true;
                     pdsp(e);
                     PVI.fullZm = 3;
@@ -1686,7 +1689,7 @@
             return;
         }
 
-        if (e.button === 1 && PVI.TBAR.contains(e.target)) {
+        if (e.button === 1 && PVI.TBAR?.contains(e.target)) {
             // middle click on the toolbar
             e.preventDefault();
             return;
@@ -1807,6 +1810,15 @@
         try { return new URL(url).hostname; } catch (_) { return ""; }
     }
 
+    // Same top-domain derivation as single-save, so `{page_domain}` and
+    // `{link_domain}` put mass and single downloads into the same folder.
+    function mdTopDomain(url) {
+        const host = urlHost(url);
+        const topDomain = /^.*?((?:[^./]*\.)?(?:[^./]{2,3}\.)?[^./?#]+)($|\?|\/|#).*/;
+        const urlPrefix = /^(https?:\/\/)?(www\.)?/;
+        return host.replace(urlPrefix, "").replace(topDomain, "$1").toLowerCase();
+    }
+
     async function download(msg) {
         if (!msg) PVI.showMsg(_("DOWNLOAD_START"));
         let src = msg?.url || getSrc();
@@ -1831,10 +1843,15 @@
                     throw new Error(`${resp.status} ${resp.statusText}`);
                 }
                 resp = await resp.blob();
-                msg.url = URL.createObjectURL(resp);
                 msg.urlName = src.substr(src.lastIndexOf('/') + 1).split('#')[0].split('?')[0];
                 if (platform === "firefox") {
                     msg.blob = resp;
+                } else {
+                    // Chrome's SW cannot create object URLs; the page creates
+                    // it and the SW asks this tab to revoke it on terminal
+                    // state (F-04). msg.url stays the original URL so the
+                    // fallback path still knows what it fetched.
+                    msg.objectUrl = URL.createObjectURL(resp);
                 }
 
                 Port.send(msg);
@@ -2568,7 +2585,28 @@
         },
 
         listen_attr_changes: function (node) {
-            PVI.mutObserver?.observe(node, PVI.mutObserverConf);
+            if (!PVI.mutObserver) return;
+            PVI.observedNodes = PVI.observedNodes || new Set();
+            if (PVI.observedNodes.has(node)) return;
+            PVI.observedNodes.add(node);
+            PVI.mutObserver.observe(node, PVI.mutObserverConf);
+        },
+
+        // MutationObserver has no unobserve(); rebuild the observed set after
+        // a node is reset so long pages do not retain every element they ever
+        // watched (F-21). Batched: one disconnect/re-observe per reset burst.
+        scheduleMutRebuild: function () {
+            if (PVI._mutRebuild || !PVI.mutObserver) return;
+            PVI._mutRebuild = setTimeout(function () {
+                PVI._mutRebuild = null;
+                const obs = PVI.mutObserver;
+                if (!obs || !PVI.observedNodes) return;
+                obs.disconnect();
+                PVI.observedNodes.forEach(function (n) {
+                    if (n.isConnected) obs.observe(n, PVI.mutObserverConf);
+                    else PVI.observedNodes.delete(n);
+                });
+            }, 0);
         },
 
         resetAllNodes: function () {
@@ -2581,6 +2619,7 @@
         },
 
         resetNode: function (node, keepAlbum) {
+            if (PVI.observedNodes && PVI.observedNodes.delete(node)) PVI.scheduleMutRebuild();
             delete node.IMGS_c;
             delete node.IMGS_c_resolved;
             delete node.IMGS_thumb;
@@ -2841,13 +2880,13 @@
             // walk is waiting for; only THAT target skips the debounce, so a
             // user's hover during a scan still coalesces normally.
             if (sendNow || (PVI.mdScanResolveFor && PVI.mdScanResolveFor === trg)) {
-                Port.send({ cmd: "resolve", url: URL, params: params, id: PVI.resolving.push(trg) - 1, scan: PVI.downloadAllActive === true });
+                Port.send({ cmd: "resolve", url: URL, params: params, id: PVI.resolving.push(trg) - 1, scan: PVI.downloadAllActive === true, sieveRev: cfg.sieveRev || 0 });
                 return null;
             }
             if (!PVI.resolve_delay) clearTimeout(PVI.timers.resolver);
             PVI.timers.resolver = setTimeout(function () {
                 PVI.timers.resolver = null;
-                Port.send({ cmd: "resolve", url: URL, params: params, id: PVI.resolving.push(trg) - 1, scan: PVI.downloadAllActive === true });
+                Port.send({ cmd: "resolve", url: URL, params: params, id: PVI.resolving.push(trg) - 1, scan: PVI.downloadAllActive === true, sieveRev: cfg.sieveRev || 0 });
             }, PVI.resolve_delay || (nowait ? 50 : Math.max(50, cfg.hz.delay)));
             return null;
         },
@@ -3606,7 +3645,14 @@
             var src_res_arr = t.IMGS_c_resolved;
             var src = typeof this.src === "function" ? this.src() : this.src;
             if (!src) return;
-            this.removeAttribute("src");
+            if (this === PVI.PLAYER) {
+                // videojs Player is a Component, not a DOM element; it has no
+                // removeAttribute. Clear the source through the Player API and
+                // let the fallback chain below run (F-20).
+                try { PVI.PLAYER.src(""); } catch (_) { }
+            } else {
+                this.removeAttribute("src");
+            }
             do src_left = Array.isArray(src_res_arr) ? src_res_arr.shift() : null;
             while (src_left === src);
             if (!src_res_arr || !src_res_arr.length)
@@ -4777,7 +4823,21 @@
             if (trg.IMGS_c && trg.IMGS_c !== true) {
                 cache = trg.IMGS_c;
             }
-            if (!cache && PVI.genericHoverAlbum) PVI.genericHoverAlbum(trg, e.clientX, e.clientY);
+            if (!cache && PVI.genericHoverAlbum) {
+                var genericPending = PVI.genericHoverAlbum(trg, e.clientX, e.clientY) === 'pending';
+                if (genericPending) {
+                    // The generic page fetch owns this hover; running the
+                    // normal preview now would race it and discard the album
+                    // when the fetch returns (F-16). The fallback inside
+                    // genericHoverAlbum still runs find/load on failure.
+                    PVI.x = e.clientX;
+                    PVI.y = e.clientY;
+                    PVI.TRG = trg;
+                    PVI.fireHide = true;
+                    if (cfg.hz.capNoSBar) e.preventDefault();
+                    return;
+                }
+            }
             if (!cache)
                 if (trg.IMGS_c_resolved) src = trg.IMGS_c_resolved;
                 else PVI.TRG = trg;
@@ -5214,6 +5274,22 @@
         onMessage: function (d, sender, sendResponse) {
             if (!d) return;
             if (d.cmd === "resolved") {
+                if (d.sieveStale) {
+                    // The worker re-cached the sieve (weekly update/options
+                    // save) and this page's rule array is older. Adopt the new
+                    // array; the current hover loses its answer, the next one
+                    // resolves by the new ids (F-18).
+                    if (Array.isArray(d.sieve)) {
+                        cfg.sieve = d.sieve;
+                        cfg.sieveRev = d.sieveRev;
+                        PVI.convertSieveRegexes();
+                        PVI.resetAllNodes();
+                        PVI.stack = {};
+                    }
+                    delete PVI.resolving[d.id];
+                    PVI.show("R_res");
+                    return 1;
+                }
                 var trg = PVI.resolving[d.id];
                 var resolvedForTheRequest = !!trg;
                 trg = trg || PVI.TRG;
@@ -5611,9 +5687,22 @@
                     cfg = e.prefs;
                     if (cfg && !cfg.hz.deactivate && cfg.hz.actTrigger === "0") cfg = null;
                     if (!cfg?.sieve) {
+                        // `sieve: undefined` means the worker has not finished
+                        // its boot updatePrefs yet; deinit here left the first
+                        // page dead until F5 (F-19). Retry hello briefly.
+                        if (cfg && cfg.sieve === undefined) {
+                            PVI._helloRetries = (PVI._helloRetries || 0) + 1;
+                            if (PVI._helloRetries <= 5) {
+                                setTimeout(function () {
+                                    Port.send({ cmd: "hello" }, PVI.onMessage);
+                                }, 250 * PVI._helloRetries);
+                                return;
+                            }
+                        }
                         PVI.init(null, true);
                         return;
                     }
+                    PVI._helloRetries = 0;
                     PVI.freeze = !cfg.hz.deactivate;
                     cfg._freezeTriggerEventKey = cfg.hz.actTrigger.toLowerCase() + "Key";
                     PVI.convertSieveRegexes();
@@ -5653,6 +5742,8 @@
                 PVI.mutObserver.disconnect();
                 PVI.mutObserver = null;
             }
+            PVI.observedNodes = null;
+            if (PVI._mutRebuild) { clearTimeout(PVI._mutRebuild); PVI._mutRebuild = null; }
             if (deinit) return;
 
             PVI.mutObserver = new win.MutationObserver(function (muts) {
@@ -5677,6 +5768,7 @@
                 }
             });
             PVI.mutObserverConf = { attributes: true, attributeOldValue: true, attributeFilter: ["href", "src", "style", "alt", "title"] };
+            PVI.observedNodes = new Set();
         },
 
         _: function (varName) {
@@ -6586,7 +6678,10 @@
                                     referer: window.location.href,
                                     elementInfo: { tag: el.localName, src: el.href || el.src || '' },
                                     isHd: aHd,
-                                    candidates: aCands || undefined
+                                    candidates: aCands || undefined,
+                                    pageDomain: mdTopDomain(window.location.href),
+                                    linkDomain: mdTopDomain(el.href || el.src || ''),
+                                    fileDomain: mdTopDomain(aUrl)
                                 });
                             }
                         }
@@ -6644,7 +6739,10 @@
                                     url: pUrl,
                                     referer: window.location.href,
                                     isHd: pIsHd,
-                                    candidates: pCands
+                                    candidates: pCands,
+                                    pageDomain: mdTopDomain(window.location.href),
+                                    linkDomain: mdTopDomain(el.href || el.src || ''),
+                                    fileDomain: mdTopDomain(pUrl)
                                 });
                             }
                         }
@@ -6702,7 +6800,10 @@
                             url: url,
                             referer: window.location.href,
                             elementInfo: { tag: el.localName, src: el.href || el.src || '' },
-                            isHd: isHd
+                            isHd: isHd,
+                            pageDomain: mdTopDomain(window.location.href),
+                            linkDomain: mdTopDomain(el.href || el.src || ''),
+                            fileDomain: mdTopDomain(url)
                         });
                         Port.send({ cmd: 'updateStatus', status: `Found ${PVI.downloadAllFound} items... (${itemsScanned}/${PVI.downloadAllTotal})`, done: false });
                         // D: 500 → 150 ms — no shared timers between elements
@@ -6950,7 +7051,7 @@
             var href = a.href || '';
             if (!/^https?:/i.test(href) || href === location.href) return false;
             if (/\.(?:jpe?g|png|gif|webp|avif|bmp|mp4|webm|mov|mkv)(?:[?#]|$)/i.test(href)) return false;
-            if (!mdGenericLinkAllowed(href)) return false;
+            if (!mdGenericLinkAllowed(href, PVI.mdAlbumMode)) return false;
             // Rules first: any site rule matching the linked page URL wins.
             var u = href.replace(/^https?:\/\//, '');
             for (var i = 0; i < cfg.sieve.length; i++) {
@@ -6998,6 +7099,12 @@
             if (!mdGenericAlbumsOn() || !trg || !trg.closest) return false;
             var a = trg.closest('a[href]');
             if (!a) return false;
+            // A second hover can land on a child/other element of the SAME
+            // card while the fetch is in flight. Compare the anchor, not the
+            // exact node, or the answer is discarded as stale (F-16).
+            var sameAnchor = function () {
+                return !!(PVI.TRG && PVI.TRG.closest && PVI.TRG.closest('a[href]') === a);
+            };
             var im = trg.localName === 'img' ? trg : a.querySelector('img');
             if (!im) return false;
             if (/(?:logo|icon|sprite|avatar|badge|favicon)/i.test(im.currentSrc || im.src || '')) return false;
@@ -7005,7 +7112,7 @@
             var href = a.href || '';
             if (!/^https?:/i.test(href) || href === location.href) return false;
             if (/\.(?:jpe?g|png|gif|webp|avif|bmp|mp4|webm|mov|mkv)(?:[?#]|$)/i.test(href)) return false;
-            if (!mdGenericLinkAllowed(href)) return false;
+            if (!mdGenericLinkAllowed(href, cfg.da && cfg.da.albumMode)) return false;
             // Rules first: any site rule that matches the linked page URL wins.
             var u = href.replace(/^https?:\/\//, '');
             for (var i = 0; i < cfg.sieve.length; i++) {
@@ -7014,27 +7121,30 @@
             }
             if (PVI.stack[href]) {
                 setTimeout(function () {
-                    if (PVI.TRG !== trg) return;
-                    trg.IMGS_album = href;
-                    trg.IMGS_c_resolved = PVI.stack[href][1] && PVI.stack[href][1][0];
+                    if (!sameAnchor()) return;
+                    var showTrg = PVI.TRG || trg;
+                    showTrg.IMGS_album = href;
+                    showTrg.IMGS_c_resolved = PVI.stack[href][1] && PVI.stack[href][1][0];
+                    PVI.TRG = showTrg;
                     PVI.create();
                     // "1" = ABSOLUTE item 1; a number would be a +1 delta in PVI.album().
                     PVI.album("1");
                     PVI.show();
                     console.log('[generic-album]', { href: href, cached: true, items: PVI.stack[href].length - 1, idx: PVI.stack[href][0], img: String((PVI.IMG && (PVI.IMG.currentSrc || PVI.IMG.src)) || '').slice(0, 140) });
                 }, 120);
-                return false;
+                return 'pending';
             }
             PVI._genericPending = PVI._genericPending || {};
-            if (PVI._genericPending[href]) return false;
+            if (PVI._genericPending[href]) return 'pending';
             PVI._genericPending[href] = true;
             var t0 = Date.now();
             var fallback = function () {
-                if (PVI.TRG !== trg) return;
+                if (!sameAnchor()) return;
                 try {
-                    var s = PVI.find(trg, x, y);
+                    var showTrg = PVI.TRG || trg;
+                    var s = PVI.find(showTrg, x, y);
                     if (s === 1) return;
-                    if (s && s !== false) { PVI.TRG = trg; PVI.load(s); PVI.show(); }
+                    if (s && s !== false) { PVI.TRG = showTrg; PVI.load(s); PVI.show(); }
                     else PVI.reset();
                 } catch (e) { PVI.reset(); }
             };
@@ -7042,7 +7152,7 @@
             mdGenericPageText(href)
                 .then(function (html) {
                     delete PVI._genericPending[href];
-                    if (PVI.TRG !== trg) { console.log('[generic-album]', { href: href, stale: true, ms: Date.now() - t0 }); return; }
+                    if (!sameAnchor()) { console.log('[generic-album]', { href: href, stale: true, ms: Date.now() - t0 }); return; }
                     var album = genericAlbum(html, href);
                     console.log('[generic-album]', { href: href, kind: album.kind, count: album.count, reason: album.reason, ms: Date.now() - t0, bytes: html.length });
                     if (!album || (album.kind !== 'media' && album.kind !== 'pages') || album.count < 2) { fallback(); return; }
@@ -7051,9 +7161,10 @@
                         ? album.items.map(function (u, i) { return [album.thumbs[i] || u, '', u]; })
                         : album.items.map(function (url) { return [url, '']; });
                     PVI.stack[href] = [1].concat(items);
-                    trg.IMGS_album = href;
-                    trg.IMGS_c_resolved = items[0][0];
-                    PVI.TRG = trg;
+                    var showTrg = PVI.TRG || trg;
+                    showTrg.IMGS_album = href;
+                    showTrg.IMGS_c_resolved = items[0][0];
+                    PVI.TRG = showTrg;
                     PVI.create();
                     // "1" = ABSOLUTE item 1; a number would be a +1 delta in PVI.album().
                     PVI.album("1");

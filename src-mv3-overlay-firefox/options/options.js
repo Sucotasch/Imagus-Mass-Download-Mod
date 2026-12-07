@@ -369,7 +369,16 @@ var save = async function () {
     var prefs = {};
     var rgxNewLine = /[\r\n]+/;
     var rgxGrant = /^(?:(;.+)|([!~]{1,2}):(.+))/;
-    if (SieveUI.loaded) prefs.sieve = JSON.stringify(SieveUI.prepareRules());
+    var editorSieve = null, editorJson = null;
+    if (SieveUI.loaded) {
+        editorSieve = SieveUI.prepareRules();
+        editorJson = JSON.stringify(editorSieve);
+        if (SieveUI._externalSieve && editorJson !== SieveUI._loadedJson &&
+            !confirm(_("SIEVE_CONFLICT") || "Sieve was updated in another window. Overwrite it with the editor content?")) {
+            return false;
+        }
+        prefs.sieve = editorJson;
+    }
     for (i = 0; i < fields.length; ++i) {
         fld = fields[i];
         if (fld.readOnly) continue;
@@ -444,12 +453,47 @@ var save = async function () {
     const saveRes = await Port.send({ cmd: "savePrefs", prefs: prefs });
     if (saveRes?.error) {
         alert("Save failed: " + saveRes.error);
-        return;
+        return false;
     }
     await readCfg();
     applyCustomCssOptions();
     updateSavedValues();
+    if (editorJson) {
+        SieveUI._loadedJson = editorJson;
+        SieveUI._externalSieve = null;
+        SieveUI.sieve = editorSieve;
+    }
+    return true;
 };
+
+// F-22: a weekly/remote sieve update (or another window) must not be silently
+// overwritten by this editor's Save. Follow it when there are no local edits;
+// otherwise mark the Save button and ask before overwriting.
+if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener(function (changes, area) {
+        if (area !== "local" || !changes.sieve || !SieveUI.loaded) return;
+        let s = changes.sieve.newValue;
+        try { if (typeof s === "string") s = JSON.parse(s); } catch (_) { s = null; }
+        if (!s || typeof s !== "object" || Array.isArray(s)) return;
+        const incoming = JSON.stringify(s);
+        let local = "";
+        try { local = JSON.stringify(SieveUI.prepareRules()); } catch (_) { return; }
+        const saveBtn = document.getElementById("save_button");
+        if (local === incoming) {
+            SieveUI._loadedJson = incoming;
+            SieveUI._externalSieve = null;
+        } else if (local === SieveUI._loadedJson) {
+            cfg.sieve = s;
+            SieveUI.load(s, { clear: true });
+            SieveUI._loadedJson = JSON.stringify(SieveUI.sieve || {});
+            SieveUI._externalSieve = null;
+            if (saveBtn) saveBtn.classList.remove("alert");
+        } else {
+            SieveUI._externalSieve = s;
+            if (saveBtn) saveBtn.classList.add("alert");
+        }
+    });
+}
 
 var download = function (data, filename, exportAsText) {
     var a = document.createElement("a");
@@ -466,7 +510,7 @@ var download = function (data, filename, exportAsText) {
     }, 1000);
 };
 
-var prefs = function (data, options, ev, includeSieve) {
+var prefs = async function (data, options, ev, includeSieve) {
     var i,
         pref_keys = ["hz", "keys", "tls", "grants", "grantUrls", "da"];
     // #18-3 (2026-11-28): the sieve (~900 KB) rides in the backup only when
@@ -475,10 +519,20 @@ var prefs = function (data, options, ev, includeSieve) {
     if (includeSieve) pref_keys = pref_keys.concat(["sieve", "sieveUpdateLast", "sieveRepository"]);
     if (typeof data === "object") {
         if (JSON.stringify(data) === "{}") return false;
-        if ((options || {}).clear) Port.send({ cmd: "cfg_del", keys: Object.keys(data) });
-        Port.send({ cmd: "savePrefs", prefs: data });
+        if ((options || {}).clear) await Port.send({ cmd: "cfg_del", keys: Object.keys(data) });
+        let res;
+        try {
+            res = await Port.send({ cmd: "savePrefs", prefs: data });
+        } catch (e) {
+            alert("Import failed: " + ((e && e.message) || e));
+            return false;
+        }
+        if (res?.error) {
+            alert("Import failed: " + res.error);
+            return false;
+        }
         location.reload(true);
-        return;
+        return true;
     }
     data = {};
     for (i = 0; i < pref_keys.length; ++i) if (pref_keys[i] in cfg) data[pref_keys[i]] = cfg[pref_keys[i]];
@@ -807,7 +861,7 @@ window.addEventListener(
             "click",
             async function (e) {
                 e.preventDefault();
-                await save();
+                if (await save() === false) return;
                 color_trans(this, "green");
                 e.target.classList.remove("alert");
                 Port.send({ cmd: "deinit_tabs" });

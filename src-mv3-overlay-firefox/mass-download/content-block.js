@@ -236,11 +236,11 @@
 
     // Cross-domain albums are only followed in the "all" mode: "current" is by
     // definition the gallery of this page, so it never leaves the site.
-    function mdGenericLinkAllowed(href) {
+    function mdGenericLinkAllowed(href, mode) {
         try {
             if (new URL(href).origin === location.origin) return true;
         } catch (e) { return false; }
-        return PVI.mdAlbumMode === 'all';
+        return (mode || PVI.mdAlbumMode) === 'all';
     }
 
     // NOTE: _getMediaExt removed (Audit N-09) — its result fed only the
@@ -1055,7 +1055,10 @@
                     url: url,
                     referer: window.location.href,
                     isHd: !!isHd,
-                    elementInfo: { tag: 'gallery', src: '' }
+                    elementInfo: { tag: 'gallery', src: '' },
+                    pageDomain: mdTopDomain(window.location.href),
+                    linkDomain: '',
+                    fileDomain: mdTopDomain(url)
                 });
             };
 
@@ -2311,7 +2314,10 @@
                                     referer: window.location.href,
                                     elementInfo: { tag: el.localName, src: el.href || el.src || '' },
                                     isHd: aHd,
-                                    candidates: aCands || undefined
+                                    candidates: aCands || undefined,
+                                    pageDomain: mdTopDomain(window.location.href),
+                                    linkDomain: mdTopDomain(el.href || el.src || ''),
+                                    fileDomain: mdTopDomain(aUrl)
                                 });
                             }
                         }
@@ -2369,7 +2375,10 @@
                                     url: pUrl,
                                     referer: window.location.href,
                                     isHd: pIsHd,
-                                    candidates: pCands
+                                    candidates: pCands,
+                                    pageDomain: mdTopDomain(window.location.href),
+                                    linkDomain: mdTopDomain(el.href || el.src || ''),
+                                    fileDomain: mdTopDomain(pUrl)
                                 });
                             }
                         }
@@ -2427,7 +2436,10 @@
                             url: url,
                             referer: window.location.href,
                             elementInfo: { tag: el.localName, src: el.href || el.src || '' },
-                            isHd: isHd
+                            isHd: isHd,
+                            pageDomain: mdTopDomain(window.location.href),
+                            linkDomain: mdTopDomain(el.href || el.src || ''),
+                            fileDomain: mdTopDomain(url)
                         });
                         Port.send({ cmd: 'updateStatus', status: `Found ${PVI.downloadAllFound} items... (${itemsScanned}/${PVI.downloadAllTotal})`, done: false });
                         // D: 500 → 150 ms — no shared timers between elements
@@ -2675,7 +2687,7 @@
             var href = a.href || '';
             if (!/^https?:/i.test(href) || href === location.href) return false;
             if (/\.(?:jpe?g|png|gif|webp|avif|bmp|mp4|webm|mov|mkv)(?:[?#]|$)/i.test(href)) return false;
-            if (!mdGenericLinkAllowed(href)) return false;
+            if (!mdGenericLinkAllowed(href, PVI.mdAlbumMode)) return false;
             // Rules first: any site rule matching the linked page URL wins.
             var u = href.replace(/^https?:\/\//, '');
             for (var i = 0; i < cfg.sieve.length; i++) {
@@ -2723,6 +2735,12 @@
             if (!mdGenericAlbumsOn() || !trg || !trg.closest) return false;
             var a = trg.closest('a[href]');
             if (!a) return false;
+            // A second hover can land on a child/other element of the SAME
+            // card while the fetch is in flight. Compare the anchor, not the
+            // exact node, or the answer is discarded as stale (F-16).
+            var sameAnchor = function () {
+                return !!(PVI.TRG && PVI.TRG.closest && PVI.TRG.closest('a[href]') === a);
+            };
             var im = trg.localName === 'img' ? trg : a.querySelector('img');
             if (!im) return false;
             if (/(?:logo|icon|sprite|avatar|badge|favicon)/i.test(im.currentSrc || im.src || '')) return false;
@@ -2730,7 +2748,7 @@
             var href = a.href || '';
             if (!/^https?:/i.test(href) || href === location.href) return false;
             if (/\.(?:jpe?g|png|gif|webp|avif|bmp|mp4|webm|mov|mkv)(?:[?#]|$)/i.test(href)) return false;
-            if (!mdGenericLinkAllowed(href)) return false;
+            if (!mdGenericLinkAllowed(href, cfg.da && cfg.da.albumMode)) return false;
             // Rules first: any site rule that matches the linked page URL wins.
             var u = href.replace(/^https?:\/\//, '');
             for (var i = 0; i < cfg.sieve.length; i++) {
@@ -2739,27 +2757,30 @@
             }
             if (PVI.stack[href]) {
                 setTimeout(function () {
-                    if (PVI.TRG !== trg) return;
-                    trg.IMGS_album = href;
-                    trg.IMGS_c_resolved = PVI.stack[href][1] && PVI.stack[href][1][0];
+                    if (!sameAnchor()) return;
+                    var showTrg = PVI.TRG || trg;
+                    showTrg.IMGS_album = href;
+                    showTrg.IMGS_c_resolved = PVI.stack[href][1] && PVI.stack[href][1][0];
+                    PVI.TRG = showTrg;
                     PVI.create();
                     // "1" = ABSOLUTE item 1; a number would be a +1 delta in PVI.album().
                     PVI.album("1");
                     PVI.show();
                     console.log('[generic-album]', { href: href, cached: true, items: PVI.stack[href].length - 1, idx: PVI.stack[href][0], img: String((PVI.IMG && (PVI.IMG.currentSrc || PVI.IMG.src)) || '').slice(0, 140) });
                 }, 120);
-                return false;
+                return 'pending';
             }
             PVI._genericPending = PVI._genericPending || {};
-            if (PVI._genericPending[href]) return false;
+            if (PVI._genericPending[href]) return 'pending';
             PVI._genericPending[href] = true;
             var t0 = Date.now();
             var fallback = function () {
-                if (PVI.TRG !== trg) return;
+                if (!sameAnchor()) return;
                 try {
-                    var s = PVI.find(trg, x, y);
+                    var showTrg = PVI.TRG || trg;
+                    var s = PVI.find(showTrg, x, y);
                     if (s === 1) return;
-                    if (s && s !== false) { PVI.TRG = trg; PVI.load(s); PVI.show(); }
+                    if (s && s !== false) { PVI.TRG = showTrg; PVI.load(s); PVI.show(); }
                     else PVI.reset();
                 } catch (e) { PVI.reset(); }
             };
@@ -2767,7 +2788,7 @@
             mdGenericPageText(href)
                 .then(function (html) {
                     delete PVI._genericPending[href];
-                    if (PVI.TRG !== trg) { console.log('[generic-album]', { href: href, stale: true, ms: Date.now() - t0 }); return; }
+                    if (!sameAnchor()) { console.log('[generic-album]', { href: href, stale: true, ms: Date.now() - t0 }); return; }
                     var album = genericAlbum(html, href);
                     console.log('[generic-album]', { href: href, kind: album.kind, count: album.count, reason: album.reason, ms: Date.now() - t0, bytes: html.length });
                     if (!album || (album.kind !== 'media' && album.kind !== 'pages') || album.count < 2) { fallback(); return; }
@@ -2776,9 +2797,10 @@
                         ? album.items.map(function (u, i) { return [album.thumbs[i] || u, '', u]; })
                         : album.items.map(function (url) { return [url, '']; });
                     PVI.stack[href] = [1].concat(items);
-                    trg.IMGS_album = href;
-                    trg.IMGS_c_resolved = items[0][0];
-                    PVI.TRG = trg;
+                    var showTrg = PVI.TRG || trg;
+                    showTrg.IMGS_album = href;
+                    showTrg.IMGS_c_resolved = items[0][0];
+                    PVI.TRG = showTrg;
                     PVI.create();
                     // "1" = ABSOLUTE item 1; a number would be a +1 delta in PVI.album().
                     PVI.album("1");

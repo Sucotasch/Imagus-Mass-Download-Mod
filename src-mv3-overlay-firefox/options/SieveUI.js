@@ -8,6 +8,8 @@ var sieve_sec,
         lastXY: [],
         cntr: 0,
         sieve: {},
+        _loadedJson: '',
+        _externalSieve: null,
         init: function () {
             this.loaded = true;
             this.search_f = document.getElementById("sieve_search");
@@ -188,6 +190,8 @@ var sieve_sec,
                 console.error(ex);
             }
             if (!SieveUI.loaded) SieveUI.init();
+            // Baseline for the external-update conflict check in options.js.
+            SieveUI._loadedJson = JSON.stringify(SieveUI.sieve || {});
         },
         prepareRules: function (ignore_dupes) {
             var rgxWhitespace = /\s+/g,

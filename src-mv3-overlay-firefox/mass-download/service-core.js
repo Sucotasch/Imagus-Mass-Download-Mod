@@ -466,6 +466,7 @@ function handleDownloadAll(msg, sender, sendResponse) {
             return;
         }
         const tabId = tabs[0].id;
+        mdSessionPrivate = tabs[0].incognito === true;
         downloadInitiatorTabId = tabId;
         mdSendToContent(tabId, { cmd: 'downloadAll' }, { frameId: 0 })
             .then(function () {
@@ -637,6 +638,7 @@ function handleDownloadMass(msg, sender) {
     // advanceToNextCandidate chain, so the payload is sanitized here (it comes
     // from a page) and capped.
     const candidates = mdNormalizeCandidates(msg.candidates);
+    mdSessionPrivate = sender.tab?.incognito === true;
     filterQueue.push({
         url: ensureAbsoluteUrl(msg.url),
         referer: msg.referer,
@@ -1456,6 +1458,8 @@ function mdCheckInitiatorGone() {
     }).catch(function () { mdConcludeAbandonedScan(); });
 }
 
+var mdSessionPrivate = false;
+
 function mdBuildSnapshot() {
     const rows = [];
     const full = {
@@ -1574,6 +1578,11 @@ function mdFlushSession() {
         mdDropSessionSnapshot();
         return;
     }
+    // Firefox incognito is 'spanning': the same worker serves private and
+    // normal windows. Never write a private session's URLs/initiator into the
+    // shared storage.session; the session stays in memory (no recovery for
+    // private windows, no leak into a normal window's progress tab).
+    if (mdSessionPrivate) { mdDropSessionSnapshot(); return; }
     let snap;
     try { snap = mdFitSnapshot(mdBuildSnapshot(), MD_SNAPSHOT_MAX_BYTES); } catch (e) { return; }
     mdPersistBusy = true;
@@ -3159,6 +3168,39 @@ function armStallWatchdog(task, downloadId) {
     return task._stallTimer;
 }
 
+// A transfer that keeps reporting bytes but at a trickle rate never trips the
+// stall timer and would hold one of the few download slots forever. This hard
+// net is re-armed on every delta (so a large but live file survives) up to a
+// total ceiling per attempt; the 60 s stall still handles silence.
+const HARD_MS = 5 * 60 * 1000;
+const HARD_TOTAL_MS = 30 * 60 * 1000;
+function mdHardTimeout(task, downloadId) {
+    if (task._hardFailed) return;
+    task._hardFailed = true;
+    chrome.downloads.search({ id: downloadId }, function (results) {
+        if (chrome.runtime.lastError) { /* fall through: treat as in-flight */ }
+        if (results && results[0] && results[0].state === 'complete') {
+            releaseDownloadSlot(task);
+            return;
+        }
+        chrome.downloads.cancel(downloadId, function () {
+            if (chrome.runtime.lastError) { /* already finished/erased */ }
+        });
+        updateDownloadProgress(task.url, 'failed', 0, 'Download timed out', downloadId, task);
+        releaseDownloadSlot(task);
+    });
+}
+function armHardWatchdog(task, downloadId) {
+    if (!task._hardStartedAt) task._hardStartedAt = Date.now();
+    const left = HARD_TOTAL_MS - (Date.now() - task._hardStartedAt);
+    if (left <= 0) { mdHardTimeout(task, downloadId); return; }
+    if (task._watchdog) clearTimeout(task._watchdog);
+    task._watchdog = setTimeout(function () {
+        task._watchdog = null;
+        mdHardTimeout(task, downloadId);
+    }, Math.min(HARD_MS, left));
+}
+
 // 2026-09-21 — the ' (1)' duplicate, measured live.
 //
 // A run left b8e371b4130c1c24212b8ddd2f274af3.png (1061104 bytes, 20:16:03) and
@@ -3649,6 +3691,19 @@ function mdDlReset() {
     if (mdDlRetryTimer) { clearTimeout(mdDlRetryTimer); mdDlRetryTimer = null; }
 }
 
+// Top-domain fallback for mass tasks that do not carry pageDomain/linkDomain/
+// fileDomain (group/retry paths, old snapshots). Matches the content's
+// single-save derivation, so {page_domain}/{link_domain} land in the same
+// folder for both paths.
+function mdHostDomain(u) {
+    try {
+        const host = new URL(u).hostname;
+        const topDomain = /^.*?((?:[^./]*\.)?(?:[^./]{2,3}\.)?[^./?#]+)($|\?|\/|#).*/;
+        const urlPrefix = /^(https?:\/\/)?(www\.)?/;
+        return host.replace(urlPrefix, "").replace(topDomain, "$1").toLowerCase();
+    } catch (_) { return ''; }
+}
+
 function processDownloadQueue() {
     let maxConcurrentDownloads = Number(cachedPrefs.da?.maxConcurrentDownloads) || 3;
     if (!Number.isFinite(maxConcurrentDownloads) || maxConcurrentDownloads < 1) maxConcurrentDownloads = 3;
@@ -3751,10 +3806,22 @@ function processDownloadQueue() {
                 return undefined;
             }
         })();
-        const filename = typeof rawFilename === 'string'
-            ? rawFilename.replace(/[\\/:*?"<>|\r\n\x00-\x1f]/g, '_')
+        let filename = typeof rawFilename === 'string'
+            ? sanitizeFilename(rawFilename)
             : rawFilename;
         task.filename = filename;
+
+        // saveDir now applies to mass downloads too (it used to be single-save
+        // only). Keep task.filename as the BASE name: a retry re-enters this
+        // block, and storing the full path here would sanitize its slashes and
+        // prefix the directory a second time.
+        const baseName = filename ? String(filename).split('/').pop() : getFilenameFromUrl(task.url);
+        const dir = getDownloadDirectory({
+            pageDomain: task.pageDomain || mdHostDomain(task.referer),
+            linkDomain: task.linkDomain || mdHostDomain(task.elementInfo && (task.elementInfo.src || task.elementInfo.href) || ''),
+            fileDomain: task.fileDomain || mdHostDomain(task.url)
+        });
+        const dlFilename = dir && baseName ? dir + '/' + sanitizeFilename(baseName) : baseName;
 
         // Referer-retried payloads: a Blob on Firefox (event page can
         // materialize it — guarded), or a content-created object URL on
@@ -3797,7 +3864,7 @@ function processDownloadQueue() {
 
         chrome.downloads.download({
             url: dlUrl,
-            filename: filename,
+            filename: dlFilename,
             conflictAction: "uniquify",
             ...(platform === "firefox" ? { incognito: task.isPrivate === true } : {}),
             ...(mdDnrReq ? { headers: [{ name: "Referer", value: mdDnrReq.referer }] } : {})
@@ -3809,26 +3876,20 @@ function processDownloadQueue() {
                 releaseDownloadSlot(task);
             } else {
                 task._downloadId = downloadId;
+                // A new attempt starts a new hard-net budget; a retry after
+                // cancel must not inherit the previous attempt's spent time.
+                task._hardStartedAt = Date.now();
+                task._hardFailed = false;
                 // The requested target name, kept for the duplicate telemetry
                 // (see serializeProgressEntry): what we ASKED Chrome to write.
-                task._requestedName = mdBasename(filename);
+                task._requestedName = mdBasename(dlFilename || filename);
                 downloadIdToTask.set(downloadId, task);
                 updateDownloadProgress(task.url, 'downloading', 0, null, downloadId, task);
                 // Gradient watchdog (see armStallWatchdog): 60 s of complete
-                // silence frees the slot long before the 5-minute hard net.
+                // silence frees the slot long before the hard net. The hard net
+                // is re-armed on every delta (onChanged) up to HARD_TOTAL_MS.
                 armStallWatchdog(task, downloadId);
-                const WATCHDOG_MS = 5 * 60 * 1000;
-                const watchdog = setTimeout(() => {
-                    // Audit N-16: callback consumes chrome.runtime.lastError when
-                    // the download already reached a terminal state.
-                    chrome.downloads.cancel(downloadId, () => {
-                        // NF-8: already finished/erased is the normal case here.
-                        if (chrome.runtime.lastError) { /* nothing to cancel */ }
-                    });
-                    updateDownloadProgress(task.url, 'failed', 0, 'Download timed out', downloadId, task);
-                    releaseDownloadSlot(task);
-                }, WATCHDOG_MS);
-                task._watchdog = watchdog;
+                armHardWatchdog(task, downloadId);
             }
         });
     }
@@ -4271,6 +4332,7 @@ chrome.downloads.onChanged.addListener(function (delta) {
     // Gradient watchdog: any delta for this download proves it is alive —
     // re-arm its stall timer (releaseDownloadSlot cleared it once terminal).
     if (existingTask._stallTimer) armStallWatchdog(existingTask, delta.id);
+    if (existingTask._watchdog) armHardWatchdog(existingTask, delta.id);
 
     chrome.downloads.search({ id: delta.id }, function (results) {
         // NF-8: consume runtime.lastError (Chrome logs "Unchecked

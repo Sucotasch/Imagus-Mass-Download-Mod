@@ -3,6 +3,11 @@
 var manifest = chrome.runtime.getManifest();
 var cachedSieveRes = [],
     cachedPrefs = {};
+// Persisted sieve identity: incremented whenever cacheSieve() replaces the
+// rule array, so a content script that still holds an older array can be told
+// to refresh instead of resolving a shifted rule id. Stored in storage.local
+// so a worker restart does not reset it to 0.
+var sieveRev = 0;
 
 // === MASS DOWNLOAD ===
 importScripts('../mass-download/service-init.js', '../mass-download/service-core.js', '../mass-download/md-dnr.js');
@@ -429,6 +434,11 @@ function cacheSieve(newSieve) {
     cachedPrefs.sieve = cachedSieve;
 }
 
+function mdBumpSieveRev() {
+    sieveRev++;
+    cfg.set({ sieveRev: sieveRev }).catch(function () { });
+}
+
 // onInstalled (an extension (re)load) and the boot-time updatePrefs() both
 // reconcile this menu. Two interleaved remove->create transactions end as
 // "Cannot create item with duplicate id ignore-element" (live 2026-10-22: two
@@ -474,6 +484,10 @@ function syncIgnoreElementMenu(enabled) {
 }
 
 let prefsMutex = Promise.resolve();
+// Resolves when the boot-time updatePrefs() has cached the sieve. initTab and
+// the first resolve wait on it instead of answering with empty prefs (F-19) or
+// dereferencing an absent sieve (F-02).
+let prefsReady = null;
 function mdPrefOwn(prefs, key) {
     return Object.prototype.hasOwnProperty.call(prefs, key);
 }
@@ -498,6 +512,9 @@ function mdPrefArray(prefs, storedPrefs, defaults, key) {
 async function updatePrefs(prefs, callback) {
     prefs = prefs || {};
     let saveError = null;
+    if (!sieveRev) {
+        try { sieveRev = Number((await cfg.get("sieveRev")).sieveRev) || 0; } catch (_) { }
+    }
 
     // The read-merge-write is one transaction: two concurrent savePrefs used to
     // read the same old storage and the later write silently reverted the other
@@ -508,6 +525,11 @@ async function updatePrefs(prefs, callback) {
         let storedPrefs = await cfg.get(Object.keys(defaults));
         let newPrefs = {};
         let changes = {};
+        // The compiled sieve is not a defaults key, so `cachedPrefs = newPrefs`
+        // below drops it. Keep the previous array and put it back in the same
+        // synchronous step - a resolve that arrives before the post-mutex
+        // storage read must still see a sieve (F-02).
+        const prevSieve = cachedPrefs && cachedPrefs.sieve;
 
         for (let key in defaults) {
             let isChanged = false;
@@ -560,23 +582,32 @@ async function updatePrefs(prefs, callback) {
         mdCompileGrants(processedGrants);
 
         cachedPrefs = newPrefs;
-        await toggleIgnoreElementMenu(newPrefs?.hz?.grantUrlsEnabled);
+        // Install the sieve before the first await of this transaction: a
+        // resolve arriving here must never see the new prefs without a sieve.
+        // cacheSieve writes the compiled array onto cachedPrefs, so it has to
+        // run after the swap; it used to run after an await, which is the F-02
+        // window.
         if (prefs.sieve) {
             changes.sieve = typeof prefs.sieve === "string" ? JSON.parse(prefs.sieve) : prefs.sieve;
             cacheSieve(changes.sieve);
+            mdBumpSieveRev();
+        } else if (prevSieve) {
+            cachedPrefs.sieve = prevSieve;
         }
+        await toggleIgnoreElementMenu(newPrefs?.hz?.grantUrlsEnabled);
         await cfg.set(changes);
     }).catch(err => {
         saveError = err;
         console.error('updatePrefs storage error:', err);
     }));
 
-    if (!prefs.sieve) {
+    if (!prefs.sieve && !cachedPrefs.sieve) {
         const data = await cfg.get("sieve");
         if (!data?.sieve) {
             await updateSieve(false);
         } else {
             cacheSieve(data.sieve);
+            mdBumpSieveRev();
         }
     }
     if (typeof callback === "function") {
@@ -613,11 +644,19 @@ function mdRecordResolveFallback(url) {
 // (2 min, 200 entries) — a page's markup for a rule does not change that fast.
 var MD_RESOLVE_BODY_TTL_MS = 120000;
 var MD_RESOLVE_BODY_MAX = 200;
+// Memory guards, not content limits: an oversized body is simply not cached
+// (the resolve still uses it), and the oldest entries are evicted when the
+// cache budget is reached. body.length is UTF-16 code units, so *2 is the
+// conservative byte estimate for a JS string.
+var MD_RESOLVE_BODY_MAX_BYTES = 2 * 1024 * 1024;
+var MD_RESOLVE_CACHE_BYTES = 32 * 1024 * 1024;
+var mdResolveBodyBytes = 0;
 var mdResolveBodyCache = new Map();
 function mdResolveBodyGet(url) {
     const hit = mdResolveBodyCache.get(url);
     if (!hit) return null;
     if (Date.now() - hit.ts > MD_RESOLVE_BODY_TTL_MS) {
+        mdResolveBodyBytes -= hit.bytes || 0;
         mdResolveBodyCache.delete(url);
         return null;
     }
@@ -625,11 +664,24 @@ function mdResolveBodyGet(url) {
 }
 function mdResolveBodySet(url, body) {
     if (typeof body !== "string" || !body) return;
-    if (mdResolveBodyCache.size >= MD_RESOLVE_BODY_MAX) {
-        const oldest = mdResolveBodyCache.keys().next().value;
-        if (oldest !== undefined) mdResolveBodyCache.delete(oldest);
+    const bytes = body.length * 2;
+    if (bytes > MD_RESOLVE_BODY_MAX_BYTES) return;
+    const old = mdResolveBodyCache.get(url);
+    if (old) {
+        mdResolveBodyBytes -= old.bytes || 0;
+        mdResolveBodyCache.delete(url);
     }
-    mdResolveBodyCache.set(url, { ts: Date.now(), body });
+    while (mdResolveBodyCache.size >= MD_RESOLVE_BODY_MAX
+        || (mdResolveBodyBytes + bytes > MD_RESOLVE_CACHE_BYTES && mdResolveBodyCache.size)) {
+        const oldest = mdResolveBodyCache.keys().next().value;
+        if (oldest === undefined) break;
+        const prev = mdResolveBodyCache.get(oldest);
+        mdResolveBodyBytes -= prev ? (prev.bytes || 0) : 0;
+        mdResolveBodyCache.delete(oldest);
+    }
+    if (mdResolveBodyBytes < 0) mdResolveBodyBytes = 0;
+    mdResolveBodyCache.set(url, { ts: Date.now(), body, bytes });
+    mdResolveBodyBytes += bytes;
 }
 function mdFetchViaTab(sender, url, postData) {
     let target, page;
@@ -662,11 +714,33 @@ function mdFetchViaTab(sender, url, postData) {
 // IP-range guard if this ever accepts URLs from outside our content script.
 var MD_GENERIC_FETCH_MS = 8000;
 var MD_GENERIC_FETCH_MAX = 8 * 1024 * 1024;
-function mdGenericFetch(url) {
+function mdIsPrivateHost(host) {
+    const h = String(host || '').toLowerCase().replace(/^\[|\]$/g, '');
+    if (!h) return false;
+    if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local')) return true;
+    const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
+    if (v4) {
+        const a = +v4[1], b = +v4[2];
+        return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254)
+            || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+    }
+    return h === '::1' || /^f[cd][0-9a-f]{2}:/i.test(h) || /^fe80:/i.test(h);
+}
+
+function mdGenericFetch(url, pageUrl) {
     return new Promise((resolve) => {
         let u;
         try { u = new URL(url); } catch (_) { resolve({ ok: false, reason: "bad-url" }); return; }
         if (!/^https?:$/.test(u.protocol)) { resolve({ ok: false, reason: "bad-scheme" }); return; }
+        if (mdIsPrivateHost(u.hostname)) {
+            // A public page must not make the worker probe the user's LAN
+            // (blind SSRF). A page that is itself private (home gallery) may
+            // still link to another private host. DNS/redirect rebinding is
+            // still open; this is the cheap, feature-preserving guard.
+            let pageHost = '';
+            try { pageHost = new URL(String(pageUrl || '')).hostname; } catch (_) { }
+            if (!mdIsPrivateHost(pageHost)) { resolve({ ok: false, reason: "private-host" }); return; }
+        }
         const ctl = new AbortController();
         const timer = setTimeout(() => ctl.abort(), MD_GENERIC_FETCH_MS);
         fetch(u.href, { credentials: "omit", signal: ctl.signal })
@@ -698,7 +772,7 @@ function handleMessage(message, sender, sendResponse) {
     switch (msg.cmd) {
         case "hello": {
             initTab(sender, sendResponse);
-            break;
+            return true; // initTab is async on a cold worker
         }
         case "toggle":
             toggleTab(sender.tab);
@@ -795,6 +869,32 @@ function handleMessage(message, sender, sendResponse) {
             openUrl(msg, sender);
             break;
         case "resolve": {
+            if (!cachedPrefs.sieve) {
+                // Cold worker: wait for the boot updatePrefs instead of
+                // dereferencing an absent sieve (F-02). One re-dispatch after
+                // the promise; the flag prevents a loop if the cache stayed
+                // empty (blocked/read error).
+                if (!message._prefsWaited && prefsReady) {
+                    message._prefsWaited = true;
+                    prefsReady.then(
+                        function () { handleMessage(message, sender, sendResponse); },
+                        function () { handleMessage(message, sender, sendResponse); }
+                    );
+                    return true;
+                }
+                if (context) context.postMessage({ cmd: "resolved", id: msg.id, m: null, params: msg.params });
+                return true;
+            }
+            if ((msg.sieveRev | 0) !== sieveRev) {
+                // The page holds an older rule array; a shifted id would run
+                // the wrong rule (F-18). Send the current array once; the
+                // content refreshes and retries on the next hover.
+                if (context) context.postMessage({
+                    cmd: "resolved", id: msg.id, m: null, params: msg.params,
+                    sieveStale: true, sieveRev: sieveRev, sieve: cachedPrefs.sieve
+                });
+                return true;
+            }
             const data = {
                 cmd: "resolved",
                 id: msg.id,
@@ -972,7 +1072,8 @@ function handleMessage(message, sender, sendResponse) {
             // Cross-domain page body for the generic gallery resolver. The
             // answer is the reply to this message (see mdGenericPageText).
             if (!context) break;
-            mdGenericFetch(msg.url).then((r) => {
+            const pageUrlForFetch = (sender && sender.tab && sender.tab.url) || (context && context.origin) || '';
+            mdGenericFetch(msg.url, pageUrlForFetch).then((r) => {
                 context.postMessage(Object.assign({ cmd: "genericFetchResult" }, r));
             });
             return true;
@@ -1252,7 +1353,9 @@ async function download(msg, tab, sendResponse) {
     // on purpose: if this download is refused too, the page-fetch fallback re-enters
     // this function with the same msg object, and it must then download msg.url (the
     // page's fresh blob), not a stale — by then revoked — offscreen URL.
-    const objectUrl = msg.blob ? URL.createObjectURL(msg.blob) : (msg._offscreenObjectUrl || null);
+    const objectUrl = msg.blob ? URL.createObjectURL(msg.blob)
+        : (msg._offscreenObjectUrl || msg.objectUrl || null);
+    if (msg.objectUrl && !msg._offscreenObjectUrl) msg._objectUrlScope = 'content';
     delete msg._offscreenObjectUrl;
     const params = {
         url: objectUrl || msg.url,
@@ -1274,13 +1377,13 @@ async function download(msg, tab, sendResponse) {
         return;
     }
 
-    // save info in case we need to use alternative downloading method
-    if (!msg.alterDownload) {
-        msg.tabId = tabId;
-        msg.sendResponse = sendResponse;
-        msg._objectUrl = objectUrl;
-        downloadItems[id] = msg;
-    }
+    // save info in case we need to use alternative downloading method.
+    // Retries (alterDownload) must register too: otherwise their object URL
+    // is never revoked and the content never learns the retry's outcome (F-04).
+    msg.tabId = tabId;
+    msg.sendResponse = sendResponse;
+    msg._objectUrl = objectUrl;
+    downloadItems[id] = msg;
 }
 // NOTE: upstream 8.20 routes saveDir renaming through
 // chrome.downloads.onDeterminingFilename — deliberately NOT ported: the
@@ -1299,6 +1402,10 @@ chrome.downloads.onChanged.addListener(function (delta) {
             // The offscreen document is the only context that can revoke a URL it
             // created — same routing as the mass path (releaseDownloadSlot).
             mdOffscreenRevokeObjectUrl(msg._objectUrl);
+        } else if (msg._objectUrlScope === 'content' && msg.tabId != null) {
+            // The page created this URL; only the page can revoke it. A closed
+            // tab is fine: the blob dies with the page.
+            chrome.tabs.sendMessage(msg.tabId, { cmd: 'revokeObjectUrl', url: msg._objectUrl }).catch(function () { });
         } else if (msg._objectUrl) {
             URL.revokeObjectURL(msg._objectUrl);
         }
@@ -1368,11 +1475,6 @@ chrome.downloads.onChanged.addListener(function (delta) {
     }
 });
 
-
-function keepAlive() {
-    // keep the service worker alive
-    setInterval(chrome.runtime.getPlatformInfo, 25_000);
-}
 
 let optionsOpened = false;
 
@@ -1514,7 +1616,13 @@ async function autoUpdateSieve(alarm) {
     }
 }
 
-function initTab(sender, sendResponse) {
+async function initTab(sender, sendResponse) {
+    // On a cold worker the content may say hello before the boot updatePrefs
+    // has read/compiled the sieve. Answering with `sieve: undefined` made the
+    // content deinit itself (F-19), so wait for the boot promise first.
+    if (!cachedPrefs.sieve && prefsReady) {
+        try { await prefsReady; } catch (_) { }
+    }
     const resp = {
         cmd: "hello",
         isIframe: !!sender.frameId,
@@ -1525,6 +1633,7 @@ function initTab(sender, sendResponse) {
             keys: cachedPrefs.keys,
             da: cachedPrefs.da,
             grantUrls: cachedPrefs.grantUrls,
+            sieveRev: sieveRev,
             app: { name: manifest.name, version: manifest.version },
             messages: scriptMessages,
         }
@@ -1754,7 +1863,7 @@ chrome.tabs.onActivated.addListener(async function(info) {
 
 
 chrome.action.setTitle({ title: MD_ACTION_TITLE });
-updatePrefs(null, registerContentScripts);
+prefsReady = updatePrefs(null, registerContentScripts);
 chrome.runtime.onStartup.addListener(updatePrefs);
 // Diagnostic companion to the worker marker (mdRecordWorkerStart in
 // service-core.js): a browser start is the one event that clears
@@ -1824,8 +1933,6 @@ chrome.runtime.onMessage?.addListener(onMessage);
 // during that boot window was dropped silently (the sender cannot tell, see
 // Port.send in common/app.js).
 chrome.runtime.onUserScriptMessage?.addListener(onMessage);
-
-keepAlive();
 
 if (chrome.contextMenus) {
     chrome.runtime.onInstalled.addListener(() => {

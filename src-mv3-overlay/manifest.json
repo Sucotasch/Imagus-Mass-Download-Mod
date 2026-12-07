@@ -3,6 +3,7 @@
 
 	"name": "Imagus Reborn MD",
 	"version": "2026.12.02.1",
+	"minimum_chrome_version": "120",
 	"description": "__MSG_APP_DESCRIPTION__",
 	"default_locale": "en",
 	"homepage_url": "https://www.reddit.com/r/Imagus",

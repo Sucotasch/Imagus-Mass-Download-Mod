@@ -977,17 +977,23 @@ return { mdDnrRequestFor: mdDnrRequestFor, mdRuleIdForHost: mdRuleIdForHost, hos
         // free the slot only after the browser calls (no second verdict).
         for (const [label, coreText] of [['Chrome', src], ['FF', ffCoreSrc]]) {
             const stall = /const STALL_MS = (\d+) \* 1000;/.exec(coreText);
-            const hard = /const WATCHDOG_MS = (\d+) \* 60 \* 1000;/.exec(coreText);
+            const hard = /const HARD_MS = (\d+) \* 60 \* 1000;/.exec(coreText);
             assert.ok(stall, `stall watchdog: ${label} must declare STALL_MS`);
             assert.ok(hard, `stall watchdog: ${label} must keep the hard timeout net`);
+            assert.ok(/const HARD_TOTAL_MS = \d+ \* 60 \* 1000;/.test(coreText),
+                `stall watchdog: ${label} must keep a total ceiling for trickle downloads`);
             assert.ok(Number(stall[1]) * 1000 < Number(hard[1]) * 60 * 1000,
                 `stall watchdog: ${label} stall window must be shorter than the hard net`);
             assert.ok(/armStallWatchdog\(task, downloadId\);/.test(coreText),
                 `stall watchdog: ${label} the download callback must arm it`);
+            assert.ok(/armHardWatchdog\(task, downloadId\);/.test(coreText),
+                `stall watchdog: ${label} the download callback must arm the hard net`);
             assert.ok(/task\._downloadId = downloadId;/.test(coreText),
                 `stall watchdog: ${label} must set _downloadId before arming (cancel target)`);
             assert.ok(/if \(existingTask\._stallTimer\) armStallWatchdog\(existingTask, delta\.id\);/.test(coreText),
                 `stall watchdog: ${label} every onChanged delta must re-arm it`);
+            assert.ok(/if \(existingTask\._watchdog\) armHardWatchdog\(existingTask, delta\.id\);/.test(coreText),
+                `stall watchdog: ${label} every onChanged delta must re-arm the hard net`);
             // Re-arm must sit BEFORE the async downloads.search: the timer has to
             // be pushed back for every delta, not only for deltas whose search
             // returns a row.
@@ -1005,6 +1011,30 @@ return { mdDnrRequestFor: mdDnrRequestFor, mdRuleIdForHost: mdRuleIdForHost, hos
                 `stall watchdog: ${label} cancel callback must consume lastError`);
             assert.ok(/clearTimeout\(task\._stallTimer\);/.test(cutFnFrom(coreText, 'releaseDownloadSlot')),
                 `stall watchdog: ${label} releaseDownloadSlot must clear the stall timer`);
+            const hardArm = cutFnFrom(coreText, 'armHardWatchdog');
+            assert.ok(/clearTimeout\(task\._watchdog\);/.test(hardArm),
+                `stall watchdog: ${label} hard net arming twice must not leak a timer`);
+            assert.ok(/task\._hardStartedAt/.test(hardArm) && /HARD_TOTAL_MS/.test(hardArm),
+                `stall watchdog: ${label} hard net must keep the per-attempt total budget`);
+            const hardFail = cutFnFrom(coreText, 'mdHardTimeout');
+            assert.ok(/chrome\.downloads\.search/.test(hardFail) && /state === 'complete'/.test(hardFail),
+                `stall watchdog: ${label} hard net must not fail an already-complete download`);
+            assert.ok(/chrome\.downloads\.cancel/.test(hardFail) && /releaseDownloadSlot\(task\)/.test(hardFail),
+                `stall watchdog: ${label} hard net must cancel and free the slot`);
+            assert.ok(/clearTimeout\(task\._watchdog\);/.test(cutFnFrom(coreText, 'releaseDownloadSlot')),
+                `stall watchdog: ${label} releaseDownloadSlot must clear the hard timer`);
+        }
+
+        // F-06: Firefox incognito is spanning, so a private session must not be
+        // written into the shared storage.session. The in-memory session still
+        // works; only recovery for private windows is lost.
+        for (const [label, coreText] of [['Chrome', src], ['FF', ffCoreSrc]]) {
+            assert.ok(/mdSessionPrivate = tabs\[0\]\.incognito === true/.test(coreText),
+                `F-06: ${label} — the session must remember a private initiator`);
+            assert.ok(/mdSessionPrivate = sender\.tab\?\.incognito === true/.test(coreText),
+                `F-06: ${label} — a content-initiated task must set the private flag`);
+            assert.ok(/if \(mdSessionPrivate\) \{ mdDropSessionSnapshot\(\); return; \}/.test(coreText),
+                `F-06: ${label} — a private session must not be persisted`);
         }
 
         // --- 2026-09-12: session snapshot + recovery (FIX-7) ---
@@ -3226,8 +3256,8 @@ return { iterations: iterations, isRestored: mdIsRestoredTask, keys: mdRestoredK
         'SAVE-1: the fallback is exactly the old path (alterDownload + rule ensure + response to the page)');
     assert.ok(/if \(msg\._objectUrlScope === 'offscreen'\) \{[\s\S]{0,220}mdOffscreenRevokeObjectUrl\(msg\._objectUrl\);/.test(svc),
         'SAVE-1: the offscreen-created URL must be revoked by the document that made it (same routing as the mass path)');
-    assert.ok(/const objectUrl = msg\.blob \? URL\.createObjectURL\(msg\.blob\) : \(msg\._offscreenObjectUrl \|\| null\);/.test(svc),
-        'SAVE-1: download() must accept the offscreen object URL as its payload');
+    assert.ok(/const objectUrl = msg\.blob \? URL\.createObjectURL\(msg\.blob\)\s*: \(msg\._offscreenObjectUrl \|\| msg\.objectUrl \|\| null\);/.test(svc),
+        'SAVE-1: download() must accept the offscreen, content and page object URLs as its payload');
     assert.ok(/delete msg\._offscreenObjectUrl;/.test(svc),
         'SAVE-1: the payload must be CONSUMED once — the page-fetch fallback re-enters download() with the same msg object and must download msg.url, not a stale offscreen URL');
 
@@ -3335,7 +3365,7 @@ return mdSaveViaOffscreen(msg);
         // Both ends of the fingerprint: the SW writes the fields, the tab reads them.
         assert.ok(/existingTask\._recordedName = mdBasename\(results\[0\]\.filename\)/.test(core),
             `LOGFMT-1: ${tree} — a completed download must record Chrome's file name`);
-        assert.ok(/task\._requestedName = mdBasename\(filename\)/.test(core),
+        assert.ok(/task\._requestedName = mdBasename\(dlFilename \|\| filename\)/.test(core),
             `LOGFMT-1: ${tree} — the download start must record the name we asked for`);
         // mdBasename is pure: execute it rather than trusting the cut text.
         const cutBase = cutFnFrom(core, 'mdBasename');
@@ -3420,6 +3450,20 @@ return mdSaveViaOffscreen(msg);
         await d.p.then(() => assert.fail('SAVE-2: a permanently silent document must end in a rejection'), () => {});
         assert.strictEqual(d.stats().calls, 4, 'SAVE-2: one initial send + the three ladder steps, then stop');
         console.log('md-unit-smoke: offscreen delivery locks hold (SAVE-2)');
+
+// F-05: two destructive settings must be locked, not just documented:
+// conflictAction overwrite would silently replace user files, and removing
+// the DNR operation would stop the Referer header. The mutation probe
+// (g-repro suite-mutation-gaps) used to pass with both mutated.
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const svcLock = readFileSync(join(repoRoot, tree, 'background/service.js'), 'utf8');
+    assert.ok(/conflictAction:\s*"uniquify"/.test(svcLock),
+        `LOCKS: ${tree} — downloads must never overwrite an existing file`);
+    const dnrLock = readFileSync(join(repoRoot, tree, 'mass-download/md-dnr.js'), 'utf8');
+    assert.ok(/operation:\s*'set'/.test(dnrLock),
+        `LOCKS: ${tree} — DNR must SET the Referer, not remove it`);
+}
+console.log('md-unit-smoke: overwrite and DNR locks hold (F-05)');
     })();
 }
 
@@ -3929,6 +3973,8 @@ const ffService = readNorm('src-mv3-overlay-firefox', 'background/service.js');
 const transportWorld = new Function(`
 const mdContentPorts = new Map();
 ${cutFnFrom(ffService, 'mdRegisterContentPort')}
+${cutFnFrom(ffService, 'mdHasContentPort')}
+${cutFnFrom(ffService, 'mdWaitForContentPort')}
 ${cutFnFrom(ffService, 'mdSendToContent')}
 return { register: mdRegisterContentPort, send: mdSendToContent, ports: mdContentPorts };`)();
 const sent = [];
@@ -3990,6 +4036,7 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
 const makeFlushWorld = (failures) => new Function(`
 let mdPersistBusy = false, mdSnapshotError = null;
 let scanInProgress = true;
+let mdSessionPrivate = false;
 const manifest = { name: 'test' };
 const MD_SNAPSHOT_KEY = 'k';
 const MD_SNAPSHOT_MAX_BYTES = 7 * 1024 * 1024;
@@ -4787,8 +4834,12 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
     const s = readNorm(tree, 'background/service.js');
     assert.ok(/case 'genericFetch':/.test(s),
         `GENERIC-X: ${tree} — the worker needs the genericFetch case`);
-    assert.ok(/function mdGenericFetch\(url\)/.test(s),
+    assert.ok(/function mdGenericFetch\(url, pageUrl\)/.test(s),
         `GENERIC-X: ${tree} — the worker fetch helper is missing`);
+    assert.ok(/function mdIsPrivateHost\(host\)/.test(s),
+        `GENERIC-X: ${tree} — a private-host guard is required for the worker fetch`);
+    assert.ok(/if \(mdIsPrivateHost\(u\.hostname\)\)/.test(s),
+        `GENERIC-X: ${tree} — the worker fetch must check its target host`);
     assert.ok(/credentials: "omit"/.test(s),
         `GENERIC-X: ${tree} — the worker fetch must stay cookieless`);
     assert.ok(/MD_GENERIC_FETCH_MS = 8000/.test(s) && /MD_GENERIC_FETCH_MAX = 8 \* 1024 \* 1024/.test(s),
@@ -4800,8 +4851,8 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         `GENERIC-X: ${tree} — the page-text helper is missing`);
     assert.ok(/cmd: 'genericFetch'/.test(c),
         `GENERIC-X: ${tree} — the content must ask the worker for a cross-domain page`);
-    assert.ok(/function mdGenericLinkAllowed\(href\)/.test(c) && /PVI\.mdAlbumMode === 'all'/.test(c),
-        `GENERIC-X: ${tree} — only the "all" mode may follow a cross-domain link`);
+    assert.ok(/function mdGenericLinkAllowed\(href, mode\)/.test(c) && /\(mode \|\| PVI\.mdAlbumMode\) === 'all'/.test(c),
+        `GENERIC-X: ${tree} — only the "all" mode may follow a cross-domain link (hover passes the live pref, the scan its snapshot)`);
     assert.ok(!/new URL\(href\)\.origin !== location\.origin\) return false/.test(c),
         `GENERIC-X: ${tree} — the old same-origin gate must be gone`);
 }

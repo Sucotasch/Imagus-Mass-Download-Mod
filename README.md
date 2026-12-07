@@ -266,7 +266,7 @@ User Action → Content Script → Service Worker → Storage/Network
 ## Installation 📥
 
 ### Prerequisites
-- Google Chrome 88+ / Mozilla Firefox 136+ (Manifest V3 support)
+- Google Chrome 120+ / Mozilla Firefox 136+ (Manifest V3 support)
 - Developer Mode enabled (Chrome) / `about:debugging` access (Firefox)
 
 ### Step-by-Step Installation
@@ -776,7 +776,7 @@ src-mv3-overlay/
 ## Установка 📥
 
 ### Требования
-- Google Chrome 88+ / Mozilla Firefox 136+ (поддержка Manifest V3)
+- Google Chrome 120+ / Mozilla Firefox 136+ (поддержка Manifest V3)
 - Включен режим разработчика (Chrome) / доступ к `about:debugging` (Firefox)
 
 ### Пошаговая установка

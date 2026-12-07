@@ -674,6 +674,9 @@
 	"SIV_REPO": {
 		"message": "Sieve repository URL (GitHub raw or jsDelivr mirror)"
 	},
+	"SIEVE_CONFLICT": {
+		"message": "Sieve was updated in another window. Overwrite it with the editor content?"
+	},
 	"HZ_SC_MASS_DOWNLOAD": {
 		"message": "mass-download from the current page"
 	},
