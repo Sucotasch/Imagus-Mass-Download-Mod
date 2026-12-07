@@ -419,18 +419,19 @@ function hardenEhentaiNextpage(res) {
 // cached rule text after every sieve update, exactly like the D-1 e-hentai
 // guard: the weekly update overwrites data/sieve.json, but this code survives.
 // Two shapes: the live "ArtUntamed" rule and the older packaged seed.
-// The loop stops at the pageNav's own last page - no invented item cap.
+// The loop stops at the pageNav's own last page and requires forward progress:
+// a server that keeps serving page 1 cannot spin the chain - no invented cap.
 const MD_ART_PAG_MARK = '/* AU-1 paginated */';
 function hardenArtUntamedPagination(res) {
     if (typeof res !== 'string' || res.indexOf(MD_ART_PAG_MARK) !== -1) return res;
     const albumBranch = /if\(\$\[1\]\s*===\s*'albums'\)\s*return \[\.\.\.\$\._\.matchAll\(\/data-src="\(\[\^"\]\+\)\/g\)\]\.map\(i\s*=>\s*\[i\[1\]\.endsWith\('\/full'\)\s*\?\s*i\[1\]\s*:\s*getVid\(i\[1\]\)\]\)/;
     const loop = [
         'let next = $._.match(/<a[^>]+href="([^"]+)"[^>]*class="[^"]*pageNav-jump--next/i);',
-        'let cur = $._.match(/<li class="pageNav-page--current[^"]*"><a[^>]*>(\\d+)<\\/a>/i);',
+        'let cur = $._.match(/<li class="[^"]*pageNav-page--current[^"]*"><a[^>]*>(\\d+)<\\/a>/i);',
         'let max = [...$._.matchAll(/<li class="pageNav-page[^"]*"><a[^>]*>(\\d+)<\\/a>/gi)].map(m=>+m[1]);',
-        'let curN = cur ? +cur[1] : 1, maxN = max.length ? Math.max(...max) : 0;',
-        'if (next && maxN && curN < maxN) { this.res = res; return {loop: next[1]}; }',
-        'delete this.res;',
+        'let curN = cur ? +cur[1] : 0, maxN = max.length ? Math.max(...max) : 0;',
+        'if (next && maxN && curN > (this.__auPage || 0) && curN < maxN) { this.__auPage = curN; this.res = res; return {loop: next[1]}; }',
+        'delete this.__auPage; delete this.res;',
         'return res;'
     ];
     if (albumBranch.test(res)) {
