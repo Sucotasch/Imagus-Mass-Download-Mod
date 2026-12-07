@@ -1395,6 +1395,39 @@ return { mdDnrRequestFor: mdDnrRequestFor, mdRuleIdForHost: mdRuleIdForHost, hos
             `D-1: ${tree} — the STORED rule stays upstream text: hardening at cache time cannot conflict with a weekly sieve update`);
     }
 
+    // --- ArtUntamed: every album page, not just the first -------------------
+    // The online rule parses one page (50 data-src) and has no {loop}, so a
+    // 2-/3-page album was cut to 50. The fix is applied to the cached body, not
+    // to data/sieve.json, because the weekly sieve update overwrites that file.
+    let artPatch = null;
+    for (const tree of batchTrees) {
+        const svcFile = readNorm(tree, 'background/service.js');
+        const hs = cutFnFrom(svcFile, 'hardenSieveRes');
+        assert.ok(/\/\^ArtUntamed-g-x\//.test(hs),
+            `ArtUntamed: ${tree} — the pagination patch must be wired into hardenSieveRes`);
+        const fp = cutFnFrom(svcFile, 'hardenArtUntamedPagination');
+        assert.ok(/MD_ART_PAG_MARK = '\/\* AU-1 paginated \*\/'/.test(svcFile),
+            `ArtUntamed: ${tree} — the marker must exist (it makes the patch idempotent)`);
+        assert.ok(/indexOf\(MD_ART_PAG_MARK\) !== -1/.test(fp),
+            `ArtUntamed: ${tree} — applying it twice must be a no-op`);
+        assert.ok(/let res = this\.res \|\| \[\];/.test(fp),
+            `ArtUntamed: ${tree} — the rule must accumulate the pages it already fetched`);
+        assert.ok(/console\.warn\(/.test(fp) && /return res;/.test(fp),
+            `ArtUntamed: ${tree} — if upstream reformats the rule it must warn and return the ORIGINAL text`);
+        assert.ok(/pageNav-jump--next/.test(fp),
+            `ArtUntamed: ${tree} — continuation must use the pageNav Next link`);
+        assert.ok(/pageNav-page--current/.test(fp) && /Math\.max/.test(fp),
+            `ArtUntamed: ${tree} — the loop must stop at the pageNav's own last page`);
+        assert.ok(!/res\.length\s*</.test(fp),
+            `ArtUntamed: ${tree} — no invented item cap; the site's last page is the limit`);
+        if (artPatch === null) artPatch = fp;
+        else assert.equal(fp, artPatch,
+            `ArtUntamed: ${tree} — the guard must be byte-identical in both trees`);
+        const sieve = JSON.parse(readNorm(tree, 'data/sieve.json'));
+        assert.ok(!/pageNav-jump--next|this\.res/.test(sieve['ArtUntamed-g-x'].res),
+            `ArtUntamed: ${tree} — the STORED rule stays upstream text: a sieve update must not silently undo the fix`);
+    }
+
     // The blocks this batch added must stay byte-identical across the trees.
     // --- Progress window: the eviction order must not lie -------------------
     // 2026-09-12: the cap evicted `completed` rows FIRST — the status order it

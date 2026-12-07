@@ -338,8 +338,41 @@ function hardenEhentaiNextpage(res) {
     return res.replace(anchor, block);
 }
 
+// 2026-12-08 (ArtUntamed): the online rule parses only the current album page
+// (50 data-src) and has no {loop}, so a 2-/3-page album was cut to 50. Patch the
+// rule text after every sieve update, exactly like the D-1 e-hentai guard: the
+// online sieve keeps overwriting data/sieve.json, but this code survives.
+// The loop stops at the pageNav's own last page - no invented item cap.
+const MD_ART_PAG_MARK = '/* AU-1 paginated */';
+function hardenArtUntamedPagination(res) {
+    if (typeof res !== 'string') return res;
+    if (res.indexOf(MD_ART_PAG_MARK) !== -1) return res; // applying twice is a no-op
+    const tail = '\nreturn res;';
+    if (res.indexOf('let res = [];') === -1 || res.slice(-tail.length) !== tail) {
+        console.warn(manifest.name + ': sieve rule "ArtUntamed-g-x" changed shape; pagination patch skipped');
+        return res;
+    }
+    return res.slice(0, -tail.length).replace('let res = [];', 'let res = this.res || [];') + [
+        '',
+        MD_ART_PAG_MARK,
+        'let next = $._.match(/<a[^>]+href="([^"]+)"[^>]*class="[^"]*pageNav-jump--next/i);',
+        'let __cur = $._.match(/<li class="pageNav-page--current[^"]*"><a[^>]*>(\\d+)<\\/a>/i);',
+        'let __max = [...$._.matchAll(/<li class="pageNav-page[^"]*"><a[^>]*>(\\d+)<\\/a>/gi)].map((m) => +m[1]);',
+        'let __curN = __cur ? +__cur[1] : 1;',
+        'let __maxN = __max.length ? Math.max.apply(null, __max) : 0;',
+        'if (next && __maxN && __curN < __maxN) { this.res = res; return {loop: next[1]}; }',
+        'delete this.res;',
+        'return res;'
+    ].join('\n');
+}
+
 function hardenSieveRes(ruleName, res) {
     if (typeof res !== 'string') return res;
+    if (/^ArtUntamed-g-x/.test(ruleName)) {
+        const patched = hardenArtUntamedPagination(res);
+        if (patched !== res) console.info(manifest.name + ': sieve rule "' + ruleName + '" patched to follow album pagination');
+        res = patched;
+    }
     // 2026-11-29 (e-hentai: "the popup opens another gallery"): the rule's
     // pagination arrow was the first `&gt;` link on the page, and on current
     // e-hentai that arrow points at the CURRENT page (?p=1 on page 1) or at
