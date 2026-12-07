@@ -345,7 +345,7 @@
     },
     "ArtUntamed-g-x": {
         "link": "^artuntamed\\.com/index\\.php\\?media/[\\w-.]+/",
-        "res": ":\nlet i = $._.indexOf('<div class=\"p-body-content\">');\nif(i<0) { return null; }\nlet t = $._.indexOf('<div class=\"block-outer block-outer--after\">', i);\nif(t<0) { return null; }\nlet res = [];\nlet re = /data-src=\"([^\"]+)\"/gi\nlet data = $._.substring(i,t);\nlet a = re.exec(data);\nwhile(a) {\n res.push([a[1]]);\n a = re.exec(data);\n}\nreturn res;",
+        "res": ":\nlet i = $._.indexOf('<div class=\"p-body-content\">');\nif(i<0) { return null; }\nlet t = $._.indexOf('<div class=\"block-outer block-outer--after\">', i);\nif(t<0) { return null; }\nlet res = this.res || [];\nlet re = /data-src=\"([^\"]+)\"/gi\nlet data = $._.substring(i,t);\nlet a = re.exec(data);\nwhile(a) {\n res.push([a[1]]);\n a = re.exec(data);\n}\nlet next = $._.match(/<a[^>]+href=\"([^\"]+)\"[^>]*class=\"[^\"]*pageNav-jump--next/i);\nif (next && res.length < 1000) { this.res = res; return {loop: next[1]}; }\ndelete this.res;\nreturn res;",
         "note": "Baton34V\n\n!!!\n- Для корректной работы фильтра нужно войти в аккаунт.\n- В результатах поиска курсор нужно наводить на название изображения. \n==\n- For the sieve to work correctly, you need to log in to your account.\n- In the search results, the cursor should be hovered over the name of the image.\n\n\nПРИМЕРЫ / EXAMPLES\nhttps://artuntamed.com/index.php?media/featured\nhttps://artuntamed.com/index.php?members/odastein.34/#xfmgAlbums\nhttps://artuntamed.com/index.php?search/75126/&q=blondes&t=xfmg_media&o=date\nhttps://artuntamed.com/index.php?search/75130/&q=black&t=xfmg_album&o=date"
     },
     "ArtUntamed_attach-x": {
