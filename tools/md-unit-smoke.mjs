@@ -1418,7 +1418,11 @@ return { mdDnrRequestFor: mdDnrRequestFor, mdRuleIdForHost: mdRuleIdForHost, hos
         assert.ok(/pageNav-jump--next/.test(fp),
             `ArtUntamed: ${tree} — continuation must use the pageNav Next link`);
         assert.ok(/pageNav-page--current/.test(fp) && /Math\.max/.test(fp),
-            `ArtUntamed: ${tree} — the loop must stop at the pageNav's own last page`);
+            `ArtUntamed: ${tree} - the loop must stop at the pageNav's own last page`);
+        assert.ok(/class="\[\^"\]\*pageNav-page--current/.test(fp),
+            `ArtUntamed: ${tree} - the current page is not the first class (pageNav-page pageNav-page--current)`);
+        assert.ok(/curN > \(this\.__auPage \|\| 0\)/.test(fp),
+            `ArtUntamed: ${tree} - the loop must require forward page progress (no repeated page can spin)`);
         assert.ok(!/res\.length\s*</.test(fp),
             `ArtUntamed: ${tree} - no invented item cap; the site's last page is the limit`);
         const patchFn = new Function('manifest', `${fp}
@@ -3507,6 +3511,11 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
     const svcLock = readFileSync(join(repoRoot, tree, 'background/service.js'), 'utf8');
     assert.ok(/conflictAction:\s*"uniquify"/.test(svcLock),
         `LOCKS: ${tree} — downloads must never overwrite an existing file`);
+    // The mass queue has its OWN chrome.downloads.download call; the single-save
+    // lock above does not cover it, and the mutation probe caught exactly that.
+    const massLock = readFileSync(join(repoRoot, tree, 'mass-download/service-core.js'), 'utf8');
+    assert.ok(/conflictAction:\s*"uniquify"/.test(massLock),
+        `LOCKS: ${tree} — mass downloads must never overwrite an existing file`);
     const dnrLock = readFileSync(join(repoRoot, tree, 'mass-download/md-dnr.js'), 'utf8');
     assert.ok(/operation:\s*'set'/.test(dnrLock),
         `LOCKS: ${tree} — DNR must SET the Referer, not remove it`);
