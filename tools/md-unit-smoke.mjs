@@ -1396,15 +1396,16 @@ return { mdDnrRequestFor: mdDnrRequestFor, mdRuleIdForHost: mdRuleIdForHost, hos
     }
 
     // --- ArtUntamed: every album page, not just the first -------------------
-    // The online rule parses one page (50 data-src) and has no {loop}, so a
-    // 2-/3-page album was cut to 50. The fix is applied to the cached body, not
-    // to data/sieve.json, because the weekly sieve update overwrites that file.
+    // The live rule ("ArtUntamed") returns the album branch's first page (50
+    // data-src) and has no {loop}; its own note says it shows only 50. The fix
+    // is applied to the cached body, not to data/sieve.json, because the weekly
+    // sieve update overwrites that file.
     let artPatch = null;
     for (const tree of batchTrees) {
         const svcFile = readNorm(tree, 'background/service.js');
         const hs = cutFnFrom(svcFile, 'hardenSieveRes');
-        assert.ok(/\/\^ArtUntamed-g-x\//.test(hs),
-            `ArtUntamed: ${tree} — the pagination patch must be wired into hardenSieveRes`);
+        assert.ok(/\/\^ArtUntamed\\b\//.test(hs),
+            `ArtUntamed: ${tree} - the pagination patch must be wired into hardenSieveRes`);
         const fp = cutFnFrom(svcFile, 'hardenArtUntamedPagination');
         assert.ok(/MD_ART_PAG_MARK = '\/\* AU-1 paginated \*\/'/.test(svcFile),
             `ArtUntamed: ${tree} — the marker must exist (it makes the patch idempotent)`);
@@ -1419,7 +1420,21 @@ return { mdDnrRequestFor: mdDnrRequestFor, mdRuleIdForHost: mdRuleIdForHost, hos
         assert.ok(/pageNav-page--current/.test(fp) && /Math\.max/.test(fp),
             `ArtUntamed: ${tree} — the loop must stop at the pageNav's own last page`);
         assert.ok(!/res\.length\s*</.test(fp),
-            `ArtUntamed: ${tree} — no invented item cap; the site's last page is the limit`);
+            `ArtUntamed: ${tree} - no invented item cap; the site's last page is the limit`);
+        const patchFn = new Function('manifest', `${fp}
+const MD_ART_PAG_MARK = '/* AU-1 paginated */';
+return hardenArtUntamedPagination;`)({ name: 'smoke' });
+        const liveRule = String.raw`:
+const getVid = v => 1
+if($[1]==='albums')return [...$._.matchAll(/data-src="([^"]+)/g)].map(i=>[i[1].endsWith('/full') ? i[1] : getVid(i[1])])`;
+        const livePatched = patchFn(liveRule);
+        assert.ok(livePatched !== liveRule
+            && /this\.res \|\| \[\]/.test(livePatched)
+            && /loop: next\[1\]/.test(livePatched)
+            && !/res\.length\s*</.test(livePatched),
+            `ArtUntamed: ${tree} — the LIVE sieve shape must be patched: it returns the first page and stops`);
+        assert.equal(patchFn(livePatched), livePatched,
+            `ArtUntamed: ${tree} — the live shape must be patched once`);
         if (artPatch === null) artPatch = fp;
         else assert.equal(fp, artPatch,
             `ArtUntamed: ${tree} — the guard must be byte-identical in both trees`);

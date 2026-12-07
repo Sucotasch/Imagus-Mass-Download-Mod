@@ -338,37 +338,50 @@ function hardenEhentaiNextpage(res) {
     return res.replace(anchor, block);
 }
 
-// 2026-12-08 (ArtUntamed): the online rule parses only the current album page
-// (50 data-src) and has no {loop}, so a 2-/3-page album was cut to 50. Patch the
-// rule text after every sieve update, exactly like the D-1 e-hentai guard: the
-// online sieve keeps overwriting data/sieve.json, but this code survives.
+// 2026-12-08 (ArtUntamed): the album branch parses only the current page (50
+// data-src) and has no {loop}; the live sieve's own note says so. Patch the
+// cached rule text after every sieve update, exactly like the D-1 e-hentai
+// guard: the weekly update overwrites data/sieve.json, but this code survives.
+// Two shapes: the live "ArtUntamed" rule and the older packaged seed.
 // The loop stops at the pageNav's own last page - no invented item cap.
 const MD_ART_PAG_MARK = '/* AU-1 paginated */';
 function hardenArtUntamedPagination(res) {
-    if (typeof res !== 'string') return res;
-    if (res.indexOf(MD_ART_PAG_MARK) !== -1) return res; // applying twice is a no-op
+    if (typeof res !== 'string' || res.indexOf(MD_ART_PAG_MARK) !== -1) return res;
+    const albumBranch = /if\(\$\[1\]\s*===\s*'albums'\)\s*return \[\.\.\.\$\._\.matchAll\(\/data-src="\(\[\^"\]\+\)\/g\)\]\.map\(i\s*=>\s*\[i\[1\]\.endsWith\('\/full'\)\s*\?\s*i\[1\]\s*:\s*getVid\(i\[1\]\)\]\)/;
+    const loop = [
+        'let next = $._.match(/<a[^>]+href="([^"]+)"[^>]*class="[^"]*pageNav-jump--next/i);',
+        'let cur = $._.match(/<li class="pageNav-page--current[^"]*"><a[^>]*>(\\d+)<\\/a>/i);',
+        'let max = [...$._.matchAll(/<li class="pageNav-page[^"]*"><a[^>]*>(\\d+)<\\/a>/gi)].map(m=>+m[1]);',
+        'let curN = cur ? +cur[1] : 1, maxN = max.length ? Math.max(...max) : 0;',
+        'if (next && maxN && curN < maxN) { this.res = res; return {loop: next[1]}; }',
+        'delete this.res;',
+        'return res;'
+    ];
+    if (albumBranch.test(res)) {
+        return res.replace(albumBranch, [
+            "if($[1]==='albums'){",
+            ' ' + MD_ART_PAG_MARK,
+            ' let res = this.res || [];',
+            " [...$._.matchAll(/data-src=\"([^\"]+)/g)].forEach(i=>res.push([i[1].endsWith('/full') ? i[1] : getVid(i[1])]));",
+            ...loop.map((l) => ' ' + l),
+            '}'
+        ].join('\n'));
+    }
     const tail = '\nreturn res;';
     if (res.indexOf('let res = [];') === -1 || res.slice(-tail.length) !== tail) {
-        console.warn(manifest.name + ': sieve rule "ArtUntamed-g-x" changed shape; pagination patch skipped');
+        console.warn(manifest.name + ': sieve rule "ArtUntamed" changed shape; pagination patch skipped');
         return res;
     }
     return res.slice(0, -tail.length).replace('let res = [];', 'let res = this.res || [];') + [
         '',
         MD_ART_PAG_MARK,
-        'let next = $._.match(/<a[^>]+href="([^"]+)"[^>]*class="[^"]*pageNav-jump--next/i);',
-        'let __cur = $._.match(/<li class="pageNav-page--current[^"]*"><a[^>]*>(\\d+)<\\/a>/i);',
-        'let __max = [...$._.matchAll(/<li class="pageNav-page[^"]*"><a[^>]*>(\\d+)<\\/a>/gi)].map((m) => +m[1]);',
-        'let __curN = __cur ? +__cur[1] : 1;',
-        'let __maxN = __max.length ? Math.max.apply(null, __max) : 0;',
-        'if (next && __maxN && __curN < __maxN) { this.res = res; return {loop: next[1]}; }',
-        'delete this.res;',
-        'return res;'
+        ...loop
     ].join('\n');
 }
 
 function hardenSieveRes(ruleName, res) {
     if (typeof res !== 'string') return res;
-    if (/^ArtUntamed-g-x/.test(ruleName)) {
+    if (/^ArtUntamed\b/.test(ruleName)) {
         const patched = hardenArtUntamedPagination(res);
         if (patched !== res) console.info(manifest.name + ': sieve rule "' + ruleName + '" patched to follow album pagination');
         res = patched;
