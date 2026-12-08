@@ -1939,12 +1939,12 @@
             const nImages = Number(held.images) || 0;
             const nAlbums = Number(held.albums) || 0;
             const imagesText = nImages.toLocaleString();
-            const imagesLabel = imagesText + (nImages === 1 ? ' image' : ' images');
+            const filesLabel = imagesText + (nImages === 1 ? ' file' : ' files');
             const albumsLabel = nAlbums + (nAlbums === 1 ? ' album' : ' albums');
             const left = PVI.mdHeldDeadline
                 ? Math.max(0, Math.ceil((PVI.mdHeldDeadline - Date.now()) / 1000)) : 0;
             PVI._updateDownloadAllStatus(
-                imagesLabel + ' from ' + albumsLabel,
+                'You\'re about to download ' + filesLabel + ' from ' + albumsLabel + '.',
                 {
                     alert: true,
                     title: 'Scan complete',
