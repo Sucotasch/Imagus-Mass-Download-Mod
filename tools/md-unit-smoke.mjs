@@ -5278,10 +5278,19 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
     assert.deepStrictEqual(heldFactory.queues(), { filter: 2, held: 0 },
         `HELD: ${tree} - albumConfirmMin 0 downloads the albums without asking`);
 
-    // The prompt is a visible-prompt timer: hiding the tab drops it.
-    assert.ok(/if \(document\.visibilityState !== 'visible'\) return;/.test(tabText)
-        && /document\.addEventListener\('visibilitychange'/.test(tabText),
-        `HELD: ${tree} - the 5s confirm must run only while the prompt is visible`);
+    // The prompt is a visible-page timer: hiding the page drops it, the
+    // progress tab must NOT keep a second timer (two clocks is what made a
+    // fresh page prompt vanish after ~2 s — live report 2026-12-08).
+    assert.ok(/if \(doc\.visibilityState !== 'visible'\) return;/.test(content)
+        && /doc\.addEventListener\('visibilitychange'/.test(content),
+        `HELD: ${tree} - the 5s confirm must run only while the page prompt is visible`);
+    assert.ok(!/heldTimer|startHeldTimer/.test(tabText),
+        `HELD: ${tree} - the progress tab must not keep a second auto-confirm timer`);
+    assert.ok(/Downloads start automatically in/.test(content) && /alert: true/.test(content)
+        && /opts\.countdown/.test(content) && /primary: true/.test(content),
+        `HELD: ${tree} - the prompt must be a distinct alert with a countdown and a primary action`);
+    assert.ok(/Auto-continue \(5 s\)/.test(tabText) && /runs only on the page/.test(tabText),
+        `HELD: ${tree} - the tab must say where the automatic decision happens`);
     assert.ok(/releaseHeldAlbums/.test(tabText) && /discardHeldAlbums/.test(tabText),
         `HELD: ${tree} - the tab's buttons reach the worker's confirm/discard`);
     assert.ok(/held: mdHeldCounts\(\)/.test(core)

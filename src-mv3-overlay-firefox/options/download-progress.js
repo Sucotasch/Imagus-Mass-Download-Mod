@@ -55,8 +55,6 @@
     let paused = false;
     let lastPending = null;
     let held = null;
-    let heldTimer = null;
-    let heldKey = null;
     let mdRenderTimer = null;
     let mdRenderLast = 0;
     const MD_RENDER_MS = 250;
@@ -240,23 +238,14 @@
             if (event.target === cancelModal) hideCancelConfirm();
         });
         if (releaseHeldBtn) releaseHeldBtn.addEventListener('click', function () {
-            clearHeldTimer();
             held = null;
             renderHeld();
             chrome.runtime.sendMessage({ cmd: 'releaseHeldAlbums' }).catch(() => {});
         });
         if (discardHeldBtn) discardHeldBtn.addEventListener('click', function () {
-            clearHeldTimer();
             held = null;
             renderHeld();
             chrome.runtime.sendMessage({ cmd: 'discardHeldAlbums' }).catch(() => {});
-        });
-        document.addEventListener('visibilitychange', function () {
-            if (document.visibilityState === 'visible') {
-                if (held && held.ready && Number(held.images) > 0 && !heldTimer) startHeldTimer(heldKey);
-            } else {
-                clearHeldTimer();
-            }
         });
         updatePauseButton();
 
@@ -767,41 +756,36 @@
         if (pauseAllBtn) pauseAllBtn.textContent = paused ? 'Resume' : 'Pause';
     }
 
-    function clearHeldTimer() {
-        if (heldTimer) { clearTimeout(heldTimer); heldTimer = null; }
-    }
-
-    function startHeldTimer(key) {
-        clearHeldTimer();
-        // Auto-confirm only when the prompt is visible. The worker never
-        // releases held albums on a background timer.
-        if (document.visibilityState !== 'visible') return;
-        heldTimer = setTimeout(function () {
-            heldTimer = null;
-            if (heldKey !== key) return;
-            chrome.runtime.sendMessage({ cmd: 'releaseHeldAlbums' }).catch(() => {});
-        }, 5000);
-    }
-
     function renderHeld() {
         const h = held || {};
         const images = Number(h.images) || 0;
         const albums = Number(h.albums) || 0;
+        const imagesText = images.toLocaleString();
         if (heldNote) {
             heldNote.textContent = images > 0
                 ? (h.ready
-                    ? 'You\'re about to download ' + images + ' files from ' + albums + ' albums. Continue?'
-                    : 'Albums held: ' + albums + ' (' + images + ' images)')
+                    ? 'Scan complete — ' + imagesText + ' image(s) from ' + albums
+                        + ' album(s) are waiting. Decide here or on the page. Auto-continue (5 s)'
+                        + ' runs only on the page while it is visible.'
+                    : 'Albums held: ' + albums + ' (' + imagesText + ' images). The scan is still expanding them.')
                 : '';
+            // The decision must not look like the ordinary status line. Amber
+            // card, thicker border, bold text — the same treatment as the page.
+            heldNote.style.cssText = images > 0
+                ? 'text-align:center;font-size:1em;font-weight:700;color:#7a4b00;background:#fff3cd;'
+                    + 'border:2px solid #ffb74d;border-radius:8px;padding:10px 12px;margin:10px 0 0;'
+                : 'text-align:center;font-size:0.95em;font-weight:600;color:#8a6d3b;margin:8px 0 0;';
         }
         if (heldActions) heldActions.style.display = (images > 0 && h.ready) ? 'flex' : 'none';
-        const key = albums + ':' + images;
-        if (images > 0 && h.ready) {
-            if (heldKey !== key) { clearHeldTimer(); heldKey = key; }
-            if (!heldTimer) startHeldTimer(key);
-        } else {
-            clearHeldTimer();
-            heldKey = null;
+        if (releaseHeldBtn && images > 0) {
+            releaseHeldBtn.textContent = 'Download ' + imagesText + ' image(s)';
+            releaseHeldBtn.style.cssText = 'padding:9px 18px;font-size:14px;font-weight:700;cursor:pointer;'
+                + 'border:1px solid #43a047;border-radius:6px;background:#2e7d32;color:#fff;';
+        }
+        if (discardHeldBtn && images > 0) {
+            discardHeldBtn.textContent = 'Skip albums';
+            discardHeldBtn.style.cssText = 'padding:9px 18px;font-size:14px;font-weight:700;cursor:pointer;'
+                + 'border:1px solid #e57373;border-radius:6px;background:#fff;color:#b71c1c;';
         }
     }
 

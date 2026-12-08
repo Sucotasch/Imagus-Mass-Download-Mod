@@ -1967,6 +1967,7 @@
         mdHeldReadySent: false,
         mdHeldTimer: null,
         mdHeldPromptKey: null,
+        mdHeldDeadline: 0,
         downloadAllQueue: [],
         // Lazy-album page links already turned into walk steps (see
         // _mdAlbumItemNeedsResolve) — a Set so two album answers on one page
@@ -5921,7 +5922,24 @@
                 style.transition = 'opacity 0.5s';
                 doc.body.appendChild(PVI.downloadAllStatusEl);
             }
+            // The album-volume question is a DECISION, not a counter: it must
+            // not look like the ordinary scan banner the owner has been staring
+            // at for minutes. Amber card + title + countdown + a green primary.
+            const alert = !!(opts && opts.alert);
+            PVI.downloadAllStatusEl.style.background = alert
+                ? 'rgba(48, 26, 0, 0.97)' : 'rgba(0, 0, 0, 0.85)';
+            PVI.downloadAllStatusEl.style.border = alert
+                ? '2px solid #ffb74d' : '1px solid rgba(255, 255, 255, 0.12)';
+            PVI.downloadAllStatusEl.style.boxShadow = alert
+                ? '0 0 0 5px rgba(255, 183, 77, 0.22), 0 12px 32px rgba(0, 0, 0, 0.45)' : 'none';
+            PVI.downloadAllStatusEl.style.padding = alert ? '18px 26px' : '15px 25px';
             PVI.downloadAllStatusEl.textContent = '';
+            if (opts && opts.title) {
+                const title = doc.createElement('div');
+                title.style.cssText = 'font-size:20px;font-weight:800;color:#ffcc80;margin-bottom:8px;';
+                title.textContent = String(opts.title);
+                PVI.downloadAllStatusEl.appendChild(title);
+            }
             const warning = doc.createElement('strong');
             // The static sentence is boilerplate; the changing numbers are the
             // point of the panel. It used to inherit the panel's 16px bold and
@@ -5960,6 +5978,12 @@
                 });
             }
             PVI.downloadAllStatusEl.append(warning, doc.createElement('br'), line);
+            if (opts && opts.countdown) {
+                const countdown = doc.createElement('div');
+                countdown.style.cssText = 'font-size:15px;font-weight:700;color:#ffe082;margin-top:8px;';
+                countdown.textContent = String(opts.countdown);
+                PVI.downloadAllStatusEl.appendChild(countdown);
+            }
             // Tail-phase extras (2026-09-14). All optional, so every pre-existing
             // call — a plain string — renders exactly as before. `note` is the
             // background-restart banner, `hint` the plain answer to "can I close
@@ -6000,7 +6024,11 @@
                     btn.type = 'button';
                     btn.textContent = String(action.label);
                     btn.style.cssText = 'padding:6px 12px;font-size:13px;cursor:pointer;border:1px solid #ccc;border-radius:4px;background:#fff;color:#111;';
-                    if (action.danger) btn.style.cssText += 'border-color:#e57373;color:#b71c1c;';
+                    if (action.primary) {
+                        btn.style.cssText = 'padding:9px 18px;font-size:14px;font-weight:700;cursor:pointer;border:1px solid #43a047;border-radius:6px;background:#2e7d32;color:#fff;';
+                    } else if (action.danger) {
+                        btn.style.cssText += 'border-color:#e57373;color:#b71c1c;font-weight:600;';
+                    }
                     btn.onclick = function () {
                         try { action.onClick(); } catch (e) { console.error('Mass Download action failed:', e); }
                     };
@@ -6094,10 +6122,16 @@
                 // never releases held albums on a background timer.
                 doc.addEventListener('visibilitychange', function () {
                     if (doc.visibilityState === 'visible') {
-                        if (PVI.mdHeldPromptKey && !PVI.mdHeldTimer) PVI.mdStartHeldTimer(PVI.mdHeldPromptKey);
+                        if (PVI.mdHeldPromptKey) {
+                            // Returning to the prompt gives a full, visible
+                            // window again (the hidden time does not count).
+                            PVI.mdHeldDeadline = Date.now() + 5000;
+                            PVI.mdStartHeldTimer(PVI.mdHeldPromptKey);
+                        }
                     } else if (PVI.mdHeldTimer) {
                         clearTimeout(PVI.mdHeldTimer);
                         PVI.mdHeldTimer = null;
+                        PVI.mdHeldDeadline = 0;
                     }
                 });
             }
@@ -6208,6 +6242,7 @@
                 PVI.mdHeldTimer = null;
             }
             PVI.mdHeldPromptKey = null;
+            PVI.mdHeldDeadline = 0;
         },
 
         mdStartHeldTimer: function (key) {
@@ -6217,35 +6252,57 @@
             // tab or a closed page must keep the albums held, never release in
             // the background.
             if (doc.visibilityState !== 'visible') return;
+            if (!PVI.mdHeldDeadline) PVI.mdHeldDeadline = Date.now() + 5000;
+            const wait = Math.max(0, PVI.mdHeldDeadline - Date.now());
             PVI.mdHeldTimer = setTimeout(function () {
                 PVI.mdHeldTimer = null;
                 if (PVI.mdHeldPromptKey !== key) return;
                 PVI.mdHeldPromptKey = null;
+                PVI.mdHeldDeadline = 0;
                 Port.send({ cmd: 'releaseHeldAlbums' });
-            }, 5000);
+            }, wait);
         },
 
         mdRenderHeldPrompt: function (held) {
             const key = held.albums + ':' + held.images;
             if (PVI.mdHeldPromptKey !== key) {
-                if (PVI.mdHeldTimer) { clearTimeout(PVI.mdHeldTimer); PVI.mdHeldTimer = null; }
+                // The volume may keep growing while late album messages arrive.
+                // The key groups the render; it must NOT restart the countdown.
                 PVI.mdHeldPromptKey = key;
             }
+            // One clock, started when the page prompt first becomes visible.
+            // Hide -> the visibility handler clears it; return -> a fresh 5 s.
+            if (doc.visibilityState === 'visible') {
+                if (!PVI.mdHeldDeadline) PVI.mdHeldDeadline = Date.now() + 5000;
+            } else if (PVI.mdHeldDeadline) {
+                if (PVI.mdHeldTimer) { clearTimeout(PVI.mdHeldTimer); PVI.mdHeldTimer = null; }
+                PVI.mdHeldDeadline = 0;
+            }
+            const nImages = Number(held.images) || 0;
+            const nAlbums = Number(held.albums) || 0;
+            const imagesText = nImages.toLocaleString();
+            const left = PVI.mdHeldDeadline
+                ? Math.max(0, Math.ceil((PVI.mdHeldDeadline - Date.now()) / 1000)) : 0;
             PVI._updateDownloadAllStatus(
-                'You\'re about to download ' + held.images + ' files from ' + held.albums + ' albums.',
+                imagesText + ' image(s) from ' + nAlbums + ' album(s) are ready to download.',
                 {
-                    warning: 'Album images are held until you confirm.',
-                    hint: 'Cancel keeps the singles; the album images are not downloaded.',
+                    alert: true,
+                    title: 'Scan complete — album images are waiting',
+                    warning: 'They are held until you decide.',
+                    countdown: PVI.mdHeldDeadline
+                        ? 'Downloads start automatically in ' + left + ' s. Click Skip to keep only the singles.'
+                        : 'Auto-continue is paused while this tab is hidden.',
+                    hint: 'Skip saves nothing from the albums; the singles already downloaded stay.',
                     actions: [
                         {
-                            label: 'Continue',
+                            label: 'Download ' + imagesText + ' image(s)', primary: true,
                             onClick: function () {
                                 PVI.mdClearHeldPrompt();
                                 Port.send({ cmd: 'releaseHeldAlbums' });
                             }
                         },
                         {
-                            label: 'Cancel', danger: true,
+                            label: 'Skip albums', danger: true,
                             onClick: function () {
                                 PVI.mdClearHeldPrompt();
                                 Port.send({ cmd: 'discardHeldAlbums' });
@@ -6253,7 +6310,7 @@
                         }
                     ]
                 });
-            if (!PVI.mdHeldTimer) PVI.mdStartHeldTimer(key);
+            if (PVI.mdHeldDeadline && !PVI.mdHeldTimer) PVI.mdStartHeldTimer(key);
         },
 
         mdRenderSessionStatus: function (resp) {
