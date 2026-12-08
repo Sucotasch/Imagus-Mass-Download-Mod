@@ -5288,17 +5288,16 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         `HELD: ${tree} - the 5s confirm must run only while the page prompt is visible and not paused`);
     assert.ok(!/heldTimer|startHeldTimer/.test(tabText),
         `HELD: ${tree} - the progress tab must not keep a second auto-confirm timer`);
-    assert.ok(/Auto in /.test(content) && /alert: true/.test(content)
+    assert.ok(/Downloads start automatically in/.test(content) && /alert: true/.test(content)
         && /opts\.countdown/.test(content) && /primary: true/.test(content),
         `HELD: ${tree} - the prompt must be a distinct alert with a countdown and a primary action`);
-    assert.ok(/mdPauseHeldAuto: function/.test(content) && /mdHeldAutoCanceled/.test(content),
+    assert.ok(/mdPauseHeldAuto: function/.test(content) && /mdHeldAutoCanceled/.test(content)
+        && /Paused — auto-confirm is off/.test(content),
         `HELD: ${tree} - Pause while the countdown runs must turn auto-confirm off for this prompt`);
     assert.ok(/PVI\.mdPaused \|\| PVI\.mdHeldAutoCanceled/.test(content),
         `HELD: ${tree} - a paused or pause-canceled prompt must never be auto-released`);
-    assert.ok(!/auto-confirm is off|Auto-continue|Decide here or on the page/.test(content),
-        `HELD: ${tree} - no explanatory copy around the prompt`);
-    assert.ok(/Scan complete — /.test(tabText) && !/Auto-continue|Decide here/.test(tabText),
-        `HELD: ${tree} - the tab shows the volume and buttons, not instructions`);
+    assert.ok(/Auto-continue \(5 s\)/.test(tabText) && /runs only on the page/.test(tabText),
+        `HELD: ${tree} - the tab must say where the automatic decision happens`);
     assert.ok(/releaseHeldAlbums/.test(tabText) && /discardHeldAlbums/.test(tabText),
         `HELD: ${tree} - the tab's buttons reach the worker's confirm/discard`);
     assert.ok(/held: mdHeldCounts\(\)/.test(core)

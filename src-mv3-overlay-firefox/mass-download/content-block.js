@@ -1580,7 +1580,7 @@
             // secondary.
             warning.style.fontSize = '13px';
             warning.style.fontWeight = '600';
-            warning.textContent = (opts && opts.warning != null)
+            warning.textContent = (opts && opts.warning)
                 ? String(opts.warning)
                 : 'For long scans switching to another tab may stop the download.';
             const line = doc.createElement('div');
@@ -1609,11 +1609,7 @@
                     line.appendChild(span);
                 });
             }
-            if (warning.textContent) {
-                PVI.downloadAllStatusEl.append(warning, doc.createElement('br'), line);
-            } else {
-                PVI.downloadAllStatusEl.append(line);
-            }
+            PVI.downloadAllStatusEl.append(warning, doc.createElement('br'), line);
             if (opts && opts.countdown) {
                 const countdown = doc.createElement('div');
                 countdown.style.cssText = 'font-size:15px;font-weight:700;color:#ffe082;margin-top:8px;';
@@ -1939,27 +1935,32 @@
             const nImages = Number(held.images) || 0;
             const nAlbums = Number(held.albums) || 0;
             const imagesText = nImages.toLocaleString();
-            const imagesLabel = imagesText + (nImages === 1 ? ' image' : ' images');
-            const albumsLabel = nAlbums + (nAlbums === 1 ? ' album' : ' albums');
             const left = PVI.mdHeldDeadline
                 ? Math.max(0, Math.ceil((PVI.mdHeldDeadline - Date.now()) / 1000)) : 0;
             PVI._updateDownloadAllStatus(
-                imagesLabel + ' from ' + albumsLabel,
+                imagesText + ' image(s) from ' + nAlbums + ' album(s) are ready to download.',
                 {
                     alert: true,
-                    title: 'Scan complete',
-                    warning: '',
-                    countdown: (!autoOff && PVI.mdHeldDeadline) ? 'Auto in ' + left + ' s' : '',
+                    title: 'Scan complete — album images are waiting',
+                    warning: 'They are held until you decide.',
+                    countdown: autoOff
+                        ? (PVI.mdPaused
+                            ? 'Paused — auto-confirm is off. Choose Download or Skip.'
+                            : 'Auto-confirm is off after Pause. Choose Download or Skip.')
+                        : (PVI.mdHeldDeadline
+                            ? 'Downloads start automatically in ' + left + ' s. Click Skip to keep only the singles.'
+                            : 'Auto-continue is paused while this tab is hidden.'),
+                    hint: 'Skip saves nothing from the albums; the singles already downloaded stay.',
                     actions: [
                         {
-                            label: 'Download', primary: true,
+                            label: 'Download ' + imagesText + ' image(s)', primary: true,
                             onClick: function () {
                                 PVI.mdClearHeldPrompt();
                                 Port.send({ cmd: 'releaseHeldAlbums' });
                             }
                         },
                         {
-                            label: 'Skip', danger: true,
+                            label: 'Skip albums', danger: true,
                             onClick: function () {
                                 PVI.mdClearHeldPrompt();
                                 Port.send({ cmd: 'discardHeldAlbums' });

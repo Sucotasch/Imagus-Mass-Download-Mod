@@ -761,13 +761,13 @@
         const images = Number(h.images) || 0;
         const albums = Number(h.albums) || 0;
         const imagesText = images.toLocaleString();
-        const imagesLabel = imagesText + (images === 1 ? ' image' : ' images');
-        const albumsLabel = albums + (albums === 1 ? ' album' : ' albums');
         if (heldNote) {
             heldNote.textContent = images > 0
                 ? (h.ready
-                    ? 'Scan complete — ' + imagesLabel + ' from ' + albumsLabel
-                    : imagesLabel + ' from ' + albumsLabel + ' (scanning…)')
+                    ? 'Scan complete — ' + imagesText + ' image(s) from ' + albums
+                        + ' album(s) are waiting. Decide here or on the page. Auto-continue (5 s)'
+                        + ' runs only on the page while it is visible.'
+                    : 'Albums held: ' + albums + ' (' + imagesText + ' images). The scan is still expanding them.')
                 : '';
             // The decision must not look like the ordinary status line. Amber
             // card, thicker border, bold text — the same treatment as the page.
@@ -778,12 +778,12 @@
         }
         if (heldActions) heldActions.style.display = (images > 0 && h.ready) ? 'flex' : 'none';
         if (releaseHeldBtn && images > 0) {
-            releaseHeldBtn.textContent = 'Download';
+            releaseHeldBtn.textContent = 'Download ' + imagesText + ' image(s)';
             releaseHeldBtn.style.cssText = 'padding:9px 18px;font-size:14px;font-weight:700;cursor:pointer;'
                 + 'border:1px solid #43a047;border-radius:6px;background:#2e7d32;color:#fff;';
         }
         if (discardHeldBtn && images > 0) {
-            discardHeldBtn.textContent = 'Skip';
+            discardHeldBtn.textContent = 'Skip albums';
             discardHeldBtn.style.cssText = 'padding:9px 18px;font-size:14px;font-weight:700;cursor:pointer;'
                 + 'border:1px solid #e57373;border-radius:6px;background:#fff;color:#b71c1c;';
         }
