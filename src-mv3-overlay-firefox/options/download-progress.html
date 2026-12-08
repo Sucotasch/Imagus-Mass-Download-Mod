@@ -117,6 +117,89 @@
       justify-content: center;
       color: #6c757d;
       font-size: 12px;
+      border: 0;
+      padding: 0;
+      cursor: zoom-in;
+      font-family: inherit;
+    }
+
+    .thumb-icon {
+      font-size: 24px;
+      line-height: 1;
+    }
+
+    .preview-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+      padding: 16px;
+    }
+
+    .preview-modal[hidden] {
+      display: none;
+    }
+
+    .preview-dialog {
+      background: #fff;
+      border-radius: 8px;
+      max-width: min(960px, 94vw);
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .preview-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-bottom: 1px solid #e9ecef;
+      word-break: break-all;
+    }
+
+    #previewClose {
+      background: transparent;
+      color: #333;
+      font-size: 22px;
+      line-height: 1;
+      padding: 0 6px;
+    }
+
+    .preview-body {
+      background: #111;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: auto;
+      min-height: 120px;
+    }
+
+    .preview-body img {
+      display: block;
+      max-width: 100%;
+      max-height: 70vh;
+      object-fit: contain;
+    }
+
+    .preview-meta {
+      padding: 8px 14px;
+      font-size: 12px;
+      color: #495057;
+      word-break: break-all;
+    }
+
+    .preview-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 14px 12px;
     }
 
     .status-badge {
@@ -319,6 +402,23 @@
           </tr>
         </tbody>
       </table>
+    </div>
+  </div>
+
+  <div id="previewModal" class="preview-modal" hidden>
+    <div class="preview-dialog" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
+      <div class="preview-head">
+        <strong id="previewTitle"></strong>
+        <button id="previewClose" type="button" aria-label="Close preview">×</button>
+      </div>
+      <div class="preview-body">
+        <img id="previewImg" alt="">
+      </div>
+      <div class="preview-meta" id="previewMeta"></div>
+      <div class="preview-actions">
+        <button id="previewRetry" type="button" hidden>Retry</button>
+        <a id="previewOpen" target="_blank" rel="noopener noreferrer">Open original</a>
+      </div>
     </div>
   </div>
 

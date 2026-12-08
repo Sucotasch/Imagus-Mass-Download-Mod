@@ -28,9 +28,24 @@
     const clearAllBtn = document.getElementById('clearAllBtn');
     const cancelAllBtn = document.getElementById('cancelAllBtn');
 
+    // Preview modal: one image at a time, on demand. The table itself keeps
+    // type icons so a 7k-image run cannot decode every full-size image.
+    const previewModal = document.getElementById('previewModal');
+    const previewImg = document.getElementById('previewImg');
+    const previewTitle = document.getElementById('previewTitle');
+    const previewMeta = document.getElementById('previewMeta');
+    const previewRetry = document.getElementById('previewRetry');
+    const previewOpen = document.getElementById('previewOpen');
+    const previewClose = document.getElementById('previewClose');
+
     // State management
     let downloadItems = {};
     let maxProgressRecords = 100;
+    let previewItem = null;
+    let previewFocusId = null;
+    let mdRenderTimer = null;
+    let mdRenderLast = 0;
+    const MD_RENDER_MS = 250;
     // Last scan counters the worker pushed (found/prefiltered/skipped/downloaded).
     // Kept so the on-screen window note can print the LIVE totals next to the
     // capped row list — the 2026-09-13 Firefox log showed "Completed in List 0 /
@@ -119,7 +134,7 @@
         // page on stale rows forever, which is precisely how the 2026-09-12 runs
         // looked from the user's side.
         if (!stateLost && Date.now() - lastPushAt < SILENCE_MS) return;
-        chrome.runtime.sendMessage({ cmd: 'getDownloadStatus' }, function (resp) {
+        chrome.runtime.sendMessage({ cmd: 'getDownloadStatus', compact: true }, function (resp) {
             if (chrome.runtime.lastError || !resp) return;   // no worker at all
             const verdict = classifyWorkerState(resp, Object.values(downloadItems), lastSeenSessionStart);
             if (resp.sessionStart) lastSeenSessionStart = resp.sessionStart;
@@ -191,6 +206,33 @@
                 chrome.runtime.sendMessage({ cmd: 'stopScanning' }).catch(() => {});
             });
         }
+
+        // Delegated row actions: the table is rebuilt with innerHTML, so a
+        // per-render listener would leak and the Retry buttons would be dead
+        // after the first update. One listener on the tbody survives re-renders.
+        if (progressBody) {
+            progressBody.addEventListener('click', function (event) {
+                const target = event.target && event.target.closest ? event.target.closest('.thumbnail, .retry-btn') : null;
+                if (!target) return;
+                if (target.classList.contains('thumbnail')) {
+                    openPreview(target.getAttribute('data-id'));
+                } else {
+                    retryDownload(target.getAttribute('data-id'));
+                }
+            });
+        }
+        if (previewClose) previewClose.addEventListener('click', closePreview);
+        if (previewModal) previewModal.addEventListener('click', function (event) {
+            if (event.target === previewModal) closePreview();
+        });
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && previewModal && !previewModal.hidden) closePreview();
+        });
+        if (previewRetry) previewRetry.addEventListener('click', function () {
+            const item = previewItem;
+            closePreview();
+            if (item) retryDownload(item.id);
+        });
 
         // Listen for messages from background script
         chrome.runtime.onMessage.addListener(handleMessage);
@@ -264,7 +306,7 @@
             updateGlobalStats(request.stats);
         } else if (request.cmd === 'updateDownloadStatus') {
             updateDownloadItem(request);
-            updateDisplay();
+            scheduleDisplay();
         } else if (request.cmd === 'resetForNewDownload') {
             // Clear UI for tab reuse
             downloadItems = {};
@@ -631,7 +673,26 @@
     });
     mdPhaseTick();
 
-    // Update the entire display
+    // Update the entire display. High-frequency callers go through
+    // scheduleDisplay so a 7k-item run cannot rebuild the table on every
+    // progress tick (the old code did exactly that and created a new preview
+    // <img> per row each time).
+    function scheduleDisplay(force) {
+        const now = Date.now();
+        if (force || now - mdRenderLast >= MD_RENDER_MS) {
+            if (mdRenderTimer) { clearTimeout(mdRenderTimer); mdRenderTimer = null; }
+            mdRenderLast = now;
+            updateDisplay();
+            return;
+        }
+        if (mdRenderTimer) return;
+        mdRenderTimer = setTimeout(function () {
+            mdRenderTimer = null;
+            mdRenderLast = Date.now();
+            updateDisplay();
+        }, MD_RENDER_MS - (now - mdRenderLast));
+    }
+
     function updateDisplay() {
         calculateAndDisplaySummaryStats();
         renderTable();
@@ -681,9 +742,7 @@
         progressBody.innerHTML = items.map(item => `
       <tr data-id="${escapeHtml(item.id)}">
         <td>
-          <div class="thumbnail">
-            ${getThumbnail(item)}
-          </div>
+          <button type="button" class="thumbnail" data-id="${escapeHtml(item.id)}" title="Preview" aria-label="Preview ${escapeHtml(item.fileName)}">${getThumbnail(item)}</button>
         </td>
         <td style="word-break: break-all;">
           <div><strong>${escapeHtml(item.fileName)}</strong></div>
@@ -706,23 +765,64 @@
         </td>
       </tr>
     `).join('');
-
-        document.querySelectorAll('.retry-btn').forEach(btn => {
-            btn.addEventListener('click', function () {
-                const id = this.getAttribute('data-id');
-                if (id) retryDownload(id);
-            });
-        });
     }
 
+    // Type icon only: the full-size image is decoded ONLY in the modal below.
+    // This is the difference between a 60 MB table and one that follows the
+    // number of downloaded images.
+    const MD_TYPE_ICON = { image: '🖼️', video: '🎬', audio: '🎵' };
     function getThumbnail(item) {
+        const icon = MD_TYPE_ICON[item && item.fileType] || '📄';
+        return `<span class="thumb-icon" aria-hidden="true">${icon}</span>`;
+    }
+
+    function openPreview(id) {
+        const item = downloadItems[id];
+        if (!item || !previewModal) return;
+        previewItem = item;
+        previewFocusId = id;
+        previewTitle.textContent = item.fileName || getFileNameFromUrl(item.url);
+        const meta = [];
+        if (item.status) meta.push(getStatusText(item.status));
+        if (item.fileSize) meta.push(formatSize(item.fileSize));
+        if (item.url) meta.push(item.url);
+        if (item.error) meta.push('Error: ' + item.error);
+        previewMeta.textContent = meta.join(' · ');
+        previewOpen.href = item.url;
+        previewRetry.hidden = !(item.status === 'failed' || item.status === 'canceled' || item.superseded);
         if (item.fileType === 'image') {
-            return `<img loading="lazy" decoding="async" src="${escapeHtml(item.url)}" alt="Preview" style="width:100%;height:100%;object-fit:cover;">`;
-        } else if (item.fileType === 'video') {
-            return '🎬';
+            previewImg.hidden = false;
+            previewImg.alt = 'Preview';
+            previewImg.onload = function () { previewImg.alt = ''; };
+            previewImg.onerror = function () {
+                previewImg.removeAttribute('src');
+                previewImg.alt = 'Preview unavailable';
+            };
+            // One image at a time; closePreview() removes the src again.
+            previewImg.src = item.url;
         } else {
-            return '📄';
+            previewImg.removeAttribute('src');
+            previewImg.hidden = true;
+            previewImg.alt = '';
         }
+        previewModal.hidden = false;
+        previewClose.focus();
+    }
+
+    function closePreview() {
+        if (!previewModal) return;
+        previewModal.hidden = true;
+        // Release the decoded bitmap: a hidden <img> with src keeps it alive.
+        previewImg.removeAttribute('src');
+        previewImg.onload = previewImg.onerror = null;
+        previewImg.hidden = false;
+        previewItem = null;
+        if (previewFocusId) {
+            const btn = Array.from(progressBody.querySelectorAll('.thumbnail'))
+                .find((b) => b.getAttribute('data-id') === previewFocusId);
+            if (btn) btn.focus();
+        }
+        previewFocusId = null;
     }
 
     function getFileNameFromUrl(url) {

@@ -1447,6 +1447,47 @@ if($[1]==='albums')return [...$._.matchAll(/data-src="([^"]+)/g)].map(i=>[i[1].e
             `ArtUntamed: ${tree} — the STORED rule stays upstream text: a sieve update must not silently undo the fix`);
     }
 
+    // --- P1: the progress tab must not decode every downloaded image ---------
+    // Full-size <img> previews in the rolling table were the memory driver:
+    // the table is capped at 100 rows, but over a 7k run every URL passes
+    // through it. Icons by default, one modal image on demand, and a throttled
+    // render keep the tab bounded.
+    for (const tree of batchTrees) {
+        const tabJs = readNorm(tree, 'options/download-progress.js');
+        const tabHtml = readNorm(tree, 'options/download-progress.html');
+        const thumb = cutFnBalanced(tabJs, 'getThumbnail');
+        assert.ok(!/<img/.test(thumb) && /MD_TYPE_ICON/.test(thumb),
+            `P1: ${tree} — the table thumbnail must be an icon, not a full-size <img> preview`);
+        const open = cutFnBalanced(tabJs, 'openPreview');
+        assert.ok(/previewImg\.src = item\.url/.test(open),
+            `P1: ${tree} — the one preview image must load on demand`);
+        const close = cutFnBalanced(tabJs, 'closePreview');
+        assert.ok(/previewImg\.removeAttribute\('src'\)/.test(close),
+            `P1: ${tree} — closing the preview must release the decoded bitmap`);
+        assert.ok(/id="previewModal"/.test(tabHtml) && /id="previewImg"/.test(tabHtml),
+            `P1: ${tree} — the modal markup must exist`);
+        const wd = cutFnBalanced(tabJs, 'workerWatchdog');
+        assert.ok(/getDownloadStatus', compact: true/.test(wd),
+            `P1: ${tree} — the 5s liveness probe must not request the full row snapshot`);
+        assert.ok(/MD_RENDER_MS/.test(tabJs) && /function scheduleDisplay/.test(tabJs),
+            `P1: ${tree} — the table render must be coalesced`);
+        assert.ok(/updateDownloadItem\(request\);\s*\n\s*scheduleDisplay\(\)/.test(tabJs),
+            `P1: ${tree} — per-item updates must go through scheduleDisplay, not updateDisplay`);
+
+        const core = readNorm(tree, 'mass-download/service-core.js');
+        const ser = new Function('classifyUrlQuality', 'mdIsRestoredTask',
+            `${cutFnFrom(core, 'serializeProgressEntry')}\nreturn serializeProgressEntry;`)(() => null, () => false);
+        const full = ser({ url: 'u', status: 'completed', task: { elementInfo: { a: 1 }, _attempts: [{ url: 'a' }] } }, false);
+        const small = ser({ url: 'u', status: 'completed', task: { elementInfo: { a: 1 }, _attempts: [{ url: 'a' }] } }, true);
+        assert.ok(full.elementInfo && full.attempts && !('elementInfo' in small) && !('attempts' in small),
+            `P1: ${tree} — the progress snapshot must omit elementInfo/attempts; the Saved Log keeps them`);
+        assert.ok(/items: serializeAllProgress\(true\)/.test(core),
+            `P1: ${tree} — progress-tab snapshots must use the compact serialization`);
+        const svc = readNorm(tree, 'background/service.js');
+        assert.ok(/const items = serializeAllProgress\(\);/.test(svc),
+            `P1: ${tree} — the Saved Log must still receive the full telemetry`);
+    }
+
     // The blocks this batch added must stay byte-identical across the trees.
     // --- Progress window: the eviction order must not lie -------------------
     // 2026-09-12: the cap evicted `completed` rows FIRST — the status order it
@@ -2391,7 +2432,7 @@ console.log('md-unit-smoke: dedup contract (fileKey == _normalizeUrlKey) holds i
 
         // --- the poll must never pull the row list ----------------------------
         const gds = cutFnFrom(core, 'handleGetDownloadStatus');
-        assert.ok(/if \(!msg\.compact\) payload\.items = serializeAllProgress\(\);/.test(gds),
+        assert.ok(/if \(!msg\.compact\) payload\.items = serializeAllProgress\(true\);/.test(gds),
             `STATUS: ${tree} — compact answers must skip serializeAllProgress: a per-second row serialization is the one cost this feature may not add`);
         assert.ok(/if \(msg\.compact\) \{/.test(gds) && /payload\.outcomes = mdOutcomeCounts\(\);/.test(gds)
             && /payload\.current = mdCurrentItemText\(\);/.test(gds),
@@ -2402,7 +2443,7 @@ console.log('md-unit-smoke: dedup contract (fileKey == _normalizeUrlKey) holds i
         // function on purpose, and a lock that trips on its own documentation is
         // noise, not protection.
         const gdsCode = gds.replace(/^\s*\/\/.*$/gm, '');
-        const GUARD = 'if (!msg.compact) payload.items = serializeAllProgress();';
+        const GUARD = 'if (!msg.compact) payload.items = serializeAllProgress(true);';
         const afterGuard = gdsCode.slice(gdsCode.indexOf(GUARD) + GUARD.length);
         assert.ok(!/serializeAllProgress/.test(afterGuard),
             `STATUS REGRESSION: ${tree} — no second serializeAllProgress call may sneak into the poll path`);

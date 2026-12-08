@@ -603,7 +603,7 @@ function handleRegisterProgressTab(msg, sender) {
     sendToProgressTab({
         cmd: 'updateStatus',
         status: scanInProgress ? 'Scanning...' : '',
-        items: serializeAllProgress(),
+        items: serializeAllProgress(true),
         stats: downloadStats,
         // Session-loss detection: the tab records this from its very first
         // snapshot (see classifyWorkerState in options/download-progress.js).
@@ -1964,7 +1964,7 @@ function mdApplySnapshot(snap) {
                 ? 'Scanning... (recovered; ' + lost + ' unfinished task(s) were not restored)'
                 : 'Scanning... (recovered after a background restart)')
             : '',
-        items: serializeAllProgress(),
+        items: serializeAllProgress(true),
         stats: downloadStats,
         sessionStart: sessionStartTime
     });
@@ -2122,7 +2122,7 @@ function handleGetDownloadStatus(msg, sendResponse) {
     // counters, not the row list: serializeAllProgress() walks every row, so an
     // unconditioned poll would make the panel the session's largest recurring
     // allocation (~50 KB/s instead of ~200 B/s). Compact mode is the difference.
-    if (!msg.compact) payload.items = serializeAllProgress();
+    if (!msg.compact) payload.items = serializeAllProgress(true);
     // Compact answers additionally carry the live outcome ledger and the file
     // being worked on right now: the panel shows counters every second, and
     // "which item is running" is the question the owner asked in those words.
@@ -2518,9 +2518,9 @@ function checkAllQueuesEmpty() {
 // the message boundary. `_downloadId` is the deliberate exception — it is a plain
 // number, and shipping it as `browserId` is what lets Save Log be compared against
 // chrome://downloads instead of against an inference (LOGFMT-1, 2026-09-21).
-function serializeProgressEntry(entry) {
+function serializeProgressEntry(entry, compact) {
     const t = entry.task || null;
-    return {
+    const row = {
         url: entry.url,
         status: entry.status,
         progress: entry.progress,
@@ -2530,7 +2530,6 @@ function serializeProgressEntry(entry) {
         referer: t ? t.referer : null,
         source: t ? t.source : null,
         isHd: t ? t.isHd : null,
-        elementInfo: t ? t.elementInfo : null,
         contentType: t ? t.contentType : null,
         fileSize: t ? t.fileSize : null,
         filterTimeMs: t ? t.filterTimeMs : null,
@@ -2538,12 +2537,6 @@ function serializeProgressEntry(entry) {
         filterMethod: t ? t.filterMethod : null,
         filename: t ? t.filename : null,
         quality: t ? classifyUrlQuality(t.url) : null,
-        // FIX-3 (2026-09-09): candidate-selection telemetry — how many
-        // alternatives the group had, why this one was picked, and the chain
-        // of already-failed attempts (each {url, method, http, reason}).
-        candidateCount: t && t._candidateCount != null ? t._candidateCount : null,
-        pickReason: t ? (t._pickReason || null) : null,
-        attempts: t && Array.isArray(t._attempts) ? t._attempts.slice() : null,
         // 2026-09-12: an attempt row that a later candidate replaced (see
         // mdSupersedeAttempt). The tab keeps its Retry button alive.
         superseded: !!(t && t._superseded),
@@ -2569,6 +2562,16 @@ function serializeProgressEntry(entry) {
         restored: mdIsRestoredTask(t),
         historyAdopted: !!(t && t._historyAdopted)
     };
+    if (!compact) {
+        // Telemetry for the Saved Log only. The progress tab renders URL /
+        // status / filename; shipping elementInfo + attempts in every full
+        // snapshot was pure weight (and elementInfo can be large).
+        row.elementInfo = t ? t.elementInfo : null;
+        row.candidateCount = t && t._candidateCount != null ? t._candidateCount : null;
+        row.pickReason = t ? (t._pickReason || null) : null;
+        row.attempts = t && Array.isArray(t._attempts) ? t._attempts.slice() : null;
+    }
+    return row;
 }
 
 // Basename of a filesystem path ('C:\\dir\\a (1).png' -> 'a (1).png').
@@ -2596,10 +2599,10 @@ function mdOutcomesForLog() {
     return out;
 }
 
-function serializeAllProgress() {
+function serializeAllProgress(compact) {
     const items = {};
     for (const url in downloadProgress) {
-        items[url] = serializeProgressEntry(downloadProgress[url]);
+        items[url] = serializeProgressEntry(downloadProgress[url], compact);
     }
     return items;
 }
