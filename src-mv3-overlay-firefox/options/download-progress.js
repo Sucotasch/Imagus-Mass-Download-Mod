@@ -27,6 +27,11 @@
     const clearBtn = document.getElementById('clearBtn');
     const clearAllBtn = document.getElementById('clearAllBtn');
     const cancelAllBtn = document.getElementById('cancelAllBtn');
+    const pauseAllBtn = document.getElementById('pauseAllBtn');
+    const cancelModal = document.getElementById('cancelModal');
+    const cancelText = document.getElementById('cancelText');
+    const cancelStopBtn = document.getElementById('cancelStopBtn');
+    const cancelStayBtn = document.getElementById('cancelStayBtn');
 
     // Preview modal: one image at a time, on demand. The table itself keeps
     // type icons so a 7k-image run cannot decode every full-size image.
@@ -43,6 +48,8 @@
     let maxProgressRecords = 100;
     let previewItem = null;
     let previewFocusId = null;
+    let paused = false;
+    let lastPending = null;
     let mdRenderTimer = null;
     let mdRenderLast = 0;
     const MD_RENDER_MS = 250;
@@ -184,6 +191,11 @@
         // Unfinished work: the same numbers the pushes carry (see
         // mdPendingNoteText). Present only on a worker that has the helper.
         if (response.pending) updatePendingNote(response.pending);
+        if (response.pending) lastPending = response.pending;
+        if (typeof response.paused === 'boolean') {
+            paused = response.paused;
+            updatePauseButton();
+        }
         // Terminal phases carry the run's totals, so a page opened (or refreshed)
         // AFTER the run can still read them instead of an empty list.
         if (response.summary) updateSessionSummary(response.summary);
@@ -202,10 +214,24 @@
             clearAllBtn.addEventListener('click', clearAll);
         }
         if (cancelAllBtn) {
-            cancelAllBtn.addEventListener('click', () => {
-                chrome.runtime.sendMessage({ cmd: 'stopScanning' }).catch(() => {});
+            cancelAllBtn.addEventListener('click', requestCancel);
+        }
+        if (pauseAllBtn) {
+            pauseAllBtn.addEventListener('click', function () {
+                paused = !paused;
+                updatePauseButton();
+                chrome.runtime.sendMessage({ cmd: 'setPaused', paused: paused }).catch(() => {});
             });
         }
+        if (cancelStopBtn) cancelStopBtn.addEventListener('click', function () {
+            hideCancelConfirm();
+            chrome.runtime.sendMessage({ cmd: 'stopScanning' }).catch(() => {});
+        });
+        if (cancelStayBtn) cancelStayBtn.addEventListener('click', hideCancelConfirm);
+        if (cancelModal) cancelModal.addEventListener('click', function (event) {
+            if (event.target === cancelModal) hideCancelConfirm();
+        });
+        updatePauseButton();
 
         // Delegated row actions: the table is rebuilt with innerHTML, so a
         // per-render listener would leak and the Retry buttons would be dead
@@ -248,6 +274,11 @@
 
     // Handle messages from background script
     function handleMessage(request, sender, sendResponse) {
+        if (typeof request.paused === 'boolean') {
+            paused = request.paused;
+            updatePauseButton();
+        }
+        if (request.pending) lastPending = request.pending;
         lastPushAt = Date.now();
         // A live session is reporting again: drop a previous state-lost banner
         // (rows arriving or a newer session start both mean we are not looking at
@@ -696,6 +727,46 @@
     function updateDisplay() {
         calculateAndDisplaySummaryStats();
         renderTable();
+    }
+
+    function pendingTotal(p) {
+        if (!p) return 0;
+        return (Number(p.queued) || 0) + (Number(p.filtering) || 0)
+            + (Number(p.downloading) || 0) + (Number(p.retries) || 0);
+    }
+
+    function updatePauseButton() {
+        if (pauseAllBtn) pauseAllBtn.textContent = paused ? 'Resume' : 'Pause';
+    }
+
+    function hideCancelConfirm() {
+        if (cancelModal) cancelModal.hidden = true;
+    }
+
+    function requestCancel() {
+        // Pause FIRST: the confirmation must never let the queue run on.
+        chrome.runtime.sendMessage({ cmd: 'setPaused', paused: true }).catch(() => {});
+        paused = true;
+        updatePauseButton();
+        const p = lastPending || {};
+        if (pendingTotal(p) === 0) {
+            chrome.runtime.sendMessage({ cmd: 'stopScanning' }).catch(() => {});
+            return;
+        }
+        if (!cancelModal) return;
+        const q = Number(p.queued) || 0;
+        const f = Number(p.filtering) || 0;
+        const d = Number(p.downloading) || 0;
+        const r = Number(p.retries) || 0;
+        if (cancelText) {
+            cancelText.textContent = 'Paused. ' + q + ' queued'
+                + (f ? ', ' + f + ' filtering' : '')
+                + ', ' + d + ' downloading'
+                + (r ? ', ' + r + ' retry' : '')
+                + '. Current downloads will be cancelled and the queue cleared. Files already downloaded stay.';
+        }
+        cancelModal.hidden = false;
+        if (cancelStopBtn) cancelStopBtn.focus();
     }
 
     // Render the table

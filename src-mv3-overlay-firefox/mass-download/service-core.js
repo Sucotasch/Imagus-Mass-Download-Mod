@@ -44,6 +44,7 @@ function mdPendingSnapshot() {
         filtering: activeFilters,
         downloading: activeDownloads,
         queued: filterQueue.length + downloadQueue.length,
+        retries: activeRefererRetries,
         // The download queue alone (#17-C): the progress tab's "D of N"
         // denominator must not count filter-queue candidates that may still
         // be rejected.
@@ -163,7 +164,7 @@ function sendToProgressTab(msg) {
     // Every push carries the unfinished counts with it: the item pushes alone
     // report transitions, and a session that STOPS producing them is precisely
     // the case that must stay visible.
-    chrome.runtime.sendMessage({ ...msg, pending: mdPendingSnapshot(), forProgressTab: true }).catch(() => {});
+    chrome.runtime.sendMessage({ ...msg, pending: mdPendingSnapshot(), paused: mdPaused, forProgressTab: true }).catch(() => {});
 }
 
 async function getOrCreateProgressTab(initiatorTabId) {
@@ -482,6 +483,7 @@ function handleDownloadAll(msg, sender, sendResponse) {
 }
 
 function resetMassDownloadSession() {
+    mdPaused = false;
     globalProcessedUrls.clear();
     // Fix C-2 (2026-09-09 live test): the cross-host hash-key twin set clears
     // with the file-key set — same session lifecycle.
@@ -766,7 +768,26 @@ function handleReportSkippedItem(msg) {
     downloadStats.skipped++;
 }
 
+function handleSetPaused(msg) {
+    const paused = !!(msg && msg.paused);
+    if (paused === mdPaused) {
+        sendToProgressTab({ cmd: 'updateStats', stats: downloadStats });
+        return;
+    }
+    mdPaused = paused;
+    if (downloadInitiatorTabId != null) {
+        mdSendToContent(downloadInitiatorTabId, { cmd: 'pauseScanning', paused }).catch(() => {});
+    }
+    if (!paused) {
+        processFilterQueue();
+        processDownloadQueue();
+    }
+    mdSchedulePersist();
+    sendToProgressTab({ cmd: 'updateStats', stats: downloadStats });
+}
+
 function handleStopScanning() {
+    mdPaused = false;
     // FIRST, before the async snapshot drop below can be cut off: the fact that the
     // user stopped this session is what a later generation must not undo.
     mdMarkStopped();
@@ -1459,6 +1480,10 @@ function mdCheckInitiatorGone() {
 }
 
 var mdSessionPrivate = false;
+// Pause: stop starting new filters/downloads and tell the page walk to stop.
+// In-flight downloads keep running (Chrome has no pause API). Persisted in the
+// session snapshot so a worker restart cannot silently resume a paused run.
+var mdPaused = false;
 
 function mdBuildSnapshot() {
     const rows = [];
@@ -1503,6 +1528,7 @@ function mdBuildSnapshot() {
         runOrigin: mdRunOrigin || sessionStartTime,
         sessionStart: sessionStartTime,
         scanInProgress: scanInProgress,
+        paused: mdPaused,
         contentScanDone: contentScanDone,
         // #18-1 (2026-11-29): the walk's last published "Scanning X/Y…" line.
         // It is the only user-visible scan state that would otherwise die with
@@ -1951,6 +1977,7 @@ function mdApplySnapshot(snap) {
 
     ensureSessionKeepalive();
     mdSnapshotError = null;
+    mdPaused = snap.paused === true;
     // A full mirror: whatever the tab was showing was stale by definition. Its
     // registration died with the previous worker, so the page re-registers on
     // its own once its liveness probe sees the new session start (the progress
@@ -2116,7 +2143,8 @@ function handleGetDownloadStatus(msg, sendResponse) {
         pending: mdPendingSnapshot(),
         // The phase the PAGE renders (mdSessionPhase): one field instead of
         // letting the page re-derive the state machine from counters.
-        phase: phase
+        phase: phase,
+        paused: mdPaused
     };
     // The initiator page's status panel polls this once a second. It needs
     // counters, not the row list: serializeAllProgress() walks every row, so an
@@ -2800,6 +2828,7 @@ function triggerRefererDownload(task) {
 }
 
 async function processFilterQueue() {
+    if (mdPaused) return;
     let maxConcurrentFilters = Number(cachedPrefs.da?.maxConcurrentFilters) || 5;
     if (!Number.isFinite(maxConcurrentFilters) || maxConcurrentFilters < 1) maxConcurrentFilters = 5;
 
@@ -3708,6 +3737,7 @@ function mdHostDomain(u) {
 }
 
 function processDownloadQueue() {
+    if (mdPaused) return;
     let maxConcurrentDownloads = Number(cachedPrefs.da?.maxConcurrentDownloads) || 3;
     if (!Number.isFinite(maxConcurrentDownloads) || maxConcurrentDownloads < 1) maxConcurrentDownloads = 3;
 

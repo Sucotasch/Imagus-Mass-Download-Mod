@@ -1247,6 +1247,10 @@ function handleMessage(message, sender, sendResponse) {
             handleStopScanning();
             mdAck();
             break;
+        case 'setPaused':
+            handleSetPaused(msg);
+            mdAck();
+            break;
         case 'getDownloadStatus':
             handleGetDownloadStatus(msg, sendResponse);
             break;

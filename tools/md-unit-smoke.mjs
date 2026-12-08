@@ -1488,6 +1488,55 @@ if($[1]==='albums')return [...$._.matchAll(/data-src="([^"]+)/g)].map(i=>[i[1].e
             `P1: ${tree} — the Saved Log must still receive the full telemetry`);
     }
 
+    // --- P2: pause/resume and pause-first Cancel -----------------------------
+    for (const tree of batchTrees) {
+        const core = readNorm(tree, 'mass-download/service-core.js');
+        const svc = readNorm(tree, 'background/service.js');
+        const content = readNorm(tree, 'content/content.js');
+        const tab = readNorm(tree, 'options/download-progress.js');
+        const tabHtml = readNorm(tree, 'options/download-progress.html');
+
+        assert.ok(/var mdPaused = false;/.test(core),
+            `P2: ${tree} — the paused flag must exist`);
+        assert.ok(/if \(mdPaused\) return;/.test(cutFnFrom(core, 'processFilterQueue')),
+            `P2: ${tree} — a paused worker must not start new filters`);
+        assert.ok(/if \(mdPaused\) return;/.test(cutFnFrom(core, 'processDownloadQueue')),
+            `P2: ${tree} — a paused worker must not start new downloads`);
+        const setPaused = cutFnFrom(core, 'handleSetPaused');
+        assert.ok(/mdPaused = paused;/.test(setPaused) && /pauseScanning/.test(setPaused) && /if \(!paused\)/.test(setPaused),
+            `P2: ${tree} — pausing must stop the page walk and resuming must restart the queues`);
+        assert.ok(/paused: mdPaused/.test(cutFnFrom(core, 'handleGetDownloadStatus')),
+            `P2: ${tree} — the status answer must carry the paused state`);
+        assert.ok(/paused: mdPaused/.test(cutFnFrom(core, 'mdBuildSnapshot')),
+            `P2: ${tree} — the session snapshot must preserve paused across a worker restart`);
+        assert.ok(/mdPaused = snap\.paused === true;/.test(core),
+            `P2: ${tree} — a restored session must come back paused, not resume itself`);
+        assert.ok(/case 'setPaused':/.test(svc),
+            `P2: ${tree} — the message switch must accept setPaused`);
+        assert.ok(/mdPaused = false;/.test(cutFnFrom(core, 'handleStopScanning')),
+            `P2: ${tree} — Cancel must clear the paused flag`);
+
+        assert.ok(/processNextInQueue: function \(\) \{\s*if \(PVI\.mdPaused\) return;/.test(content),
+            `P2: ${tree} — the page walk must stop on pause`);
+        assert.ok(/d\.cmd === 'pauseScanning'/.test(content) && /PVI\.mdPaused = !!d\.paused/.test(content),
+            `P2: ${tree} — the worker's pause message must reach the page`);
+        const cancelFn = content.slice(content.indexOf('mdConfirmCancel: function'), content.indexOf('mdRenderSessionStatus: function'));
+        assert.ok(/Port\.send\(\{ cmd: 'setPaused', paused: true \}\)/.test(cancelFn)
+            && cancelFn.indexOf("cmd: 'setPaused'") < cancelFn.indexOf("cmd: 'stopScanning'"),
+            `P2: ${tree} — Cancel must pause FIRST, then ask before stopping`);
+        assert.ok(/opts\.actions/.test(content) && /'Pause' : 'Resume'|\? 'Resume' : 'Pause'/.test(content),
+            `P2: ${tree} — the banner must carry the Pause/Resume + Cancel actions`);
+
+        assert.ok(/id="pauseAllBtn"/.test(tabHtml) && /id="cancelModal"/.test(tabHtml),
+            `P2: ${tree} — the progress tab needs Pause and the Cancel confirmation`);
+        const requestCancel = cutFnBalanced(tab, 'requestCancel');
+        assert.ok(/setPaused', paused: true/.test(requestCancel)
+            && requestCancel.indexOf("setPaused") < requestCancel.indexOf("stopScanning"),
+            `P2: ${tree} — progress-tab Cancel must pause BEFORE stopping`);
+        assert.ok(/function updatePauseButton/.test(tab) && /'Resume' : 'Pause'/.test(tab),
+            `P2: ${tree} — one Pause/Resume toggle must follow the worker state`);
+    }
+
     // The blocks this batch added must stay byte-identical across the trees.
     // --- Progress window: the eviction order must not lie -------------------
     // 2026-09-12: the cap evicted `completed` rows FIRST — the status order it
@@ -1947,8 +1996,8 @@ return {
         assert.ok(/mdLastProgressAt = Date\.now\(\);/.test(cutFnFrom(core, 'updateDownloadProgress')),
             `UNFIN: ${tree} — the idle clock must be stamped where a row actually changes`);
         // Wiring: the counts are useless if they never leave the worker.
-        assert.ok(/pending: mdPendingSnapshot\(\), forProgressTab: true/.test(cutFnFrom(core, 'sendToProgressTab')),
-            `UNFIN: ${tree} — every push must carry the unfinished counts (a session that STOPS pushing is the case that matters)`);
+        assert.ok(/pending: mdPendingSnapshot\(\), paused: mdPaused, forProgressTab: true/.test(cutFnFrom(core, 'sendToProgressTab')),
+            `UNFIN: ${tree} — every push must carry the unfinished counts and the paused flag (a session that STOPS pushing is the case that matters)`);
         assert.ok(/pending: mdPendingSnapshot\(\)/.test(cutFnFrom(core, 'handleGetDownloadStatus')),
             `UNFIN: ${tree} — a one-shot status poll must answer the same question as a push`);
         assert.ok(/pending: mdPendingSnapshot\(\),/.test(svc),

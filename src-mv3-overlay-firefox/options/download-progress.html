@@ -202,6 +202,34 @@
       padding: 0 14px 12px;
     }
 
+    .cancel-dialog {
+      background: #fff;
+      border-radius: 8px;
+      max-width: 480px;
+      padding: 16px 18px;
+      font: 14px/1.45 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .cancel-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .cancel-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .cancel-actions .danger {
+      border: 1px solid #e57373;
+      background: #fff;
+      color: #b71c1c;
+    }
+
     .status-badge {
       padding: 4px 8px;
       border-radius: 12px;
@@ -378,6 +406,7 @@
       <div>
         <button id="clearBtn">Clear Completed</button>
         <button id="clearAllBtn" style="margin-left: 10px;">Clear All</button>
+        <button id="pauseAllBtn" style="margin-left: 10px;">Pause</button>
         <button id="cancelAllBtn" style="margin-left: 10px; background-color: #dc3545;">Cancel All</button>
       </div>
     </div>
@@ -402,6 +431,17 @@
           </tr>
         </tbody>
       </table>
+    </div>
+  </div>
+
+  <div id="cancelModal" class="preview-modal" hidden>
+    <div class="cancel-dialog" role="dialog" aria-modal="true" aria-labelledby="cancelTitle">
+      <div class="cancel-title" id="cancelTitle">Stop downloading?</div>
+      <div id="cancelText"></div>
+      <div class="cancel-actions">
+        <button id="cancelStopBtn" class="danger" type="button">Stop</button>
+        <button id="cancelStayBtn" type="button">Stay paused</button>
+      </div>
     </div>
   </div>
 

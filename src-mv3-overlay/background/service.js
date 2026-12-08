@@ -1162,6 +1162,9 @@ function handleMessage(message, sender, sendResponse) {
         case 'stopScanning':
             handleStopScanning();
             break;
+        case 'setPaused':
+            handleSetPaused(msg);
+            break;
         case 'getDownloadStatus':
             handleGetDownloadStatus(msg, sendResponse);
             break;

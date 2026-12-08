@@ -1257,6 +1257,7 @@
 
 // >>> MASS-DOWNLOAD-PROPERTIES
         downloadAllActive: false,
+        mdPaused: false,
         downloadAllQueue: [],
         // Lazy-album page links already turned into walk steps (see
         // _mdAlbumItemNeedsResolve) — a Set so two album answers on one page
@@ -1337,6 +1338,10 @@
 // ============================================================
 
 // >>> MASS-DOWNLOAD-MESSAGES
+            } else if (d.cmd === 'pauseScanning') {
+                PVI.mdPaused = !!d.paused;
+                if (!PVI.mdPaused) PVI.processNextInQueue();
+                if (PVI.mdSessionPolling) PVI.mdForceStatusTick();
             } else if (d.cmd === 'stopScanning') {
                 if (PVI.downloadAllActive) {
                     PVI.downloadAllActive = false;
@@ -1603,6 +1608,22 @@
                 };
                 PVI.downloadAllStatusEl.appendChild(btn);
             }
+            if (opts && opts.actions && opts.actions.length) {
+                const row = doc.createElement('div');
+                row.style.cssText = 'margin-top:10px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;';
+                opts.actions.forEach(function (action) {
+                    const btn = doc.createElement('button');
+                    btn.type = 'button';
+                    btn.textContent = String(action.label);
+                    btn.style.cssText = 'padding:6px 12px;font-size:13px;cursor:pointer;border:1px solid #ccc;border-radius:4px;background:#fff;color:#111;';
+                    if (action.danger) btn.style.cssText += 'border-color:#e57373;color:#b71c1c;';
+                    btn.onclick = function () {
+                        try { action.onClick(); } catch (e) { console.error('Mass Download action failed:', e); }
+                    };
+                    row.appendChild(btn);
+                });
+                PVI.downloadAllStatusEl.appendChild(row);
+            }
             return PVI.downloadAllStatusEl;
         },
 
@@ -1744,8 +1765,51 @@
             if (pendingRequest && typeof pendingRequest.catch === 'function') pendingRequest.catch(() => {});
         },
 
+        mdConfirmCancel: function (pending) {
+            // Pause first: the confirmation must never let the queue run on.
+            Port.send({ cmd: 'setPaused', paused: true });
+            PVI.mdPaused = true;
+            const n = function (v) { return Number(v) || 0; };
+            const queued = n(pending && pending.queued);
+            const downloading = n(pending && pending.downloading);
+            const retries = n(pending && pending.retries);
+            const total = queued + n(pending && pending.filtering) + downloading + retries;
+            if (!total) { Port.send({ cmd: 'stopScanning' }); return; }
+            const old = doc.getElementById('imagus-md-cancel');
+            if (old) old.remove();
+            const overlay = doc.createElement('div');
+            overlay.id = 'imagus-md-cancel';
+            overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;';
+            const box = doc.createElement('div');
+            box.style.cssText = 'max-width:480px;background:#fff;color:#111;border-radius:8px;padding:16px 18px;font:14px/1.45 sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.35);';
+            const title = doc.createElement('div');
+            title.style.cssText = 'font-size:16px;font-weight:700;margin-bottom:8px;';
+            title.textContent = 'Stop downloading?';
+            const body = doc.createElement('div');
+            body.textContent = 'Paused. ' + queued + ' queued, ' + downloading + ' downloading'
+                + (retries ? ', ' + retries + ' retry' : '')
+                + '. Current downloads will be cancelled and the queue cleared. Files already downloaded stay.';
+            const row = doc.createElement('div');
+            row.style.cssText = 'display:flex;gap:10px;justify-content:flex-end;margin-top:14px;';
+            const stop = doc.createElement('button');
+            stop.type = 'button';
+            stop.textContent = 'Stop';
+            stop.style.cssText = 'padding:6px 12px;border-radius:4px;border:1px solid #e57373;background:#fff;color:#b71c1c;cursor:pointer;';
+            stop.onclick = function () { overlay.remove(); Port.send({ cmd: 'stopScanning' }); };
+            const stay = doc.createElement('button');
+            stay.type = 'button';
+            stay.textContent = 'Stay paused';
+            stay.style.cssText = 'padding:6px 12px;border-radius:4px;border:1px solid #ccc;background:#fff;color:#111;cursor:pointer;';
+            stay.onclick = function () { overlay.remove(); };
+            row.append(stop, stay);
+            box.append(title, body, row);
+            overlay.appendChild(box);
+            doc.body.appendChild(overlay);
+        },
+
         mdRenderSessionStatus: function (resp) {
             const phase = resp.phase;
+            if (typeof resp.paused === 'boolean') PVI.mdPaused = resp.paused;
             // Terminal: real numbers, then the panel leaves exactly as it used to
             // (green line, faded out) — but the numbers are now the ledger's.
             if (phase === 'done' || phase === 'canceled') {
@@ -1816,7 +1880,11 @@
                     : safe
                     ? 'Safe to close: nothing is left that still needs this page.'
                     : 'Do not close this tab yet: items still in the queue may download through this page.',
-                note: PVI.mdSessionPollNote
+                note: resp.paused ? 'Paused — new downloads will not start until you resume.' : PVI.mdSessionPollNote,
+                actions: [
+                    { label: resp.paused ? 'Resume' : 'Pause', onClick: function () { Port.send({ cmd: 'setPaused', paused: !resp.paused }); } },
+                    { label: 'Cancel', danger: true, onClick: function () { PVI.mdConfirmCancel(resp.pending || {}); } }
+                ]
             });
         },
 
@@ -1987,6 +2055,7 @@
                 return;
             }
             PVI.downloadAllActive = true;
+            PVI.mdPaused = false;
             // Acknowledge the popup/worker BEFORE the walk: the walk is long,
             // and a worker that waits for its response cannot tell delivery from
             // a closed channel. The final 'done' reply is no longer needed.
@@ -2035,6 +2104,7 @@
         },
 
         processNextInQueue: function () {
+            if (PVI.mdPaused) return;
             PVI.reset(true);
             if (!PVI.downloadAllActive) {
                 PVI._stopKeepAwake('Scanning canceled.');
