@@ -115,8 +115,7 @@
 		"genericAlbums": false,
 		"genericScanCap": 0,
 		"showProgressTab": true,
-		"maxProgressRecords": 100,
-		"galleryConfirmMin": 10
+		"maxProgressRecords": 100
 	},
 	"grants": [],
 	"grantUrls": [],

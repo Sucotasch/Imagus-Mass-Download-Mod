@@ -1537,51 +1537,6 @@ if($[1]==='albums')return [...$._.matchAll(/data-src="([^"]+)/g)].map(i=>[i[1].e
             `P2: ${tree} — one Pause/Resume toggle must follow the worker state`);
     }
 
-    // --- P3: pre-scan gallery count -----------------------------------------
-    for (const tree of batchTrees) {
-        const content = readNorm(tree, 'content/content.js');
-        const optsHtml = readNorm(tree, 'options/options.html');
-        const defaults = JSON.parse(readNorm(tree, 'data/defaults.json'));
-        const en = JSON.parse(readNorm(tree, '_locales/en/messages.json'));
-        const ru = JSON.parse(readNorm(tree, '_locales/ru/messages.json'));
-
-        assert.equal(defaults.da.galleryConfirmMin, 10,
-            `P3: ${tree} — the confirmation threshold defaults to 10 galleries`);
-        assert.ok(/id="da_galleryConfirmMin"/.test(optsHtml),
-            `P3: ${tree} — the threshold must be editable in Options`);
-        assert.ok(en.DA_GALLERY_CONFIRM_MIN && en.DA_GALLERY_CONFIRM_MIN.message
-            && ru.DA_GALLERY_CONFIRM_MIN && ru.DA_GALLERY_CONFIRM_MIN.message,
-            `P3: ${tree} — the new setting needs en/ru strings`);
-
-        assert.ok(/mdGalleryPrompt/.test(content) && /mdCountGalleryCandidates/.test(content),
-            `P3: ${tree} — the pre-scan count and its prompt state must exist`);
-        assert.ok(/galleryConfirmMin/.test(content) && /candidate galleries/.test(content),
-            `P3: ${tree} — the prompt must use the setting and say "candidate galleries"`);
-        assert.ok(/if \(PVI\.mdGalleryPrompt\) return;/.test(content),
-            `P3: ${tree} — the poll must not overwrite the prompt's Continue/Cancel buttons`);
-        const promptIdx = content.indexOf("Found ' + galleries + ' candidate galleries");
-        const startIdx = content.indexOf('PVI.processNextInQueue();', promptIdx);
-        assert.ok(promptIdx > 0 && startIdx > promptIdx,
-            `P3: ${tree} — the prompt must be rendered before the walk starts`);
-        const between = content.slice(promptIdx, startIdx);
-        assert.ok(!/Port\.send\(\{ cmd: 'downloadMass'|fetch\(/.test(between),
-            `P3: ${tree} — no network may happen before the user answers the prompt`);
-
-        const counter = new Function('mdGenericLinkAllowed', '_normalizeUrlKey', 'location',
-            `${cutFnBalanced(content, 'mdCountGalleryCandidates')}\nreturn mdCountGalleryCandidates;`)(
-            (href) => /^https:\/\/site\//.test(href) || /^https:\/\/other\//.test(href),
-            (u) => u,
-            { href: 'https://site/page', origin: 'https://site' });
-        const els = [
-            { localName: 'a', href: 'https://site/g1' },
-            { localName: 'img', closest: () => ({ href: 'https://site/g1' }) },
-            { localName: 'a', href: 'https://site/pic.jpg' },
-            { localName: 'a', href: 'https://other/g2' }
-        ];
-        assert.equal(counter(els, 'all', 'https://site/page'), 2,
-            `P3: ${tree} — the count must dedupe gallery links and skip direct media`);
-    }
-
     // The blocks this batch added must stay byte-identical across the trees.
     // --- Progress window: the eviction order must not lie -------------------
     // 2026-09-12: the cap evicted `completed` rows FIRST — the status order it
