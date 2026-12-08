@@ -1082,7 +1082,9 @@ return { mdDnrRequestFor: mdDnrRequestFor, mdRuleIdForHost: mdRuleIdForHost, hos
         for (const [label, coreText, svcText] of [['Chrome', src, chromeServiceSrc2], ['FF', ffCoreSrc, ffServiceSrc]]) {
             assert.ok(/setTimeout\(mdRestoreSession, 400\);/.test(coreText),
                 `FIX-7: ${label} must attempt the restore AFTER the onInstalled dispatch (a reload is not a crash)`);
-            assert.ok(/if \(!snap\.scanInProgress\) \{[\s\S]{0,120}if \(!scanInProgress\) mdDropSessionSnapshot\(\);[\s\S]{0,60}return;/.test(coreText),
+            // Held albums keep a finished scan recoverable: a worker death while
+            // the confirm prompt is up must restore the held set.
+            assert.ok(/if \(!snap\.scanInProgress(?: && !snap\.heldPending)?\) \{[\s\S]{0,120}if \(!scanInProgress\) mdDropSessionSnapshot\(\);[\s\S]{0,60}return;/.test(coreText),
                 `FIX-7: ${label} must refuse a finished session's snapshot (and only drop it when no live session owns the key)`);
             // A throw inside the apply must land in a DEFINED state, never in a
             // half-restored session (rows pending with no queue behind them is
@@ -1996,7 +1998,7 @@ return {
         assert.ok(/mdLastProgressAt = Date\.now\(\);/.test(cutFnFrom(core, 'updateDownloadProgress')),
             `UNFIN: ${tree} — the idle clock must be stamped where a row actually changes`);
         // Wiring: the counts are useless if they never leave the worker.
-        assert.ok(/pending: mdPendingSnapshot\(\), paused: mdPaused, forProgressTab: true/.test(cutFnFrom(core, 'sendToProgressTab')),
+        assert.ok(/pending: mdPendingSnapshot\(\), paused: mdPaused,(?: held: mdHeldCounts\(\),)? forProgressTab: true/.test(cutFnFrom(core, 'sendToProgressTab')),
             `UNFIN: ${tree} — every push must carry the unfinished counts and the paused flag (a session that STOPS pushing is the case that matters)`);
         assert.ok(/pending: mdPendingSnapshot\(\)/.test(cutFnFrom(core, 'handleGetDownloadStatus')),
             `UNFIN: ${tree} — a one-shot status poll must answer the same question as a push`);
@@ -2616,6 +2618,7 @@ return _mdTabSafeToClose;`)();
             activeFilters = state.activeFilters || 0;
             activeDownloads = state.activeDownloads || 0;
             activeRefererRetries = state.retries || 0;
+            mdHeldPending = !!state.heldPending;
             for (let i = 0; i < (state.queued || 0); i++) downloadQueue.push({});
             return mdSessionPhase();
         };`)();
@@ -2629,6 +2632,8 @@ return _mdTabSafeToClose;`)();
             `STATUS: ${tree} — a non-empty queue is 'tail'`);
         assert.strictEqual(phaseFn({ contentScanDone: true, retries: 1 }), 'tail',
             `STATUS: ${tree} — a referer retry is 'tail' (the page is still needed)`);
+        assert.strictEqual(phaseFn({ contentScanDone: true, heldPending: true }), 'tail',
+            `STATUS: ${tree} — held album images are still work: the session is not 'done'`);
         assert.strictEqual(phaseFn({ contentScanDone: true }), 'done',
             `STATUS: ${tree} — the walk is over and nothing is left: 'done'`);
         assert.strictEqual(phaseFn({}), 'none',
@@ -4825,8 +4830,8 @@ return _mdAlbumItemNeedsResolve;`)({ sieve: [{ link: /^e-hentai\.org\/s\//, res:
     assert.strictEqual(needs('https://other.example/page/1'), false,
         `ALBUM: ${tree} — no matching rule means no extra resolve`);
     assert.ok(/if \(_mdAlbumItemNeedsResolve\(aUrl\)\) \{/.test(c)
-        && /PVI\.mdAlbumQueue\.push\(\{ href: aUrl \}\);/.test(c),
-        `ALBUM: ${tree} — the album branch must queue the page for the album phase`);
+        && /PVI\.mdAlbumQueue\.push\(\{ href: aUrl, albumId: heldAlbumId \}\);/.test(c),
+        `ALBUM: ${tree} - the album branch must queue the page for the album phase`);
     assert.ok(/PVI\.mdAlbumQueued = new Set\(\);/.test(c)
         && /PVI\.mdAlbumQueued\.has\(aUrl\)/.test(c),
         `ALBUM: ${tree} — a page shared by two album answers is queued once`);
@@ -5139,4 +5144,131 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
 console.log('md-unit-smoke: album expansion is its own phase and the mode is a live pref');
 
 console.log('md-unit-smoke: post-11.14 fix locks hold (single-save routing, grants parity, walkStatus key, resizeMode, urlHost, toast host, dead-reply removal)');
+
+// ===========================================================================
+// 2026-12-08 - HELD ALBUMS: album images are parked, not downloaded, until the
+// volume is confirmed. The gate must hold on its own: below the threshold the
+// parked set releases by itself, above it stays parked, and the count shown to
+// the user is the actual number of parked images.
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const core = readNorm(tree, 'mass-download/service-core.js');
+    const content = readNorm(tree, 'content/content.js');
+    const tabText = readNorm(tree, 'options/download-progress.js');
+
+    // All three album download sites carry the hold marker; nothing else does.
+    assert.ok(/holdAlbum: true,\s*\n\s*albumId: heldAlbumId,/.test(content),
+        `HELD: ${tree} - a direct album item must be held with its album id`);
+    assert.ok((content.match(/\.\.\.\(typeof el\.albumId === 'string' && el\.albumId \? \{ holdAlbum: true, albumId: el\.albumId \} : \{\}\)/g) || []).length === 2,
+        `HELD: ${tree} - both album-phase sends must be held, singles untouched`);
+    assert.ok(!/holdAlbum/.test(content.slice(0, content.indexOf('// >>> MASS-DOWNLOAD'))),
+        `HELD: ${tree} - the hold marker must not leak into the single-save path`);
+
+    const heldFactory = new Function([
+        'var mdHeldItems = [];',
+        'var mdHeldKeys = new Set();',
+        'var mdHeldAlbums = Object.create(null);',
+        'var mdHeldPending = false;',
+        'var mdHeldReady = false;',
+        'var mdPageOrder = 0;',
+        'var sessionId = 1;',
+        'var downloadStats = { found: 0, prefiltered: 0, skipped: 0, downloaded: 0 };',
+        'var filterQueue = [];',
+        'var cachedPrefs = { da: { albumConfirmMin: 5 } };',
+        'function processFilterQueue() {}',
+        'function checkAllQueuesEmpty() {}',
+        'function mdSchedulePersist() {}',
+        'function sendToProgressTab() {}',
+        'function ensureSessionKeepalive() {}',
+        'function fileKey(u) { return String(u).toLowerCase(); }',
+        cutFnFrom(core, 'ensureAbsoluteUrl'),
+        cutFnFrom(core, 'mdNormalizeCandidates'),
+        cutFnFrom(core, 'mdHeldCounts'),
+        cutFnFrom(core, 'mdClearHeld'),
+        cutFnFrom(core, 'handleDownloadMass'),
+        
+        cutFnFrom(core, 'releaseHeldAlbums'),
+        cutFnFrom(core, 'discardHeldAlbums'),
+        cutFnFrom(core, 'handleHeldReady'),
+        `return {
+            hold: (url, albumId) => handleDownloadMass(
+                { url, albumId, holdAlbum: true, referer: 'https://site/p', candidates: [] },
+                { tab: { incognito: false } }),
+            
+            ready: () => handleHeldReady(),
+            release: () => releaseHeldAlbums(),
+            discard: () => discardHeldAlbums(),
+            counts: () => mdHeldCounts(),
+            prefs: (min) => { cachedPrefs.da.albumConfirmMin = min; },
+            clear: () => { filterQueue.length = 0; },
+            queues: () => ({ filter: filterQueue.length, held: mdHeldItems.length })
+        };`,
+    ].join('\n'))();
+    const reset = () => {
+        heldFactory.release();
+        heldFactory.discard();
+        heldFactory.clear();
+        heldFactory.prefs(5);
+    };
+
+    reset();
+    heldFactory.hold('https://x/a.jpg', 'alb1');
+    heldFactory.hold('https://x/a.jpg', 'alb1');
+    heldFactory.hold('https://x/b.jpg', 'alb1');
+    
+    assert.deepStrictEqual(heldFactory.queues(), { filter: 0, held: 2 },
+        `HELD: ${tree} - duplicate album urls hold once and nothing reaches the filter queue`);
+    assert.strictEqual(heldFactory.counts().albums, 1,
+        `HELD: ${tree} - the album count is unique album ids, not urls`);
+    assert.strictEqual(heldFactory.counts().images, 2,
+        `HELD: ${tree} - the warned volume is the held images, not the link count`);
+
+    heldFactory.ready();
+    assert.deepStrictEqual(heldFactory.queues(), { filter: 2, held: 0 },
+        `HELD: ${tree} - a volume at/below the threshold releases without a question`);
+
+    reset();
+    heldFactory.hold('https://x/1.jpg', 'alb1');
+    heldFactory.hold('https://x/2.jpg', 'alb1');
+    heldFactory.hold('https://x/3.jpg', 'alb1');
+    
+    heldFactory.prefs(2);
+    heldFactory.ready();
+    assert.deepStrictEqual(heldFactory.queues(), { filter: 0, held: 3 },
+        `HELD: ${tree} - above the threshold the set stays parked`);
+    assert.strictEqual(heldFactory.counts().ready, true,
+        `HELD: ${tree} - parked-but-asking is a distinct state (the UI timer needs it)`);
+    heldFactory.release();
+    assert.deepStrictEqual(heldFactory.queues(), { filter: 3, held: 0 },
+        `HELD: ${tree} - confirming releases every parked image`);
+
+    reset();
+    heldFactory.hold('https://x/1.jpg', 'alb1');
+    heldFactory.hold('https://x/2.jpg', 'alb1');
+    heldFactory.prefs(1);
+    heldFactory.ready();
+    heldFactory.discard();
+    assert.deepStrictEqual(heldFactory.queues(), { filter: 0, held: 0 },
+        `HELD: ${tree} - Cancel discards the parked set (no resume UI exists)`);
+    assert.strictEqual(heldFactory.counts().pending, false,
+        `HELD: ${tree} - a discarded set is not work any more`);
+
+    reset();
+    heldFactory.hold('https://x/1.jpg', 'alb1');
+    heldFactory.hold('https://x/2.jpg', 'alb1');
+    heldFactory.prefs(0);
+    heldFactory.ready();
+    assert.deepStrictEqual(heldFactory.queues(), { filter: 2, held: 0 },
+        `HELD: ${tree} - albumConfirmMin 0 downloads the albums without asking`);
+
+    // The prompt is a visible-prompt timer: hiding the tab drops it.
+    assert.ok(/if \(document\.visibilityState !== 'visible'\) return;/.test(tabText)
+        && /document\.addEventListener\('visibilitychange'/.test(tabText),
+        `HELD: ${tree} - the 5s confirm must run only while the prompt is visible`);
+    assert.ok(/releaseHeldAlbums/.test(tabText) && /discardHeldAlbums/.test(tabText),
+        `HELD: ${tree} - the tab's buttons reach the worker's confirm/discard`);
+    assert.ok(/held: mdHeldCounts\(\)/.test(core)
+        && /heldPending: mdHeldPending,/.test(core) && /held: \{/.test(core),
+        `HELD: ${tree} - the count and the parked set ride the session status and snapshot`);
+}
+console.log('md-unit-smoke: held album images stay parked until confirmed (album volume gate)');
 

@@ -1963,6 +1963,10 @@
 // >>> MASS-DOWNLOAD-PROPERTIES
         downloadAllActive: false,
         mdPaused: false,
+        mdHeldAlbums: null,
+        mdHeldReadySent: false,
+        mdHeldTimer: null,
+        mdHeldPromptKey: null,
         downloadAllQueue: [],
         // Lazy-album page links already turned into walk steps (see
         // _mdAlbumItemNeedsResolve) — a Set so two album answers on one page
@@ -5577,6 +5581,12 @@
                     PVI.mdAlbumQueue = [];
                     PVI.mdAlbumPhase = false;
                     PVI.ambiguousUrlGroups = [];
+                    if (PVI.mdHeldAlbums) {
+                        PVI.mdHeldAlbums.forEach(function (id) { delete PVI.stack[id]; });
+                        PVI.mdHeldAlbums.clear();
+                    }
+                    PVI.mdHeldReadySent = false;
+                    if (PVI.mdClearHeldPrompt) PVI.mdClearHeldPrompt();
                     if (PVI._cleanupMonkeyPatch) PVI._cleanupMonkeyPatch();
                     // A canceled scan still reports its numbers: the log is the
                     // diagnostic of last resort, and "how far did it get" is the
@@ -6079,6 +6089,17 @@
                 // owner comes back. One immediate tick on becoming visible makes
                 // the first number they see the current one.
                 doc.addEventListener('visibilitychange', PVI.mdForceStatusTick);
+                // The 5s held-albums auto-confirm is a VISIBLE-prompt timer:
+                // hiding the page cancels it; returning restarts it. The worker
+                // never releases held albums on a background timer.
+                doc.addEventListener('visibilitychange', function () {
+                    if (doc.visibilityState === 'visible') {
+                        if (PVI.mdHeldPromptKey && !PVI.mdHeldTimer) PVI.mdStartHeldTimer(PVI.mdHeldPromptKey);
+                    } else if (PVI.mdHeldTimer) {
+                        clearTimeout(PVI.mdHeldTimer);
+                        PVI.mdHeldTimer = null;
+                    }
+                });
             }
             if (PVI.mdSessionPolling) return;
             PVI.mdSessionPolling = true;
@@ -6181,9 +6202,69 @@
             doc.body.appendChild(overlay);
         },
 
+        mdClearHeldPrompt: function () {
+            if (PVI.mdHeldTimer) {
+                clearTimeout(PVI.mdHeldTimer);
+                PVI.mdHeldTimer = null;
+            }
+            PVI.mdHeldPromptKey = null;
+        },
+
+        mdStartHeldTimer: function (key) {
+            if (PVI.mdHeldTimer) clearTimeout(PVI.mdHeldTimer);
+            PVI.mdHeldTimer = null;
+            // Auto-confirm only while the prompt is actually visible. A hidden
+            // tab or a closed page must keep the albums held, never release in
+            // the background.
+            if (doc.visibilityState !== 'visible') return;
+            PVI.mdHeldTimer = setTimeout(function () {
+                PVI.mdHeldTimer = null;
+                if (PVI.mdHeldPromptKey !== key) return;
+                PVI.mdHeldPromptKey = null;
+                Port.send({ cmd: 'releaseHeldAlbums' });
+            }, 5000);
+        },
+
+        mdRenderHeldPrompt: function (held) {
+            const key = held.albums + ':' + held.images;
+            if (PVI.mdHeldPromptKey !== key) {
+                if (PVI.mdHeldTimer) { clearTimeout(PVI.mdHeldTimer); PVI.mdHeldTimer = null; }
+                PVI.mdHeldPromptKey = key;
+            }
+            PVI._updateDownloadAllStatus(
+                'You\'re about to download ' + held.images + ' files from ' + held.albums + ' albums.',
+                {
+                    warning: 'Album images are held until you confirm.',
+                    hint: 'Cancel keeps the singles; the album images are not downloaded.',
+                    actions: [
+                        {
+                            label: 'Continue',
+                            onClick: function () {
+                                PVI.mdClearHeldPrompt();
+                                Port.send({ cmd: 'releaseHeldAlbums' });
+                            }
+                        },
+                        {
+                            label: 'Cancel', danger: true,
+                            onClick: function () {
+                                PVI.mdClearHeldPrompt();
+                                Port.send({ cmd: 'discardHeldAlbums' });
+                            }
+                        }
+                    ]
+                });
+            if (!PVI.mdHeldTimer) PVI.mdStartHeldTimer(key);
+        },
+
         mdRenderSessionStatus: function (resp) {
             const phase = resp.phase;
             if (typeof resp.paused === 'boolean') PVI.mdPaused = resp.paused;
+            const held = resp.held;
+            if (held && held.images > 0 && held.ready) {
+                PVI.mdRenderHeldPrompt(held);
+                return;
+            }
+            if (!held || !held.images) PVI.mdClearHeldPrompt();
             // Terminal: real numbers, then the panel leaves exactly as it used to
             // (green line, faded out) — but the numbers are now the ledger's.
             if (phase === 'done' || phase === 'canceled') {
@@ -6430,6 +6511,9 @@
             }
             PVI.downloadAllActive = true;
             PVI.mdPaused = false;
+            PVI.mdHeldAlbums = new Set();
+            PVI.mdHeldReadySent = false;
+            if (PVI.mdClearHeldPrompt) PVI.mdClearHeldPrompt();
             // Acknowledge the popup/worker BEFORE the walk: the walk is long,
             // and a worker that waits for its response cannot tell delivery from
             // a closed channel. The final 'done' reply is no longer needed.
@@ -6511,6 +6595,19 @@
                         PVI.downloadAllDiag.tAlbumMs = Date.now() - (PVI.downloadAllDiag._albumStart || Date.now());
                         delete PVI.downloadAllDiag._albumStart;
                     }
+                }
+                // The album phase (including lazy album pages) is over: the
+                // held set is stable. The worker decides prompt/auto-release.
+                if (PVI.mdHeldAlbums && PVI.mdHeldAlbums.size && !PVI.mdHeldReadySent) {
+                    PVI.mdHeldReadySent = true;
+                    Port.send({ cmd: 'heldReady' });
+                }
+                // The mass scan's album lists are no longer needed: the held
+                // items are in the worker. Do not keep 10k album arrays on the
+                // page; hover re-fetches if the user asks again.
+                if (PVI.mdHeldAlbums) {
+                    PVI.mdHeldAlbums.forEach(function (id) { delete PVI.stack[id]; });
+                    PVI.mdHeldAlbums.clear();
                 }
                 if (PVI.ambiguousUrlGroups.length > 0) {
                     const statusMessage = `Scan complete. Found ${PVI.downloadAllFound} direct items. Analyzing ${PVI.ambiguousUrlGroups.length} complex items...`;
@@ -6687,6 +6784,13 @@
                         // diagnostics: an album answer costs a stack replay, not
                         // a resolve — worth counting separately from the walk.
                         if (PVI.downloadAllDiag) PVI.downloadAllDiag.albums++;
+                        // Album images are HELD: the worker stores them, does not
+                        // filter/download them until the user confirms (or the
+                        // volume is below the option threshold). The album id is
+                        // the link key; it groups the held images for the count.
+                        const heldAlbumId = String(albumId);
+                        if (!PVI.mdHeldAlbums) PVI.mdHeldAlbums = new Set();
+                        PVI.mdHeldAlbums.add(heldAlbumId);
                         let albumLazy = 0;
                         for (let ai = 1; ai < albumList.length; ai++) {
                             const aItem = albumList[ai];
@@ -6722,7 +6826,7 @@
                                 albumLazy++;
                                 if (PVI.mdAlbumQueued && !PVI.mdAlbumQueued.has(aPage)) {
                                     PVI.mdAlbumQueued.add(aPage);
-                                    PVI.mdAlbumQueue.push({ href: aPage });
+                                    PVI.mdAlbumQueue.push({ href: aPage, albumId: heldAlbumId });
                                     PVI.mdAlbumTotal++;
                                 }
                                 continue;
@@ -6741,7 +6845,7 @@
                                 albumLazy++;
                                 if (PVI.mdAlbumQueued && !PVI.mdAlbumQueued.has(aUrl)) {
                                     PVI.mdAlbumQueued.add(aUrl);
-                                    PVI.mdAlbumQueue.push({ href: aUrl });
+                                    PVI.mdAlbumQueue.push({ href: aUrl, albumId: heldAlbumId });
                                     PVI.mdAlbumTotal++;
                                 }
                                 continue;
@@ -6759,6 +6863,8 @@
                                     elementInfo: { tag: el.localName, src: el.href || el.src || '' },
                                     isHd: aHd,
                                     candidates: aCands || undefined,
+                                    holdAlbum: true,
+                                    albumId: heldAlbumId,
                                     pageDomain: mdTopDomain(window.location.href),
                                     linkDomain: mdTopDomain(el.href || el.src || ''),
                                     fileDomain: mdTopDomain(aUrl)
@@ -6820,6 +6926,7 @@
                                     referer: window.location.href,
                                     isHd: pIsHd,
                                     candidates: pCands,
+                                    ...(typeof el.albumId === 'string' && el.albumId ? { holdAlbum: true, albumId: el.albumId } : {}),
                                     pageDomain: mdTopDomain(window.location.href),
                                     linkDomain: mdTopDomain(el.href || el.src || ''),
                                     fileDomain: mdTopDomain(pUrl)
@@ -6881,6 +6988,7 @@
                             referer: window.location.href,
                             elementInfo: { tag: el.localName, src: el.href || el.src || '' },
                             isHd: isHd,
+                            ...(typeof el.albumId === 'string' && el.albumId ? { holdAlbum: true, albumId: el.albumId } : {}),
                             pageDomain: mdTopDomain(window.location.href),
                             linkDomain: mdTopDomain(el.href || el.src || ''),
                             fileDomain: mdTopDomain(url)

@@ -1251,6 +1251,18 @@ function handleMessage(message, sender, sendResponse) {
             handleSetPaused(msg);
             mdAck();
             break;
+        case 'heldReady':
+            handleHeldReady();
+            mdAck();
+            break;
+        case 'releaseHeldAlbums':
+            releaseHeldAlbums();
+            mdAck();
+            break;
+        case 'discardHeldAlbums':
+            discardHeldAlbums();
+            mdAck();
+            break;
         case 'getDownloadStatus':
             handleGetDownloadStatus(msg, sendResponse);
             break;

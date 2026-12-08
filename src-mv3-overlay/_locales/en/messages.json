@@ -722,6 +722,9 @@
 	"DA_MAX_PROGRESS_RECORDS": {
 		"message": "Max Progress Records"
 	},
+	"DA_ALBUM_CONFIRM_MIN": {
+		"message": "Warn before downloading held album images above N (0 = never)"
+	},
 	"DA_ALBUM_MODE": {
 		"message": "Album handling"
 	},

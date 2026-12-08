@@ -32,6 +32,10 @@
     const cancelText = document.getElementById('cancelText');
     const cancelStopBtn = document.getElementById('cancelStopBtn');
     const cancelStayBtn = document.getElementById('cancelStayBtn');
+    const heldNote = document.getElementById('heldNote');
+    const heldActions = document.getElementById('heldActions');
+    const releaseHeldBtn = document.getElementById('releaseHeldBtn');
+    const discardHeldBtn = document.getElementById('discardHeldBtn');
 
     // Preview modal: one image at a time, on demand. The table itself keeps
     // type icons so a 7k-image run cannot decode every full-size image.
@@ -50,6 +54,9 @@
     let previewFocusId = null;
     let paused = false;
     let lastPending = null;
+    let held = null;
+    let heldTimer = null;
+    let heldKey = null;
     let mdRenderTimer = null;
     let mdRenderLast = 0;
     const MD_RENDER_MS = 250;
@@ -192,6 +199,7 @@
         // mdPendingNoteText). Present only on a worker that has the helper.
         if (response.pending) updatePendingNote(response.pending);
         if (response.pending) lastPending = response.pending;
+        if (response.held) { held = response.held; renderHeld(); }
         if (typeof response.paused === 'boolean') {
             paused = response.paused;
             updatePauseButton();
@@ -230,6 +238,25 @@
         if (cancelStayBtn) cancelStayBtn.addEventListener('click', hideCancelConfirm);
         if (cancelModal) cancelModal.addEventListener('click', function (event) {
             if (event.target === cancelModal) hideCancelConfirm();
+        });
+        if (releaseHeldBtn) releaseHeldBtn.addEventListener('click', function () {
+            clearHeldTimer();
+            held = null;
+            renderHeld();
+            chrome.runtime.sendMessage({ cmd: 'releaseHeldAlbums' }).catch(() => {});
+        });
+        if (discardHeldBtn) discardHeldBtn.addEventListener('click', function () {
+            clearHeldTimer();
+            held = null;
+            renderHeld();
+            chrome.runtime.sendMessage({ cmd: 'discardHeldAlbums' }).catch(() => {});
+        });
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') {
+                if (held && held.ready && Number(held.images) > 0 && !heldTimer) startHeldTimer(heldKey);
+            } else {
+                clearHeldTimer();
+            }
         });
         updatePauseButton();
 
@@ -279,6 +306,7 @@
             updatePauseButton();
         }
         if (request.pending) lastPending = request.pending;
+        if (request.held) { held = request.held; renderHeld(); }
         lastPushAt = Date.now();
         // A live session is reporting again: drop a previous state-lost banner
         // (rows arriving or a newer session start both mean we are not looking at
@@ -737,6 +765,44 @@
 
     function updatePauseButton() {
         if (pauseAllBtn) pauseAllBtn.textContent = paused ? 'Resume' : 'Pause';
+    }
+
+    function clearHeldTimer() {
+        if (heldTimer) { clearTimeout(heldTimer); heldTimer = null; }
+    }
+
+    function startHeldTimer(key) {
+        clearHeldTimer();
+        // Auto-confirm only when the prompt is visible. The worker never
+        // releases held albums on a background timer.
+        if (document.visibilityState !== 'visible') return;
+        heldTimer = setTimeout(function () {
+            heldTimer = null;
+            if (heldKey !== key) return;
+            chrome.runtime.sendMessage({ cmd: 'releaseHeldAlbums' }).catch(() => {});
+        }, 5000);
+    }
+
+    function renderHeld() {
+        const h = held || {};
+        const images = Number(h.images) || 0;
+        const albums = Number(h.albums) || 0;
+        if (heldNote) {
+            heldNote.textContent = images > 0
+                ? (h.ready
+                    ? 'You\'re about to download ' + images + ' files from ' + albums + ' albums. Continue?'
+                    : 'Albums held: ' + albums + ' (' + images + ' images)')
+                : '';
+        }
+        if (heldActions) heldActions.style.display = (images > 0 && h.ready) ? 'flex' : 'none';
+        const key = albums + ':' + images;
+        if (images > 0 && h.ready) {
+            if (heldKey !== key) { clearHeldTimer(); heldKey = key; }
+            if (!heldTimer) startHeldTimer(key);
+        } else {
+            clearHeldTimer();
+            heldKey = null;
+        }
     }
 
     function hideCancelConfirm() {

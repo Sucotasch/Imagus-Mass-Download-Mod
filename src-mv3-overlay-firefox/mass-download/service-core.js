@@ -95,7 +95,7 @@ function mdSessionPhase() {
     if (userCanceled) return 'canceled';
     if (!contentScanDone) return scanInProgress ? 'scan' : 'none';
     const busy = filterQueue.length + downloadQueue.length
-        + activeFilters + activeDownloads + activeRefererRetries;
+        + activeFilters + activeDownloads + activeRefererRetries + (mdHeldPending ? 1 : 0);
     return busy > 0 ? 'tail' : 'done';
 }
 
@@ -164,7 +164,7 @@ function sendToProgressTab(msg) {
     // Every push carries the unfinished counts with it: the item pushes alone
     // report transitions, and a session that STOPS producing them is precisely
     // the case that must stay visible.
-    chrome.runtime.sendMessage({ ...msg, pending: mdPendingSnapshot(), paused: mdPaused, forProgressTab: true }).catch(() => {});
+    chrome.runtime.sendMessage({ ...msg, pending: mdPendingSnapshot(), paused: mdPaused, held: mdHeldCounts(), forProgressTab: true }).catch(() => {});
 }
 
 async function getOrCreateProgressTab(initiatorTabId) {
@@ -484,6 +484,7 @@ function handleDownloadAll(msg, sender, sendResponse) {
 
 function resetMassDownloadSession() {
     mdPaused = false;
+    mdClearHeld();
     globalProcessedUrls.clear();
     // Fix C-2 (2026-09-09 live test): the cross-host hash-key twin set clears
     // with the file-key set — same session lifecycle.
@@ -641,6 +642,34 @@ function handleDownloadMass(msg, sender) {
     // from a page) and capped.
     const candidates = mdNormalizeCandidates(msg.candidates);
     mdSessionPrivate = sender.tab?.incognito === true;
+    if (msg.holdAlbum) {
+        // Album image: park it. It is not filtered and not downloaded until
+        // releaseHeldAlbums; the progress tab/banner shows A/M from these.
+        const heldUrl = ensureAbsoluteUrl(msg.url);
+        if (!heldUrl) return;
+        const heldKey = fileKey(heldUrl);
+        if (heldKey && mdHeldKeys.has(heldKey)) return;
+        if (heldKey) mdHeldKeys.add(heldKey);
+        mdHeldItems.push({
+            url: heldUrl,
+            referer: msg.referer,
+            isPrivate: sender.tab?.incognito === true,
+            isHd: !!msg.isHd,
+            pageDomain: msg.pageDomain || '',
+            linkDomain: msg.linkDomain || '',
+            fileDomain: msg.fileDomain || '',
+            albumId: String(msg.albumId || ''),
+            _candidates: candidates,
+            _candidateCount: candidates.length ? candidates.length + 1 : null,
+            source: 'album',
+            _order: ++mdPageOrder,
+            _session: sessionId
+        });
+        mdHeldPending = true;
+        mdSchedulePersist();
+        sendToProgressTab({ cmd: 'updateStats', stats: downloadStats });
+        return;
+    }
     filterQueue.push({
         url: ensureAbsoluteUrl(msg.url),
         referer: msg.referer,
@@ -720,6 +749,10 @@ function handleUpdateStatus(msg) {
         // Diagnostics: from here on the page has nothing on screen, while the
         // queues may still hold hundreds of items (see scanTailMs).
         if (mdScanPhases.scanDone == null) mdScanPhases.scanDone = Date.now();
+        // A worker that took over from a dead one may have missed the page's
+        // `heldReady` (it is sent once). The closing `done` is the same fact:
+        // the album set is final, decide now.
+        if (mdHeldItems.length && !mdHeldReady) handleHeldReady();
         setTimeout(checkAllQueuesEmpty, 100);
     }
 }
@@ -786,8 +819,55 @@ function handleSetPaused(msg) {
     sendToProgressTab({ cmd: 'updateStats', stats: downloadStats });
 }
 
+function releaseHeldAlbums() {
+    if (!mdHeldItems.length) {
+        mdClearHeld();
+        mdSchedulePersist();
+        sendToProgressTab({ cmd: 'updateStats', stats: downloadStats });
+        return;
+    }
+    const items = mdHeldItems;
+    mdClearHeld();
+    for (const task of items) {
+        task._session = sessionId;
+        filterQueue.push(task);
+    }
+    processFilterQueue();
+    mdSchedulePersist();
+    sendToProgressTab({ cmd: 'updateStats', stats: downloadStats });
+    setTimeout(checkAllQueuesEmpty, 100);
+}
+
+function discardHeldAlbums() {
+    mdClearHeld();
+    mdSchedulePersist();
+    sendToProgressTab({ cmd: 'updateStats', stats: downloadStats });
+    setTimeout(checkAllQueuesEmpty, 100);
+}
+
+function handleHeldReady() {
+    if (!mdHeldItems.length) {
+        mdClearHeld();
+        mdHeldReady = true;
+        mdSchedulePersist();
+        sendToProgressTab({ cmd: 'updateStats', stats: downloadStats });
+        return;
+    }
+    mdHeldReady = true;
+    const min = Number(cachedPrefs.da?.albumConfirmMin) || 0;
+    // 0 = confirmations off: always release. Small volumes release without a
+    // question; only a big held volume asks (the UI owns the 5s visible timer).
+    if (min === 0 || mdHeldItems.length <= min) {
+        releaseHeldAlbums();
+        return;
+    }
+    mdSchedulePersist();
+    sendToProgressTab({ cmd: 'updateStats', stats: downloadStats });
+}
+
 function handleStopScanning() {
     mdPaused = false;
+    mdClearHeld();
     // FIRST, before the async snapshot drop below can be cut off: the fact that the
     // user stopped this session is what a later generation must not undo.
     mdMarkStopped();
@@ -1078,6 +1158,7 @@ function mdStopWins(stopRec, snap) {
 // already capped by maxProgressRecords, the queues are the only unbounded part.
 const MD_SNAPSHOT_MAX_TASKS = 1500;
 const MD_SNAPSHOT_MAX_KEYS = 4000;
+const MD_HELD_MAX = 10000;
 // Headroom under the 10 MiB storage.session quota: a serialized snapshot must
 // fit even when rows carry large elementInfo/candidate/attempt payloads.
 const MD_SNAPSHOT_MAX_BYTES = 7 * 1024 * 1024;
@@ -1124,11 +1205,19 @@ function mdFitSnapshot(snap, limit) {
         snap.downloadQueue = [];
         mdStripSnapshotHeavy(snap.rows);
     }
+    if (snap.held && Array.isArray(snap.held.items) && mdSnapshotBytes(snap) > limit) {
+        const heldBefore = snap.held.items.length;
+        while (snap.held.items.length > 100 && mdSnapshotBytes(snap) > limit) {
+            snap.held.items.splice(0, Math.max(1, snap.held.items.length >> 1));
+        }
+        snap.held.truncated = (Number(snap.held.truncated) || 0) + (heldBefore - snap.held.items.length);
+    }
     if (snap._full) {
         snap.truncated = {
             rows: Math.max(0, snap._full.rows - (snap.rows || []).length),
             filterQueue: Math.max(0, snap._full.filterQueue - (snap.filterQueue || []).length),
-            downloadQueue: Math.max(0, snap._full.downloadQueue - (snap.downloadQueue || []).length)
+            downloadQueue: Math.max(0, snap._full.downloadQueue - (snap.downloadQueue || []).length),
+            held: Number(snap.held && snap.held.truncated) || 0
         };
     }
     return snap;
@@ -1280,6 +1369,7 @@ function mdSnapshotTask(t) {
         candidateCount: t._candidateCount != null ? t._candidateCount : null,
         pickReason: t._pickReason || null,
         order: t._order || 0,
+        albumId: t.albumId || null,
         offscreenTried: !!t._offscreenTried,
         // A materialized payload: the NEXT worker can only re-run the fetch.
         volatile: !!(t._objectUrl || t._blob)
@@ -1295,6 +1385,7 @@ function mdTaskFromSnapshot(s) {
         referer: s.referer || '',
         isPrivate: s.isPrivate === true,
         source: s.source || 'recovered',
+        albumId: s.albumId || '',
         isHd: !!s.isHd,
         elementInfo: s.elementInfo || null,
         contentType: s.contentType || '',
@@ -1383,6 +1474,7 @@ function mdConcludeAbandonedScan(reasonText) {
         + ' — concluding the scan so the session can end');
     downloadInitiatorTabId = null;
     contentScanDone = true;
+    if (mdHeldItems.length) handleHeldReady();
     let stranded = false;
     for (const url in downloadProgress) {
         const st = downloadProgress[url].status;
@@ -1484,6 +1576,33 @@ var mdSessionPrivate = false;
 // In-flight downloads keep running (Chrome has no pause API). Persisted in the
 // session snapshot so a worker restart cannot silently resume a paused run.
 var mdPaused = false;
+// Held album images: resolved URLs from an album, parked until the user
+// confirms at the end of the album phase (or the volume is below the option).
+// They are NOT in filterQueue/downloadQueue; the session snapshot carries them.
+var mdHeldItems = [];
+var mdHeldKeys = new Set();
+var mdHeldPending = false;
+var mdHeldReady = false;
+
+function mdHeldCounts() {
+    // A = albums that actually still have images parked (an album whose
+    // every url was already seen adds nothing to the volume being warned).
+    const withImages = new Set();
+    for (const item of mdHeldItems) withImages.add(item.albumId || '?');
+    return {
+        albums: withImages.size,
+        images: mdHeldItems.length,
+        pending: mdHeldPending,
+        ready: mdHeldReady
+    };
+}
+
+function mdClearHeld() {
+    mdHeldItems = [];
+    mdHeldKeys = new Set();
+    mdHeldPending = false;
+    mdHeldReady = false;
+}
 
 function mdBuildSnapshot() {
     const rows = [];
@@ -1529,6 +1648,8 @@ function mdBuildSnapshot() {
         sessionStart: sessionStartTime,
         scanInProgress: scanInProgress,
         paused: mdPaused,
+        heldPending: mdHeldPending,
+        heldReady: mdHeldReady,
         contentScanDone: contentScanDone,
         // #18-1 (2026-11-29): the walk's last published "Scanning X/Y…" line.
         // It is the only user-visible scan state that would otherwise die with
@@ -1558,6 +1679,12 @@ function mdBuildSnapshot() {
         // whitelisted, and `drained` is deliberately not in it.
         scanPhases: mdSnapshotPhases(),
         rows: rows,
+        held: {
+            items: mdHeldItems.slice(0, MD_HELD_MAX).map(mdSnapshotTask).filter(Boolean),
+            pending: mdHeldPending,
+            ready: mdHeldReady,
+            truncated: Math.max(0, mdHeldItems.length - MD_HELD_MAX)
+        },
         processedUrls: Array.from(globalProcessedUrls).slice(-MD_SNAPSHOT_MAX_KEYS),
         processedHashes: Array.from(globalProcessedMediaHashes).slice(-MD_SNAPSHOT_MAX_KEYS),
         filterQueue: filterQueue.slice(0, MD_SNAPSHOT_MAX_TASKS).map(mdSnapshotTask).filter(Boolean),
@@ -1565,7 +1692,8 @@ function mdBuildSnapshot() {
         truncated: {
             rows: Math.max(0, full.rows - rows.length),
             filterQueue: Math.max(0, full.filterQueue - Math.min(full.filterQueue, MD_SNAPSHOT_MAX_TASKS)),
-            downloadQueue: Math.max(0, full.downloadQueue - Math.min(full.downloadQueue, MD_SNAPSHOT_MAX_TASKS))
+            downloadQueue: Math.max(0, full.downloadQueue - Math.min(full.downloadQueue, MD_SNAPSHOT_MAX_TASKS)),
+            held: Math.max(0, mdHeldItems.length - MD_HELD_MAX)
         }
     };
     // Non-enumerable: mdFitSnapshot needs the uncapped totals to report what the
@@ -1681,6 +1809,7 @@ function mdApplySnapshot(snap) {
         ? (Number(truncated.rows) || 0)
             + (Number(truncated.filterQueue) || 0)
             + (Number(truncated.downloadQueue) || 0)
+            + (Number(truncated.held) || 0)
         : 0;
     const requeue = [];
     const adopt = [];
@@ -1978,6 +2107,24 @@ function mdApplySnapshot(snap) {
     ensureSessionKeepalive();
     mdSnapshotError = null;
     mdPaused = snap.paused === true;
+    mdClearHeld();
+    if (snap.held && Array.isArray(snap.held.items)) {
+        for (const item of snap.held.items) {
+            const task = mdTaskFromSnapshot(item);
+            if (!task) continue;
+            const key = fileKey(task.url);
+            if (key && mdHeldKeys.has(key)) continue;
+            if (key) mdHeldKeys.add(key);
+            task._session = sessionId;
+            mdHeldItems.push(task);
+        }
+        mdHeldPending = mdHeldItems.length > 0;
+        mdHeldReady = snap.held.ready === true;
+        // The scan had already ended when the worker died, so the parked set is
+        // final; the page's one-shot `heldReady` may have been what the death
+        // swallowed. Decide now (prompt, or release when below the threshold).
+        if (mdHeldPending && !mdHeldReady && contentScanDone) handleHeldReady();
+    }
     // A full mirror: whatever the tab was showing was stale by definition. Its
     // registration died with the previous worker, so the page re-registers on
     // its own once its liveness probe sees the new session start (the progress
@@ -2023,6 +2170,7 @@ function mdAbortRecovery(err) {
     console.warn(mdWorkerLabel() + ': session recovery failed — rows left as visible failures', err);
     scanInProgress = false;
     contentScanDone = true;
+    mdClearHeld();
     userCanceled = false;
     completionNotified = true; // never announce "all downloads completed" for this
     clearSessionKeepalive();
@@ -2047,7 +2195,7 @@ function mdRestoreSession() {
         // Only an interrupted, still-running session is worth resuming; a
         // finished or canceled one has nothing left to do. Dropping it is safe
         // only while no other session owns the key.
-        if (!snap.scanInProgress) {
+        if (!snap.scanInProgress && !snap.heldPending) {
             if (!scanInProgress) mdDropSessionSnapshot();
             return;
         }
@@ -2144,7 +2292,8 @@ function handleGetDownloadStatus(msg, sendResponse) {
         // The phase the PAGE renders (mdSessionPhase): one field instead of
         // letting the page re-derive the state machine from counters.
         phase: phase,
-        paused: mdPaused
+        paused: mdPaused,
+        held: mdHeldCounts()
     };
     // The initiator page's status panel polls this once a second. It needs
     // counters, not the row list: serializeAllProgress() walks every row, so an
@@ -2493,7 +2642,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 const KEEPALIVE_ALARM = 'md-session-keepalive';
 
 function sessionHasWork() {
-    return scanInProgress || filterQueue.length > 0 || downloadQueue.length > 0
+    return scanInProgress || mdHeldPending || filterQueue.length > 0 || downloadQueue.length > 0
         || activeFilters > 0 || activeDownloads > 0 || activeRefererRetries > 0;
 }
 
@@ -2516,7 +2665,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 // --- Queue Processing ---
 
 function checkAllQueuesEmpty() {
-    if (filterQueue.length === 0 && downloadQueue.length === 0 && activeFilters === 0 && activeDownloads === 0 && activeRefererRetries === 0) {
+    if (filterQueue.length === 0 && downloadQueue.length === 0 && activeFilters === 0 && activeDownloads === 0 && activeRefererRetries === 0 && !mdHeldPending) {
         if (contentScanDone) {
             // Diagnostics: the session is really finished (not merely between
             // chunks) — this is the only point where the spans may be closed.
