@@ -305,6 +305,33 @@
         return (mode || PVI.mdAlbumMode) === 'all';
     }
 
+    // Count the linked pages the "all galleries" scan may expand, WITHOUT a
+    // network request. This is the pre-scan estimate: a candidate gallery is a
+    // unique http(s) link that is not this page and not a direct media file.
+    // It is deliberately approximate (rules/cross-domain are applied by the
+    // scan, not by the count); the banner says "candidates", not "images".
+    function mdCountGalleryCandidates(elements, mode, pageHref) {
+        const seen = new Set();
+        let count = 0;
+        const page = String(pageHref || (typeof location !== 'undefined' ? location.href : '') || '');
+        const list = elements || [];
+        for (let i = 0; i < list.length; i++) {
+            const el = list[i];
+            if (!el) continue;
+            const a = el.localName === 'a' ? el : (el.closest ? el.closest('a[href]') : null);
+            if (!a) continue;
+            const href = String(a.href || '');
+            if (!href || !/^https?:/i.test(href) || href === page) continue;
+            if (/\.(?:jpe?g|png|gif|webp|avif|bmp|mp4|webm|mov|mkv)(?:[?#]|$)/i.test(href)) continue;
+            if (!mdGenericLinkAllowed(href, mode)) continue;
+            const key = _normalizeUrlKey(href);
+            if (seen.has(key)) continue;
+            seen.add(key);
+            count++;
+        }
+        return count;
+    }
+
     // NOTE: _getMediaExt removed (Audit N-09) — its result fed only the
     // `ext`/`priorityExt` task fields that the service worker never read.
 
@@ -1963,6 +1990,7 @@
 // >>> MASS-DOWNLOAD-PROPERTIES
         downloadAllActive: false,
         mdPaused: false,
+        mdGalleryPrompt: null,
         downloadAllQueue: [],
         // Lazy-album page links already turned into walk steps (see
         // _mdAlbumItemNeedsResolve) — a Set so two album answers on one page
@@ -6184,6 +6212,9 @@
         mdRenderSessionStatus: function (resp) {
             const phase = resp.phase;
             if (typeof resp.paused === 'boolean') PVI.mdPaused = resp.paused;
+            // The pre-scan "N candidate galleries" question owns the panel:
+            // the poll must not overwrite its Continue/Cancel buttons.
+            if (PVI.mdGalleryPrompt) return;
             // Terminal: real numbers, then the panel leaves exactly as it used to
             // (green line, faded out) — but the numbers are now the ledger's.
             if (phase === 'done' || phase === 'canceled') {
@@ -6412,6 +6443,50 @@
 
                     Port.send({ cmd: 'updateFilterStats', found: elementsToFilter.length, filtered: PVI.downloadAllFiltered });
 
+                    // Pre-scan volume check (user request): count linked
+                    // candidate galleries AFTER the DOM filter and BEFORE any
+                    // resolution/fetch. Only in "all galleries"; 0 disables.
+                    // The prompt owns the banner until Continue/Cancel.
+                    const confirmMin = Number(cfg.da && cfg.da.galleryConfirmMin) || 0;
+                    if (confirmMin > 0 && PVI.mdAlbumMode === 'all') {
+                        const galleries = mdCountGalleryCandidates(filteredElements, PVI.mdAlbumMode, location.href);
+                        if (galleries >= confirmMin) {
+                            PVI.mdGalleryPrompt = { count: galleries };
+                            PVI._updateDownloadAllStatus(
+                                'Found ' + galleries + ' candidate galleries',
+                                {
+                                    warning: 'Each gallery may contain several images.',
+                                    hint: 'The scan has not started downloading yet.',
+                                    actions: [
+                                        {
+                                            label: 'Continue',
+                                            onClick: function () {
+                                                PVI.mdGalleryPrompt = null;
+                                                PVI.processNextInQueue();
+                                            }
+                                        },
+                                        {
+                                            label: 'Cancel', danger: true,
+                                            onClick: function () {
+                                                PVI.mdGalleryPrompt = null;
+                                                PVI.mdPaused = false;
+                                                PVI.downloadAllActive = false;
+                                                PVI.downloadAllQueue = [];
+                                                PVI.mdAlbumQueue = [];
+                                                PVI.mdAlbumPhase = false;
+                                                Port.send({ cmd: 'stopScanning' });
+                                                PVI._updateDownloadAllStatus('Scan canceled by user', {
+                                                    warning: 'You can keep using this page.'
+                                                });
+                                                setTimeout(PVI._stopKeepAwake, 3000);
+                                            }
+                                        }
+                                    ]
+                                });
+                            return;
+                        }
+                    }
+
                     // #18-1: the static filter text is gone from the banner —
                     // the poller owns the line, and the walk starting below
                     // publishes 'Scanning 0/N…' through updateStatus within a
@@ -6430,6 +6505,7 @@
             }
             PVI.downloadAllActive = true;
             PVI.mdPaused = false;
+            PVI.mdGalleryPrompt = null;
             // Acknowledge the popup/worker BEFORE the walk: the walk is long,
             // and a worker that waits for its response cannot tell delivery from
             // a closed channel. The final 'done' reply is no longer needed.

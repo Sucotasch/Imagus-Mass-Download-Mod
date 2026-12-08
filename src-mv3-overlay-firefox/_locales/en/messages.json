@@ -722,6 +722,9 @@
 	"DA_MAX_PROGRESS_RECORDS": {
 		"message": "Max Progress Records"
 	},
+	"DA_GALLERY_CONFIRM_MIN": {
+		"message": "Confirm \"All galleries\" above N galleries (0 = never)"
+	},
 	"DA_ALBUM_MODE": {
 		"message": "Album handling"
 	},

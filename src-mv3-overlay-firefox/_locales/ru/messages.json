@@ -722,6 +722,9 @@
 	"DA_MAX_PROGRESS_RECORDS": {
 		"message": "Макс. записей прогресса"
 	},
+	"DA_GALLERY_CONFIRM_MIN": {
+		"message": "Подтверждать «Все галереи» при N галереях и больше (0 — не спрашивать)"
+	},
 	"DA_ALBUM_MODE": {
 		"message": "Обработка альбомов"
 	},
