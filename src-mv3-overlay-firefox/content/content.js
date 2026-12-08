@@ -1246,18 +1246,17 @@
         }).join(' · ');
     };
 
-    // "Can I close this tab?" — during the SCAN the walk itself runs in this
+    // "Can I close this tab?" - during the SCAN the walk itself runs in this
     // page (PVI.find over the DOM), so zero queued items do NOT mean the page is
     // free: closing it drops the walk, and the worker never gets its
-    // contentScanDone. In the tail, the only part that still needs this page is
-    // the referer retry (it fetches from this page's context), so the answer is
-    // a consequence, not reassurance: with nothing queued and nothing in
-    // flight, nothing is left that could still need the page.
+    // contentScanDone. In the tail, only queued/filtering work and an active
+    // referer retry still need this page (the retry fetches from this page's
+    // context). An active chrome.download does not: the browser completes it.
     var _mdTabSafeToClose = function (pending, phase) {
         if (phase === 'scan') return false;
         if (!pending) return false;
         return _mdCount(pending.queued) === 0 && _mdCount(pending.filtering) === 0
-            && _mdCount(pending.downloading) === 0 && _mdCount(pending.retries) === 0;
+            && _mdCount(pending.retries) === 0;
     };
 
     // The background-restart line. Counters only, and only what the recovery
@@ -6473,11 +6472,9 @@
             const line = (walk ? walk + ' · ' : '') + _mdTailCounters(resp.outcomes, resp.pending) + (current ? ' · now: ' + current : '');
             PVI._updateDownloadAllStatus(line, {
                 lineParts: lineParts,
-                warning: resp.phase === 'scan'
-                    ? 'For long scans switching to another tab may stop the download.'
-                    : safe
-                    ? 'Downloads are still running — this tab can be closed.'
-                    : 'Downloads are still running — keep this tab open.',
+                warning: safe
+                    ? 'Now this tab can be closed.'
+                    : 'Do not close this tab yet!',
                 note: resp.paused ? 'Paused — new downloads will not start until you resume.' : PVI.mdSessionPollNote,
                 actions: [
                     { label: resp.paused ? 'Resume' : 'Pause', onClick: function () { Port.send({ cmd: 'setPaused', paused: !resp.paused }); } },

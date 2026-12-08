@@ -2570,9 +2570,9 @@ console.log('md-unit-smoke: dedup contract (fileKey == _normalizeUrlKey) holds i
         assert.ok(/resp\.worker\.recovered/.test(render) && /mdSessionPollGen/.test(render),
             `STATUS: ${tree} — a background restart must be reported, including one that happened during the walk`);
         assert.ok(/_mdTabSafeToClose\(resp\.pending, resp\.phase\)/.test(render)
-            && /this tab can be closed/.test(render) && /keep this tab open/.test(render),
+            && /Now this tab can be closed\./.test(render) && /Do not close this tab yet!/.test(render),
             `STATUS: ${tree} — the panel must answer "can I close this tab" both ways`);
-        assert.ok(!/hint:/.test(render) && !/Do not close this tab yet/.test(render),
+        assert.ok(!/hint:/.test(render) && !/Do not close this tab yet:/.test(render),
             `STATUS: ${tree} — the warning already says it; no duplicate close hint`);
         // 2026-11-29: "Safe to close" during the WALK was a lie — the walk
         // itself lives in this page. Execute the predicate.
@@ -2585,6 +2585,8 @@ return _mdTabSafeToClose;`)();
             `STATUS: ${tree} — the tab is NOT safe to close while the walk runs`);
         assert.strictEqual(safeFn(emptyPending, 'tail'), true,
             `STATUS: ${tree} — an idle tail is safe to close`);
+        assert.strictEqual(safeFn({ ...emptyPending, downloading: 2 }, 'tail'), true,
+            `STATUS: ${tree} — active browser downloads do not need the page`);
         assert.strictEqual(safeFn({ ...emptyPending, queued: 2 }, 'tail'), false,
             `STATUS: ${tree} — a non-empty queue is not safe`);
         assert.strictEqual(safeFn(null, 'scan'), false,
@@ -2762,8 +2764,8 @@ return _mdTabSafeToClose;`)();
         // The close-the-tab verdict is a consequence of the worker's own numbers.
         assert.strictEqual(h._mdTabSafeToClose({ queued: 0, filtering: 0, downloading: 0, retries: 0 }), true,
             `STATUS: ${tree} — a drained queue is safe`);
-        assert.strictEqual(h._mdTabSafeToClose({ queued: 0, filtering: 0, downloading: 1, retries: 0 }), false,
-            `STATUS: ${tree} — a running download that may still 403 through this page is NOT safe`);
+        assert.strictEqual(h._mdTabSafeToClose({ queued: 0, filtering: 0, downloading: 1, retries: 0 }), true,
+            `STATUS: ${tree} - a started chrome.download does not use the page (the referer retry is filter-phase)`);
         assert.strictEqual(h._mdTabSafeToClose({ queued: 0, filtering: 0, downloading: 0, retries: 1 }), false,
             `STATUS: ${tree} — an active referer retry is NOT safe`);
         assert.strictEqual(h._mdTabSafeToClose(null), false,
