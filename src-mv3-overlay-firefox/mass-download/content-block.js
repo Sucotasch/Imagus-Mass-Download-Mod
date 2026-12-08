@@ -1757,7 +1757,7 @@
                         if (PVI.mdHeldPromptKey && !PVI.mdPaused && !PVI.mdHeldAutoCanceled) {
                             // Returning to the prompt gives a full, visible
                             // window again (the hidden time does not count).
-                            PVI.mdHeldDeadline = Date.now() + 5000;
+                            PVI.mdHeldDeadline = Date.now() + MD_HELD_CONFIRM_MS;
                             PVI.mdStartHeldTimer(PVI.mdHeldPromptKey);
                         }
                     } else if (PVI.mdHeldTimer) {
@@ -1898,7 +1898,7 @@
             // paused prompt keeps the albums held, never releases in the
             // background.
             if (doc.visibilityState !== 'visible' || PVI.mdPaused || PVI.mdHeldAutoCanceled) return;
-            if (!PVI.mdHeldDeadline) PVI.mdHeldDeadline = Date.now() + 5000;
+            if (!PVI.mdHeldDeadline) PVI.mdHeldDeadline = Date.now() + MD_HELD_CONFIRM_MS;
             const wait = Math.max(0, PVI.mdHeldDeadline - Date.now());
             PVI.mdHeldTimer = setTimeout(function () {
                 PVI.mdHeldTimer = null;
@@ -1918,7 +1918,7 @@
                 PVI.mdHeldPromptKey = key;
             }
             // One clock, started when the page prompt first becomes visible.
-            // Hide -> cleared; return -> a fresh 5 s. Pause (or a pause that
+            // Hide -> cleared; return -> a fresh 10 s. Pause (or a pause that
             // arrived while the clock was running) turns auto-confirm off for
             // this prompt permanently: the user has seen the volume and chose
             // to pause.
@@ -1927,7 +1927,7 @@
                 if (PVI.mdHeldTimer) { clearTimeout(PVI.mdHeldTimer); PVI.mdHeldTimer = null; }
                 PVI.mdHeldDeadline = 0;
             } else if (doc.visibilityState === 'visible') {
-                if (!PVI.mdHeldDeadline) PVI.mdHeldDeadline = Date.now() + 5000;
+                if (!PVI.mdHeldDeadline) PVI.mdHeldDeadline = Date.now() + MD_HELD_CONFIRM_MS;
             } else if (PVI.mdHeldDeadline) {
                 if (PVI.mdHeldTimer) { clearTimeout(PVI.mdHeldTimer); PVI.mdHeldTimer = null; }
                 PVI.mdHeldDeadline = 0;

@@ -5297,7 +5297,7 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         `HELD: ${tree} - no explanatory copy when the countdown is off`);
     assert.ok(/PVI\.mdPaused \|\| PVI\.mdHeldAutoCanceled/.test(content),
         `HELD: ${tree} - a paused or pause-canceled prompt must never be auto-released`);
-    assert.ok(/Auto-continue \(5 s\)/.test(tabText) && /runs only on the page/.test(tabText),
+    assert.ok(/Auto-continue \(10 s\)/.test(tabText) && /runs only on the page/.test(tabText),
         `HELD: ${tree} - the tab must say where the automatic decision happens`);
     assert.ok(/releaseHeldAlbums/.test(tabText) && /discardHeldAlbums/.test(tabText),
         `HELD: ${tree} - the tab's buttons reach the worker's confirm/discard`);

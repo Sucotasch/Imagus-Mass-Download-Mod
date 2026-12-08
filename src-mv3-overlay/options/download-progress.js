@@ -765,7 +765,7 @@
             heldNote.textContent = images > 0
                 ? (h.ready
                     ? 'Scan complete — ' + imagesText + ' image(s) from ' + albums
-                        + ' album(s) are waiting. Decide here or on the page. Auto-continue (5 s)'
+                        + ' album(s) are waiting. Decide here or on the page. Auto-continue (10 s)'
                         + ' runs only on the page while it is visible.'
                     : 'Albums held: ' + albums + ' (' + imagesText + ' images). The scan is still expanding them.')
                 : '';
