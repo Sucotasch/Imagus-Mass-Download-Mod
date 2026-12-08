@@ -1561,8 +1561,7 @@
             // not look like the ordinary scan banner the owner has been staring
             // at for minutes. Amber card + title + countdown + a green primary.
             const alert = !!(opts && opts.alert);
-            PVI.downloadAllStatusEl.style.background = alert
-                ? 'rgba(48, 26, 0, 0.97)' : 'rgba(0, 0, 0, 0.85)';
+            PVI.downloadAllStatusEl.style.background = 'rgba(0, 0, 0, 0.85)';
             PVI.downloadAllStatusEl.style.border = alert
                 ? '2px solid #ffb74d' : '1px solid rgba(255, 255, 255, 0.12)';
             PVI.downloadAllStatusEl.style.boxShadow = alert

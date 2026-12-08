@@ -775,7 +775,7 @@
             // The decision must not look like the ordinary status line. Amber
             // card, thicker border, bold text — the same treatment as the page.
             heldNote.style.cssText = images > 0
-                ? 'text-align:center;font-size:1em;font-weight:700;color:#7a4b00;background:#fff3cd;'
+                ? 'text-align:center;font-size:1em;font-weight:700;color:#ffcc80;background:rgba(0,0,0,0.85);'
                     + 'border:2px solid #ffb74d;border-radius:8px;padding:10px 12px;margin:10px 0 0;'
                 : 'text-align:center;font-size:0.95em;font-weight:600;color:#8a6d3b;margin:8px 0 0;';
         }
