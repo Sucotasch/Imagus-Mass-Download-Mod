@@ -1263,6 +1263,7 @@
         mdHeldTimer: null,
         mdHeldPromptKey: null,
         mdHeldDeadline: 0,
+        mdHeldAutoCanceled: false,
         downloadAllQueue: [],
         // Lazy-album page links already turned into walk steps (see
         // _mdAlbumItemNeedsResolve) — a Set so two album answers on one page
@@ -1345,7 +1346,11 @@
 // >>> MASS-DOWNLOAD-MESSAGES
             } else if (d.cmd === 'pauseScanning') {
                 PVI.mdPaused = !!d.paused;
-                if (!PVI.mdPaused) PVI.processNextInQueue();
+                if (PVI.mdPaused) {
+                    if (PVI.mdPauseHeldAuto) PVI.mdPauseHeldAuto();
+                } else {
+                    PVI.processNextInQueue();
+                }
                 if (PVI.mdSessionPolling) PVI.mdForceStatusTick();
             } else if (d.cmd === 'stopScanning') {
                 PVI.mdPaused = false;
@@ -1749,7 +1754,7 @@
                 // never releases held albums on a background timer.
                 doc.addEventListener('visibilitychange', function () {
                     if (doc.visibilityState === 'visible') {
-                        if (PVI.mdHeldPromptKey) {
+                        if (PVI.mdHeldPromptKey && !PVI.mdPaused && !PVI.mdHeldAutoCanceled) {
                             // Returning to the prompt gives a full, visible
                             // window again (the hidden time does not count).
                             PVI.mdHeldDeadline = Date.now() + 5000;
@@ -1870,20 +1875,35 @@
             }
             PVI.mdHeldPromptKey = null;
             PVI.mdHeldDeadline = 0;
+            PVI.mdHeldAutoCanceled = false;
+        },
+
+        mdPauseHeldAuto: function () {
+            // A running countdown means the user has already seen the volume.
+            // Pressing Pause is their answer: the automatic decision is off for
+            // this prompt, and Resume must not bring it back.
+            if (PVI.mdHeldDeadline) PVI.mdHeldAutoCanceled = true;
+            if (PVI.mdHeldTimer) {
+                clearTimeout(PVI.mdHeldTimer);
+                PVI.mdHeldTimer = null;
+            }
+            PVI.mdHeldDeadline = 0;
         },
 
         mdStartHeldTimer: function (key) {
             if (PVI.mdHeldTimer) clearTimeout(PVI.mdHeldTimer);
             PVI.mdHeldTimer = null;
-            // Auto-confirm only while the prompt is actually visible. A hidden
-            // tab or a closed page must keep the albums held, never release in
-            // the background.
-            if (doc.visibilityState !== 'visible') return;
+            // Auto-confirm only while the prompt is actually visible and the
+            // user has not paused it. A hidden tab, a paused scan or an already
+            // paused prompt keeps the albums held, never releases in the
+            // background.
+            if (doc.visibilityState !== 'visible' || PVI.mdPaused || PVI.mdHeldAutoCanceled) return;
             if (!PVI.mdHeldDeadline) PVI.mdHeldDeadline = Date.now() + 5000;
             const wait = Math.max(0, PVI.mdHeldDeadline - Date.now());
             PVI.mdHeldTimer = setTimeout(function () {
                 PVI.mdHeldTimer = null;
                 if (PVI.mdHeldPromptKey !== key) return;
+                if (PVI.mdPaused || PVI.mdHeldAutoCanceled) return;
                 PVI.mdHeldPromptKey = null;
                 PVI.mdHeldDeadline = 0;
                 Port.send({ cmd: 'releaseHeldAlbums' });
@@ -1898,8 +1918,15 @@
                 PVI.mdHeldPromptKey = key;
             }
             // One clock, started when the page prompt first becomes visible.
-            // Hide -> the visibility handler clears it; return -> a fresh 5 s.
-            if (doc.visibilityState === 'visible') {
+            // Hide -> cleared; return -> a fresh 5 s. Pause (or a pause that
+            // arrived while the clock was running) turns auto-confirm off for
+            // this prompt permanently: the user has seen the volume and chose
+            // to pause.
+            const autoOff = PVI.mdPaused || PVI.mdHeldAutoCanceled;
+            if (autoOff) {
+                if (PVI.mdHeldTimer) { clearTimeout(PVI.mdHeldTimer); PVI.mdHeldTimer = null; }
+                PVI.mdHeldDeadline = 0;
+            } else if (doc.visibilityState === 'visible') {
                 if (!PVI.mdHeldDeadline) PVI.mdHeldDeadline = Date.now() + 5000;
             } else if (PVI.mdHeldDeadline) {
                 if (PVI.mdHeldTimer) { clearTimeout(PVI.mdHeldTimer); PVI.mdHeldTimer = null; }
@@ -1916,9 +1943,13 @@
                     alert: true,
                     title: 'Scan complete — album images are waiting',
                     warning: 'They are held until you decide.',
-                    countdown: PVI.mdHeldDeadline
-                        ? 'Downloads start automatically in ' + left + ' s. Click Skip to keep only the singles.'
-                        : 'Auto-continue is paused while this tab is hidden.',
+                    countdown: autoOff
+                        ? (PVI.mdPaused
+                            ? 'Paused — auto-confirm is off. Choose Download or Skip.'
+                            : 'Auto-confirm is off after Pause. Choose Download or Skip.')
+                        : (PVI.mdHeldDeadline
+                            ? 'Downloads start automatically in ' + left + ' s. Click Skip to keep only the singles.'
+                            : 'Auto-continue is paused while this tab is hidden.'),
                     hint: 'Skip saves nothing from the albums; the singles already downloaded stay.',
                     actions: [
                         {
@@ -1937,12 +1968,15 @@
                         }
                     ]
                 });
-            if (PVI.mdHeldDeadline && !PVI.mdHeldTimer) PVI.mdStartHeldTimer(key);
+            if (!autoOff && PVI.mdHeldDeadline && !PVI.mdHeldTimer) PVI.mdStartHeldTimer(key);
         },
 
         mdRenderSessionStatus: function (resp) {
             const phase = resp.phase;
-            if (typeof resp.paused === 'boolean') PVI.mdPaused = resp.paused;
+            if (typeof resp.paused === 'boolean') {
+                PVI.mdPaused = resp.paused;
+                if (PVI.mdPaused && PVI.mdPauseHeldAuto) PVI.mdPauseHeldAuto();
+            }
             const held = resp.held;
             if (held && held.images > 0 && held.ready) {
                 PVI.mdRenderHeldPrompt(held);

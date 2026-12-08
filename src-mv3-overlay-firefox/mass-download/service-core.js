@@ -2988,7 +2988,7 @@ async function processFilterQueue() {
     let maxConcurrentFilters = Number(cachedPrefs.da?.maxConcurrentFilters) || 5;
     if (!Number.isFinite(maxConcurrentFilters) || maxConcurrentFilters < 1) maxConcurrentFilters = 5;
 
-    while (activeFilters < maxConcurrentFilters && filterQueue.length > 0) {
+    while (!mdPaused && activeFilters < maxConcurrentFilters && filterQueue.length > 0) {
         const task = filterQueue.shift();
         if (!task || task._session !== sessionId) continue;
         // Stage 5c: a bare '//host/...' URL breaks fetch() and

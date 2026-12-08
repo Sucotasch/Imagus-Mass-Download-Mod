@@ -1502,6 +1502,8 @@ if($[1]==='albums')return [...$._.matchAll(/data-src="([^"]+)/g)].map(i=>[i[1].e
             `P2: ${tree} — the paused flag must exist`);
         assert.ok(/if \(mdPaused\) return;/.test(cutFnFrom(core, 'processFilterQueue')),
             `P2: ${tree} — a paused worker must not start new filters`);
+        assert.ok(/while \(!mdPaused && activeFilters < maxConcurrentFilters && filterQueue\.length > 0\)/.test(cutFnFrom(core, 'processFilterQueue')),
+            `P2: ${tree} — an in-flight filter must not keep draining the queue after Pause`);
         assert.ok(/if \(mdPaused\) return;/.test(cutFnFrom(core, 'processDownloadQueue')),
             `P2: ${tree} — a paused worker must not start new downloads`);
         const setPaused = cutFnFrom(core, 'handleSetPaused');
@@ -5281,14 +5283,19 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
     // The prompt is a visible-page timer: hiding the page drops it, the
     // progress tab must NOT keep a second timer (two clocks is what made a
     // fresh page prompt vanish after ~2 s — live report 2026-12-08).
-    assert.ok(/if \(doc\.visibilityState !== 'visible'\) return;/.test(content)
+    assert.ok(/if \(doc\.visibilityState !== 'visible' \|\| PVI\.mdPaused \|\| PVI\.mdHeldAutoCanceled\) return;/.test(content)
         && /doc\.addEventListener\('visibilitychange'/.test(content),
-        `HELD: ${tree} - the 5s confirm must run only while the page prompt is visible`);
+        `HELD: ${tree} - the 5s confirm must run only while the page prompt is visible and not paused`);
     assert.ok(!/heldTimer|startHeldTimer/.test(tabText),
         `HELD: ${tree} - the progress tab must not keep a second auto-confirm timer`);
     assert.ok(/Downloads start automatically in/.test(content) && /alert: true/.test(content)
         && /opts\.countdown/.test(content) && /primary: true/.test(content),
         `HELD: ${tree} - the prompt must be a distinct alert with a countdown and a primary action`);
+    assert.ok(/mdPauseHeldAuto: function/.test(content) && /mdHeldAutoCanceled/.test(content)
+        && /Paused — auto-confirm is off/.test(content),
+        `HELD: ${tree} - Pause while the countdown runs must turn auto-confirm off for this prompt`);
+    assert.ok(/PVI\.mdPaused \|\| PVI\.mdHeldAutoCanceled/.test(content),
+        `HELD: ${tree} - a paused or pause-canceled prompt must never be auto-released`);
     assert.ok(/Auto-continue \(5 s\)/.test(tabText) && /runs only on the page/.test(tabText),
         `HELD: ${tree} - the tab must say where the automatic decision happens`);
     assert.ok(/releaseHeldAlbums/.test(tabText) && /discardHeldAlbums/.test(tabText),

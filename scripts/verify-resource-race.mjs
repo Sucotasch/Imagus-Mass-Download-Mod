@@ -62,7 +62,7 @@ if(check==='error-suppression' || check==='all'){
 }
 if(check==='races' || check==='all'){
   // while+await serialization comment or ensure multiple entry points
-  assert(core.includes('while (activeFilters < maxConcurrentFilters'), 'while activeFilters loop required');
+  assert(core.includes('while (!mdPaused && activeFilters < maxConcurrentFilters'), 'while activeFilters loop required (and must stop on Pause)');
   // content _mdSerialized single timer
   assert(content.includes('_mdSerialized') || content.includes('_mdChain'), '_mdSerialized/_mdChain single timer required');
   // IntersectionObserver active floor check
