@@ -248,8 +248,8 @@
             chrome.runtime.sendMessage({ cmd: 'discardHeldAlbums' }).catch(() => {});
         });
         updatePauseButton();
-
-        // Delegated row actions: the table is rebuilt with innerHTML, so a
+        // Display-only tick for the shared album deadline; it never releases.
+        setInterval(function () { if (held && held.ready) renderHeld(); }, 250);
         // per-render listener would leak and the Retry buttons would be dead
         // after the first update. One listener on the tbody survives re-renders.
         if (progressBody) {
@@ -761,13 +761,16 @@
         const images = Number(h.images) || 0;
         const albums = Number(h.albums) || 0;
         const imagesText = images.toLocaleString();
+        const filesLabel = imagesText + (images === 1 ? ' file' : ' files');
+        const albumsLabel = albums + (albums === 1 ? ' album' : ' albums');
+        const promptUp = images > 0 && h.ready;
+        const deadline = Number(h.deadline) || 0;
+        const left = deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : 0;
         if (heldNote) {
             heldNote.textContent = images > 0
                 ? (h.ready
-                    ? 'Scan complete — ' + imagesText + ' image(s) from ' + albums
-                        + ' album(s) are waiting. Decide here or on the page. Auto-continue (10 s)'
-                        + ' runs only on the page while it is visible.'
-                    : 'Albums held: ' + albums + ' (' + imagesText + ' images). The scan is still expanding them.')
+                    ? 'Albums found. You\'re about to download ' + filesLabel + ' from ' + albumsLabel + '.'
+                    : filesLabel + ' from ' + albumsLabel)
                 : '';
             // The decision must not look like the ordinary status line. Amber
             // card, thicker border, bold text — the same treatment as the page.
@@ -776,17 +779,21 @@
                     + 'border:2px solid #ffb74d;border-radius:8px;padding:10px 12px;margin:10px 0 0;'
                 : 'text-align:center;font-size:0.95em;font-weight:600;color:#8a6d3b;margin:8px 0 0;';
         }
-        if (heldActions) heldActions.style.display = (images > 0 && h.ready) ? 'flex' : 'none';
-        if (releaseHeldBtn && images > 0) {
-            releaseHeldBtn.textContent = 'Download ' + imagesText + ' image(s)';
+        if (heldActions) heldActions.style.display = promptUp ? 'flex' : 'none';
+        if (releaseHeldBtn && promptUp) {
+            releaseHeldBtn.textContent = left > 0 ? 'Resume (' + left + ')' : 'Resume';
             releaseHeldBtn.style.cssText = 'padding:9px 18px;font-size:14px;font-weight:700;cursor:pointer;'
                 + 'border:1px solid #43a047;border-radius:6px;background:#2e7d32;color:#fff;';
         }
-        if (discardHeldBtn && images > 0) {
-            discardHeldBtn.textContent = 'Skip albums';
+        if (discardHeldBtn && promptUp) {
+            discardHeldBtn.textContent = 'Cancel';
             discardHeldBtn.style.cssText = 'padding:9px 18px;font-size:14px;font-weight:700;cursor:pointer;'
                 + 'border:1px solid #e57373;border-radius:6px;background:#fff;color:#b71c1c;';
         }
+        // The album prompt replaces the normal control row; two Pause/Cancel
+        // sets on one page would be ambiguous.
+        if (pauseAllBtn) pauseAllBtn.style.display = promptUp ? 'none' : '';
+        if (cancelAllBtn) cancelAllBtn.style.display = promptUp ? 'none' : '';
     }
 
     function hideCancelConfirm() {

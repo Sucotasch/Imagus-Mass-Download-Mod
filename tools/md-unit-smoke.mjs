@@ -5174,6 +5174,7 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
     const core = readNorm(tree, 'mass-download/service-core.js');
     const content = readNorm(tree, 'content/content.js');
     const tabText = readNorm(tree, 'options/download-progress.js');
+    const svc = readNorm(tree, 'background/service.js');
 
     // All three album download sites carry the hold marker; nothing else does.
     assert.ok(/holdAlbum: true,\s*\n\s*albumId: heldAlbumId,/.test(content),
@@ -5283,24 +5284,43 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
     // The prompt is a visible-page timer: hiding the page drops it, the
     // progress tab must NOT keep a second timer (two clocks is what made a
     // fresh page prompt vanish after ~2 s — live report 2026-12-08).
-    assert.ok(/if \(doc\.visibilityState !== 'visible' \|\| PVI\.mdPaused \|\| PVI\.mdHeldAutoCanceled\) return;/.test(content)
+    assert.ok(/if \(doc\.visibilityState !== 'visible' \|\| PVI\.mdPaused\s*\n\s*\|\| PVI\.mdHeldAutoCanceled \|\| PVI\.mdHeldReleased\) return;/.test(content)
         && /doc\.addEventListener\('visibilitychange'/.test(content),
-        `HELD: ${tree} - the 5s confirm must run only while the page prompt is visible and not paused`);
+        `HELD: ${tree} - the 10s confirm runs only while the page prompt is visible, unpaused and unreleased`);
     assert.ok(!/heldTimer|startHeldTimer/.test(tabText),
         `HELD: ${tree} - the progress tab must not keep a second auto-confirm timer`);
-    assert.ok(/Downloads start automatically in/.test(content) && /alert: true/.test(content)
-        && /opts\.countdown/.test(content) && /primary: true/.test(content),
-        `HELD: ${tree} - the prompt must be a distinct alert with a countdown and a primary action`);
+    const heldPrompt = content.slice(content.indexOf('mdRenderHeldPrompt: function'), content.indexOf('mdRenderSessionStatus: function'));
+    const heldTab = cutFnFrom(tabText, 'renderHeld');
+    assert.ok(/title: 'Albums found'/.test(heldPrompt)
+        && /about to download ' \+ filesLabel/.test(heldPrompt)
+        && /mdHeldResumeLabel\(\)/.test(heldPrompt)
+        && /imagus-md-held-resume/.test(heldPrompt)
+        && /label: 'Cancel'/.test(heldPrompt)
+        && /alert: true/.test(heldPrompt),
+        `HELD: ${tree} - the prompt is "Albums found" + the approved copy + Resume/Cancel`);
+    assert.ok(/warning: ''/.test(heldPrompt)
+        && !/Download ' \+ imagesText|Skip albums|countdown:|hint:/.test(heldPrompt),
+        `HELD: ${tree} - no Download/Skip, no default warning and no explanatory rows`);
     assert.ok(/mdPauseHeldAuto: function/.test(content) && /mdHeldAutoCanceled/.test(content),
-        `HELD: ${tree} - Pause while the countdown runs must turn auto-confirm off for this prompt`);
-    assert.ok(!/auto-confirm is off|Auto-confirm is off/.test(content),
-        `HELD: ${tree} - no explanatory copy when the countdown is off`);
-    assert.ok(/PVI\.mdPaused \|\| PVI\.mdHeldAutoCanceled/.test(content),
-        `HELD: ${tree} - a paused or pause-canceled prompt must never be auto-released`);
-    assert.ok(/Auto-continue \(10 s\)/.test(tabText) && /runs only on the page/.test(tabText),
-        `HELD: ${tree} - the tab must say where the automatic decision happens`);
-    assert.ok(/releaseHeldAlbums/.test(tabText) && /discardHeldAlbums/.test(tabText),
-        `HELD: ${tree} - the tab's buttons reach the worker's confirm/discard`);
+        `HELD: ${tree} - pause/hide turns the automatic decision off`);
+    assert.ok(/PVI\.mdPaused \|\| PVI\.mdHeldAutoCanceled \|\| PVI\.mdHeldReleased/.test(content),
+        `HELD: ${tree} - pause, cancel and release all prevent a re-armed countdown`);
+    assert.ok(/PVI\.mdHeldReleased = true/.test(heldPrompt) && /mdSyncHeldDeadline/.test(content),
+        `HELD: ${tree} - Resume/Cancel stops the countdown and clears the shared deadline`);
+    assert.ok(/doc\.visibilityState !== 'hidden'/.test(content) && /mdHeldAutoCanceled = true/.test(content)
+        && !/visibilitychange[\s\S]{0,500}mdStartHeldTimer/.test(content),
+        `HELD: ${tree} - hiding cancels the countdown for good; returning does not restart it`);
+    assert.ok(/setInterval\(function \(\) \{[\s\S]{0,400}\}, 250\)/.test(content) && /'Resume \(' \+ left/.test(tabText),
+        `HELD: ${tree} - the countdown ticks on the Resume button without polling`);
+    assert.ok(/deadline: mdHeldDeadline/.test(core) && /case 'heldDeadline'/.test(svc),
+        `HELD: ${tree} - one shared deadline is mirrored to the tab`);
+    assert.ok(/about to download ' \+ filesLabel/.test(heldTab)
+        && /releaseHeldAlbums/.test(tabText) && /discardHeldAlbums/.test(tabText)
+        && /pauseAllBtn\.style\.display = promptUp/.test(heldTab)
+        && /cancelAllBtn\.style\.display = promptUp/.test(heldTab),
+        `HELD: ${tree} - the tab mirrors the prompt and replaces the normal Pause/Cancel controls`);
+    assert.ok(!/Auto-continue|Decide here|Download ' \+ imagesText|Skip albums/.test(heldTab),
+        `HELD: ${tree} - the tab has no Download/Skip or explanatory copy`);
     assert.ok(/held: mdHeldCounts\(\)/.test(core)
         && /heldPending: mdHeldPending,/.test(core) && /held: \{/.test(core),
         `HELD: ${tree} - the count and the parked set ride the session status and snapshot`);

@@ -1255,6 +1255,10 @@ function handleMessage(message, sender, sendResponse) {
             handleHeldReady();
             mdAck();
             break;
+        case 'heldDeadline':
+            handleHeldDeadline(msg);
+            mdAck();
+            break;
         case 'releaseHeldAlbums':
             releaseHeldAlbums();
             mdAck();

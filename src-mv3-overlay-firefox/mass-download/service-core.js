@@ -826,6 +826,15 @@ function handleSetPaused(msg) {
     sendToProgressTab({ cmd: 'updateStats', stats: downloadStats });
 }
 
+function handleHeldDeadline(msg) {
+    // The page owns the countdown. Cap the accepted value so a page cannot pin
+    // the tab's display far in the future; 0 clears it (hidden/paused/released).
+    const now = Date.now();
+    const d = Number(msg && msg.deadline) || 0;
+    mdHeldDeadline = (d > now && d <= now + 15000) ? d : 0;
+    sendToProgressTab({ cmd: 'updateStats', stats: downloadStats });
+}
+
 function releaseHeldAlbums() {
     if (!mdHeldItems.length) {
         mdClearHeld();
@@ -1590,6 +1599,10 @@ var mdHeldItems = [];
 var mdHeldKeys = new Set();
 var mdHeldPending = false;
 var mdHeldReady = false;
+// Deadline owned by the page prompt and mirrored to the progress tab. The page
+// releases; this is display state only, so the tab can show the same countdown
+// without owning a second timer.
+var mdHeldDeadline = 0;
 
 function mdHeldCounts() {
     // A = albums that actually still have images parked (an album whose
@@ -1600,7 +1613,8 @@ function mdHeldCounts() {
         albums: withImages.size,
         images: mdHeldItems.length,
         pending: mdHeldPending,
-        ready: mdHeldReady
+        ready: mdHeldReady,
+        deadline: mdHeldDeadline
     };
 }
 
@@ -1609,6 +1623,7 @@ function mdClearHeld() {
     mdHeldKeys = new Set();
     mdHeldPending = false;
     mdHeldReady = false;
+    mdHeldDeadline = 0;
 }
 
 function mdBuildSnapshot() {

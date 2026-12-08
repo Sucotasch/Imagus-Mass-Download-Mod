@@ -1168,6 +1168,9 @@ function handleMessage(message, sender, sendResponse) {
         case 'heldReady':
             handleHeldReady();
             break;
+        case 'heldDeadline':
+            handleHeldDeadline(msg);
+            break;
         case 'releaseHeldAlbums':
             releaseHeldAlbums();
             break;
