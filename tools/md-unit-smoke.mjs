@@ -2569,9 +2569,11 @@ console.log('md-unit-smoke: dedup contract (fileKey == _normalizeUrlKey) holds i
             `STATUS: ${tree} — terminal phases stop the poll`);
         assert.ok(/resp\.worker\.recovered/.test(render) && /mdSessionPollGen/.test(render),
             `STATUS: ${tree} — a background restart must be reported, including one that happened during the walk`);
-        assert.ok(/_mdTabSafeToClose\(resp\.pending, resp\.phase\)/.test(render) && /Safe to close/.test(render)
-            && /Do not close this tab yet/.test(render),
+        assert.ok(/_mdTabSafeToClose\(resp\.pending, resp\.phase\)/.test(render)
+            && /this tab can be closed/.test(render) && /keep this tab open/.test(render),
             `STATUS: ${tree} — the panel must answer "can I close this tab" both ways`);
+        assert.ok(!/hint:/.test(render) && !/Do not close this tab yet/.test(render),
+            `STATUS: ${tree} — the warning already says it; no duplicate close hint`);
         // 2026-11-29: "Safe to close" during the WALK was a lie — the walk
         // itself lives in this page. Execute the predicate.
         const safeFn = new Function(`

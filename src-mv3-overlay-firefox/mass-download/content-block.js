@@ -2102,11 +2102,6 @@
                     : safe
                     ? 'Downloads are still running — this tab can be closed.'
                     : 'Downloads are still running — keep this tab open.',
-                hint: resp.phase === 'scan'
-                    ? 'Do not close this tab while the scan is running: the page walk happens here.'
-                    : safe
-                    ? 'Safe to close: nothing is left that still needs this page.'
-                    : 'Do not close this tab yet: items still in the queue may download through this page.',
                 note: resp.paused ? 'Paused — new downloads will not start until you resume.' : PVI.mdSessionPollNote,
                 actions: [
                     { label: resp.paused ? 'Resume' : 'Pause', onClick: function () { Port.send({ cmd: 'setPaused', paused: !resp.paused }); } },
