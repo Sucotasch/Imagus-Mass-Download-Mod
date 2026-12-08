@@ -6,7 +6,7 @@ const trees = [
   { name: 'firefox', ui: 'src-mv3-overlay-firefox/options/SieveUI.js', content: 'src-mv3-overlay-firefox/content/content.js', manifest: 'src-mv3-overlay-firefox/manifest.json' }
 ];
 
-const expectedVersion = '2026.12.02.1';
+const expectedVersion = '2026.12.08.1';
 for (const tree of trees) {
   const manifest = JSON.parse(fs.readFileSync(tree.manifest, 'utf8'));
   assert.equal(manifest.version, expectedVersion, `${tree.name}: manifest version must be ${expectedVersion}`);
