@@ -1263,6 +1263,7 @@
         mdHeldTimer: null,
         mdHeldPromptKey: null,
         mdHeldDeadline: 0,
+        mdHeldPromptReady: false,
         downloadAllQueue: [],
         // Lazy-album page links already turned into walk steps (see
         // _mdAlbumItemNeedsResolve) — a Set so two album answers on one page
@@ -1749,7 +1750,7 @@
                 // never releases held albums on a background timer.
                 doc.addEventListener('visibilitychange', function () {
                     if (doc.visibilityState === 'visible') {
-                        if (PVI.mdHeldPromptKey) {
+                        if (PVI.mdHeldPromptKey && PVI.mdHeldPromptReady) {
                             // Returning to the prompt gives a full, visible
                             // window again (the hidden time does not count).
                             PVI.mdHeldDeadline = Date.now() + 5000;
@@ -1870,6 +1871,7 @@
             }
             PVI.mdHeldPromptKey = null;
             PVI.mdHeldDeadline = 0;
+            PVI.mdHeldPromptReady = false;
         },
 
         mdStartHeldTimer: function (key) {
@@ -1891,17 +1893,25 @@
         },
 
         mdRenderHeldPrompt: function (held) {
+            // Once the volume has been announced, a worker restart that reports
+            // ready=false (its snapshot was written before the decision) must
+            // not take the amber panel away. Keep the prompt until the held set
+            // is actually empty.
+            const ready = held.ready === true || PVI.mdHeldPromptReady === true;
+            if (held.ready === true) PVI.mdHeldPromptReady = true;
             const key = held.albums + ':' + held.images;
-            if (PVI.mdHeldPromptKey !== key) {
-                // The volume may keep growing while late album messages arrive.
-                // The key groups the render; it must NOT restart the countdown.
-                PVI.mdHeldPromptKey = key;
-            }
-            // One clock, started when the page prompt first becomes visible.
-            // Hide -> the visibility handler clears it; return -> a fresh 5 s.
-            if (doc.visibilityState === 'visible') {
-                if (!PVI.mdHeldDeadline) PVI.mdHeldDeadline = Date.now() + 5000;
-            } else if (PVI.mdHeldDeadline) {
+            PVI.mdHeldPromptKey = key;
+            if (ready) {
+                // One clock, started when the page prompt first becomes visible.
+                // Hide -> cleared; return -> a fresh 5 s. Late album messages
+                // update the key and the numbers but never restart the clock.
+                if (doc.visibilityState === 'visible') {
+                    if (!PVI.mdHeldDeadline) PVI.mdHeldDeadline = Date.now() + 5000;
+                } else if (PVI.mdHeldDeadline) {
+                    if (PVI.mdHeldTimer) { clearTimeout(PVI.mdHeldTimer); PVI.mdHeldTimer = null; }
+                    PVI.mdHeldDeadline = 0;
+                }
+            } else if (PVI.mdHeldTimer || PVI.mdHeldDeadline) {
                 if (PVI.mdHeldTimer) { clearTimeout(PVI.mdHeldTimer); PVI.mdHeldTimer = null; }
                 PVI.mdHeldDeadline = 0;
             }
@@ -1911,40 +1921,52 @@
             const left = PVI.mdHeldDeadline
                 ? Math.max(0, Math.ceil((PVI.mdHeldDeadline - Date.now()) / 1000)) : 0;
             PVI._updateDownloadAllStatus(
-                imagesText + ' image(s) from ' + nAlbums + ' album(s) are ready to download.',
+                imagesText + ' image(s) from ' + nAlbums + ' album(s) '
+                    + (ready ? 'are ready to download.' : 'found so far.'),
                 {
                     alert: true,
-                    title: 'Scan complete — album images are waiting',
-                    warning: 'They are held until you decide.',
-                    countdown: PVI.mdHeldDeadline
-                        ? 'Downloads start automatically in ' + left + ' s. Click Skip to keep only the singles.'
-                        : 'Auto-continue is paused while this tab is hidden.',
+                    title: ready
+                        ? 'Scan complete — album images are waiting'
+                        : 'Album images found — finishing the scan',
+                    warning: ready
+                        ? 'They are held until you decide.'
+                        : 'Nothing from the albums is downloaded yet.',
+                    countdown: ready
+                        ? (PVI.mdHeldDeadline
+                            ? 'Downloads start automatically in ' + left + ' s. Click Skip to keep only the singles.'
+                            : 'Auto-continue is paused while this tab is hidden.')
+                        : 'The 5 s confirmation starts when the album scan finishes.',
                     hint: 'Skip saves nothing from the albums; the singles already downloaded stay.',
-                    actions: [
-                        {
-                            label: 'Download ' + imagesText + ' image(s)', primary: true,
-                            onClick: function () {
-                                PVI.mdClearHeldPrompt();
-                                Port.send({ cmd: 'releaseHeldAlbums' });
+                    actions: ready
+                        ? [
+                            {
+                                label: 'Download ' + imagesText + ' image(s)', primary: true,
+                                onClick: function () {
+                                    PVI.mdClearHeldPrompt();
+                                    Port.send({ cmd: 'releaseHeldAlbums' });
+                                }
+                            },
+                            {
+                                label: 'Skip albums', danger: true,
+                                onClick: function () {
+                                    PVI.mdClearHeldPrompt();
+                                    Port.send({ cmd: 'discardHeldAlbums' });
+                                }
                             }
-                        },
-                        {
-                            label: 'Skip albums', danger: true,
-                            onClick: function () {
-                                PVI.mdClearHeldPrompt();
-                                Port.send({ cmd: 'discardHeldAlbums' });
-                            }
-                        }
-                    ]
+                        ]
+                        : []
                 });
-            if (PVI.mdHeldDeadline && !PVI.mdHeldTimer) PVI.mdStartHeldTimer(key);
+            if (ready && PVI.mdHeldDeadline && !PVI.mdHeldTimer) PVI.mdStartHeldTimer(key);
         },
 
         mdRenderSessionStatus: function (resp) {
             const phase = resp.phase;
             if (typeof resp.paused === 'boolean') PVI.mdPaused = resp.paused;
             const held = resp.held;
-            if (held && held.images > 0 && held.ready) {
+            // While ANY album images are parked the amber panel owns the screen:
+            // it must not be replaced by the normal/terminal banner (that is how
+            // a fresh prompt could vanish before its 5 s were up).
+            if (held && held.images > 0) {
                 PVI.mdRenderHeldPrompt(held);
                 return;
             }

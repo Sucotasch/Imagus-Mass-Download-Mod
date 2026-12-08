@@ -5293,6 +5293,10 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         `HELD: ${tree} - the tab must say where the automatic decision happens`);
     assert.ok(/releaseHeldAlbums/.test(tabText) && /discardHeldAlbums/.test(tabText),
         `HELD: ${tree} - the tab's buttons reach the worker's confirm/discard`);
+    assert.ok(/if \(held && held\.images > 0\) \{\s*PVI\.mdRenderHeldPrompt\(held\);\s*return;/.test(content),
+        `HELD: ${tree} - the amber panel must own the screen while ANY images are parked`);
+    assert.ok(/mdHeldPromptReady/.test(content) && /finishing the scan/.test(content),
+        `HELD: ${tree} - a restart reporting ready=false must not take the announced panel away`);
     assert.ok(/held: mdHeldCounts\(\)/.test(core)
         && /heldPending: mdHeldPending,/.test(core) && /held: \{/.test(core),
         `HELD: ${tree} - the count and the parked set ride the session status and snapshot`);
