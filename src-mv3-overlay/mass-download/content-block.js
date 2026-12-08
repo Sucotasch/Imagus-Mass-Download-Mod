@@ -1343,6 +1343,7 @@
                 if (!PVI.mdPaused) PVI.processNextInQueue();
                 if (PVI.mdSessionPolling) PVI.mdForceStatusTick();
             } else if (d.cmd === 'stopScanning') {
+                PVI.mdPaused = false;
                 if (PVI.downloadAllActive) {
                     PVI.downloadAllActive = false;
                     PVI.downloadAllQueue = [];
