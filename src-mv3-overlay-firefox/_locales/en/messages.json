@@ -723,7 +723,7 @@
 		"message": "Max Progress Records"
 	},
 	"DA_GALLERY_CONFIRM_MIN": {
-		"message": "Warn before an \"All galleries\" scan above N candidate pages (0 = never)"
+		"message": "Confirm \"All galleries\" above N galleries (0 = never)"
 	},
 	"DA_ALBUM_MODE": {
 		"message": "Album handling"

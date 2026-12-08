@@ -244,11 +244,10 @@
     }
 
     // Count the linked pages the "all galleries" scan may expand, WITHOUT a
-    // network request. This is the pre-scan page estimate: a candidate page is
-    // a unique http(s) link that is not this page and not a direct media file.
-    // It is deliberately approximate: a candidate can hold one image or many,
-    // and only a fetch can tell which. The banner says "candidate pages", never
-    // "galleries".
+    // network request. This is the pre-scan estimate: a candidate gallery is a
+    // unique http(s) link that is not this page and not a direct media file.
+    // It is deliberately approximate (rules/cross-domain are applied by the
+    // scan, not by the count); the banner says "candidates", not "images".
     function mdCountGalleryCandidates(elements, mode, pageHref) {
         const seen = new Set();
         let count = 0;
@@ -2081,10 +2080,10 @@
                         if (galleries >= confirmMin) {
                             PVI.mdGalleryPrompt = { count: galleries };
                             PVI._updateDownloadAllStatus(
-                                'Found ' + galleries + ' candidate pages',
+                                'Found ' + galleries + ' candidate galleries',
                                 {
-                                    warning: 'Some are single images, some albums; nothing has been downloaded yet.',
-                                    hint: 'Only pages the "All galleries" scan may visit are counted.',
+                                    warning: 'Each gallery may contain several images.',
+                                    hint: 'The scan has not started downloading yet.',
                                     actions: [
                                         {
                                             label: 'Continue',

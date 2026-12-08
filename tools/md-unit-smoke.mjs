@@ -1545,8 +1545,8 @@ if($[1]==='albums')return [...$._.matchAll(/data-src="([^"]+)/g)].map(i=>[i[1].e
         const en = JSON.parse(readNorm(tree, '_locales/en/messages.json'));
         const ru = JSON.parse(readNorm(tree, '_locales/ru/messages.json'));
 
-        assert.equal(defaults.da.galleryConfirmMin, 0,
-            `P3: ${tree} — the page-count warning is OFF by default (single-image pages are not galleries)`);
+        assert.equal(defaults.da.galleryConfirmMin, 10,
+            `P3: ${tree} — the confirmation threshold defaults to 10 galleries`);
         assert.ok(/id="da_galleryConfirmMin"/.test(optsHtml),
             `P3: ${tree} — the threshold must be editable in Options`);
         assert.ok(en.DA_GALLERY_CONFIRM_MIN && en.DA_GALLERY_CONFIRM_MIN.message
@@ -1555,11 +1555,11 @@ if($[1]==='albums')return [...$._.matchAll(/data-src="([^"]+)/g)].map(i=>[i[1].e
 
         assert.ok(/mdGalleryPrompt/.test(content) && /mdCountGalleryCandidates/.test(content),
             `P3: ${tree} — the pre-scan count and its prompt state must exist`);
-        assert.ok(/galleryConfirmMin/.test(content) && /candidate pages/.test(content),
-            `P3: ${tree} — the prompt must use the setting and say "candidate pages"`);
+        assert.ok(/galleryConfirmMin/.test(content) && /candidate galleries/.test(content),
+            `P3: ${tree} — the prompt must use the setting and say "candidate galleries"`);
         assert.ok(/if \(PVI\.mdGalleryPrompt\) return;/.test(content),
             `P3: ${tree} — the poll must not overwrite the prompt's Continue/Cancel buttons`);
-        const promptIdx = content.indexOf("Found ' + galleries + ' candidate pages");
+        const promptIdx = content.indexOf("Found ' + galleries + ' candidate galleries");
         const startIdx = content.indexOf('PVI.processNextInQueue();', promptIdx);
         assert.ok(promptIdx > 0 && startIdx > promptIdx,
             `P3: ${tree} — the prompt must be rendered before the walk starts`);
