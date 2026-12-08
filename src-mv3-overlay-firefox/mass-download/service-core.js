@@ -808,12 +808,19 @@ function handleSetPaused(msg) {
         return;
     }
     mdPaused = paused;
-    if (downloadInitiatorTabId != null) {
-        mdSendToContent(downloadInitiatorTabId, { cmd: 'pauseScanning', paused }).catch(() => {});
-    }
+    // Resume the worker queues BEFORE the page message: a transport failure
+    // (tab gone, no content port) must not leave the queue parked after the
+    // paused flag was cleared. On pause this is a no-op (both functions return).
     if (!paused) {
         processFilterQueue();
         processDownloadQueue();
+    }
+    if (downloadInitiatorTabId != null) {
+        try {
+            mdSendToContent(downloadInitiatorTabId, { cmd: 'pauseScanning', paused }).catch(() => {});
+        } catch (e) {
+            console.warn(manifest.name + ': pause message not delivered', e);
+        }
     }
     mdSchedulePersist();
     sendToProgressTab({ cmd: 'updateStats', stats: downloadStats });

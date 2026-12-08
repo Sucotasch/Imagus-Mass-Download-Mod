@@ -1507,6 +1507,24 @@ if($[1]==='albums')return [...$._.matchAll(/data-src="([^"]+)/g)].map(i=>[i[1].e
         const setPaused = cutFnFrom(core, 'handleSetPaused');
         assert.ok(/mdPaused = paused;/.test(setPaused) && /pauseScanning/.test(setPaused) && /if \(!paused\)/.test(setPaused),
             `P2: ${tree} — pausing must stop the page walk and resuming must restart the queues`);
+        // PAUSE-TRANSPORT: the resume must restart the worker queues even when
+        // the page message cannot be delivered. P2 shipped a call to the FF-only
+        // mdSendToContent in Chrome, so every pause threw a ReferenceError and
+        // skipped the queue restart; a mid-walk resume then left the banner at
+        // "Scanning…" forever (reproduced live on e-hentai 4386957, 2026-12-08).
+        const transportAt = setPaused.indexOf("cmd: 'pauseScanning'");
+        const resumeAt = setPaused.indexOf('if (!paused)');
+        assert.ok(resumeAt >= 0 && transportAt > resumeAt,
+            `P2: ${tree} — the queue restart must come BEFORE the page transport (a failed send must not park the queue)`);
+        if (tree === 'src-mv3-overlay') {
+            assert.ok(!/mdSendToContent\s*\(/.test(setPaused)
+                && /chrome\.tabs\.sendMessage\(downloadInitiatorTabId, \{ cmd: 'pauseScanning'/.test(setPaused),
+                `P2: ${tree} — Chrome has no mdSendToContent helper; use chrome.tabs.sendMessage`);
+        } else {
+            assert.ok(/mdSendToContent\(downloadInitiatorTabId, \{ cmd: 'pauseScanning'/.test(setPaused)
+                && /function mdSendToContent\(/.test(svc),
+                `P2: ${tree} — the Firefox port transport must carry the pause message`);
+        }
         assert.ok(/paused: mdPaused/.test(cutFnFrom(core, 'handleGetDownloadStatus')),
             `P2: ${tree} — the status answer must carry the paused state`);
         assert.ok(/paused: mdPaused/.test(cutFnFrom(core, 'mdBuildSnapshot')),

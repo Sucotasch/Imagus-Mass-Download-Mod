@@ -816,12 +816,22 @@ function handleSetPaused(msg) {
         return;
     }
     mdPaused = paused;
-    if (downloadInitiatorTabId != null) {
-        mdSendToContent(downloadInitiatorTabId, { cmd: 'pauseScanning', paused }).catch(() => {});
-    }
+    // Resume the worker queues BEFORE the page message: a transport failure
+    // (tab gone, no content port) must not leave the queue parked after the
+    // paused flag was cleared. On pause this is a no-op (both functions return).
     if (!paused) {
         processFilterQueue();
         processDownloadQueue();
+    }
+    if (downloadInitiatorTabId != null) {
+        // Chrome has no mdSendToContent helper (that is the Firefox port
+        // transport); using it here threw a ReferenceError on every pause and
+        // skipped the queue restart below. See PAUSE-TRANSPORT in md-unit-smoke.
+        try {
+            chrome.tabs.sendMessage(downloadInitiatorTabId, { cmd: 'pauseScanning', paused }).catch(() => {});
+        } catch (e) {
+            console.warn(manifest.name + ': pause message not delivered', e);
+        }
     }
     mdSchedulePersist();
     // sendToProgressTab carries the new paused flag with the counters.
