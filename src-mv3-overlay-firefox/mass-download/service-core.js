@@ -1174,7 +1174,6 @@ function mdStopWins(stopRec, snap) {
 // already capped by maxProgressRecords, the queues are the only unbounded part.
 const MD_SNAPSHOT_MAX_TASKS = 1500;
 const MD_SNAPSHOT_MAX_KEYS = 4000;
-const MD_HELD_MAX = 10000;
 // Headroom under the 10 MiB storage.session quota: a serialized snapshot must
 // fit even when rows carry large elementInfo/candidate/attempt payloads.
 const MD_SNAPSHOT_MAX_BYTES = 7 * 1024 * 1024;
@@ -1702,10 +1701,10 @@ function mdBuildSnapshot() {
         scanPhases: mdSnapshotPhases(),
         rows: rows,
         held: {
-            items: mdHeldItems.slice(0, MD_HELD_MAX).map(mdSnapshotTask).filter(Boolean),
+            items: mdHeldItems.map(mdSnapshotTask).filter(Boolean),
             pending: mdHeldPending,
             ready: mdHeldReady,
-            truncated: Math.max(0, mdHeldItems.length - MD_HELD_MAX)
+            truncated: 0
         },
         processedUrls: Array.from(globalProcessedUrls).slice(-MD_SNAPSHOT_MAX_KEYS),
         processedHashes: Array.from(globalProcessedMediaHashes).slice(-MD_SNAPSHOT_MAX_KEYS),
@@ -1715,7 +1714,7 @@ function mdBuildSnapshot() {
             rows: Math.max(0, full.rows - rows.length),
             filterQueue: Math.max(0, full.filterQueue - Math.min(full.filterQueue, MD_SNAPSHOT_MAX_TASKS)),
             downloadQueue: Math.max(0, full.downloadQueue - Math.min(full.downloadQueue, MD_SNAPSHOT_MAX_TASKS)),
-            held: Math.max(0, mdHeldItems.length - MD_HELD_MAX)
+            held: 0
         }
     };
     // Non-enumerable: mdFitSnapshot needs the uncapped totals to report what the
