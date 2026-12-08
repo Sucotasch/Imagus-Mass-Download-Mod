@@ -761,13 +761,13 @@
         const images = Number(h.images) || 0;
         const albums = Number(h.albums) || 0;
         const imagesText = images.toLocaleString();
-        const filesLabel = imagesText + (images === 1 ? ' file' : ' files');
+        const imagesLabel = imagesText + (images === 1 ? ' image' : ' images');
         const albumsLabel = albums + (albums === 1 ? ' album' : ' albums');
         if (heldNote) {
             heldNote.textContent = images > 0
                 ? (h.ready
-                    ? 'You\'re about to download ' + filesLabel + ' from ' + albumsLabel + '.'
-                    : filesLabel + ' from ' + albumsLabel)
+                    ? 'Scan complete — ' + imagesLabel + ' from ' + albumsLabel
+                    : imagesLabel + ' from ' + albumsLabel + ' (scanning…)')
                 : '';
             // The decision must not look like the ordinary status line. Amber
             // card, thicker border, bold text — the same treatment as the page.

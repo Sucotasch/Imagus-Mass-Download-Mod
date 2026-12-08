@@ -5297,10 +5297,8 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         `HELD: ${tree} - a paused or pause-canceled prompt must never be auto-released`);
     assert.ok(!/auto-confirm is off|Auto-continue|Decide here or on the page/.test(content),
         `HELD: ${tree} - no explanatory copy around the prompt`);
-    assert.ok(/about to download ' \+ filesLabel/.test(content)
-        && /about to download ' \+ filesLabel/.test(tabText)
-        && !/Auto-continue|Decide here/.test(tabText),
-        `HELD: ${tree} - the approved "You're about to download…" copy stays, without instructions`);
+    assert.ok(/Scan complete — /.test(tabText) && !/Auto-continue|Decide here/.test(tabText),
+        `HELD: ${tree} - the tab shows the volume and buttons, not instructions`);
     assert.ok(/releaseHeldAlbums/.test(tabText) && /discardHeldAlbums/.test(tabText),
         `HELD: ${tree} - the tab's buttons reach the worker's confirm/discard`);
     assert.ok(/held: mdHeldCounts\(\)/.test(core)
