@@ -5291,9 +5291,10 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
     assert.ok(/Downloads start automatically in/.test(content) && /alert: true/.test(content)
         && /opts\.countdown/.test(content) && /primary: true/.test(content),
         `HELD: ${tree} - the prompt must be a distinct alert with a countdown and a primary action`);
-    assert.ok(/mdPauseHeldAuto: function/.test(content) && /mdHeldAutoCanceled/.test(content)
-        && /Paused — auto-confirm is off/.test(content),
+    assert.ok(/mdPauseHeldAuto: function/.test(content) && /mdHeldAutoCanceled/.test(content),
         `HELD: ${tree} - Pause while the countdown runs must turn auto-confirm off for this prompt`);
+    assert.ok(!/auto-confirm is off|Auto-confirm is off/.test(content),
+        `HELD: ${tree} - no explanatory copy when the countdown is off`);
     assert.ok(/PVI\.mdPaused \|\| PVI\.mdHeldAutoCanceled/.test(content),
         `HELD: ${tree} - a paused or pause-canceled prompt must never be auto-released`);
     assert.ok(/Auto-continue \(5 s\)/.test(tabText) && /runs only on the page/.test(tabText),

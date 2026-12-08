@@ -1944,9 +1944,7 @@
                     title: 'Scan complete — album images are waiting',
                     warning: 'They are held until you decide.',
                     countdown: autoOff
-                        ? (PVI.mdPaused
-                            ? 'Paused — auto-confirm is off. Choose Download or Skip.'
-                            : 'Auto-confirm is off after Pause. Choose Download or Skip.')
+                        ? ''
                         : (PVI.mdHeldDeadline
                             ? 'Downloads start automatically in ' + left + ' s. Click Skip to keep only the singles.'
                             : 'Auto-continue is paused while this tab is hidden.'),
