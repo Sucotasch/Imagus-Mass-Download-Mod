@@ -99,7 +99,7 @@ Details: `Docs/MASS_DOWNLOAD_ALGORITHM.md`, `Docs/MASS_DOWNLOAD_STRATEGY.md`.
 
 ## Historical bugs — do not reintroduce
 
-ReDoS in stop-word matching (escape keywords, try/catch); media-ext regex bugs (`_getMediaExt()` was removed — do not reintroduce; use `getUrlExtension`/`isExcludedType` with `MIME_TO_EXT`); `activeControllers` keyed by unique IDs; `releaseDownloadSlot` `_slotReleased` guard (watchdog + `onChanged` double-decrement); download watchdog (5 min); GET fallback not abortable/registered; HEAD success ignoring `scanInProgress`; monkey-patch not restored on cancel (`PVI._cleanupMonkeyPatch`); progress-tab innerHTML XSS (`escapeHtml()`); filename sanitization; `tabs.sendMessage` `{ frameId: 0 }`; `AbortError` mislabeled as canceled (split by `scanInProgress`); `clearAll` must call `handleStopScanning()` first; `onChanged` must filter through `downloadIdToTask`; unbounded blob GET fallback (Content-Length cap); upstream null-guards (`find()` `n`-null for detached elements, `rotate()`, `set()` `PVI.TRG`, `updateBadge` `.catch()`, `find()` length check, `grantUrls` `.map`).
+ReDoS in stop-word matching (escape keywords, try/catch); media-ext regex bugs (`_getMediaExt()` was removed — do not reintroduce; use `getUrlExtension`/`isExcludedType` with `MIME_TO_EXT`); `activeControllers` keyed by unique IDs; `releaseDownloadSlot` `_slotReleased` guard (watchdog + `onChanged` double-decrement); download watchdog (5 min); GET fallback not abortable/registered; HEAD success ignoring `scanInProgress`; monkey-patch not restored on cancel (`PVI._cleanupMonkeyPatch`); progress-tab innerHTML XSS (`escapeHtml()`); filename sanitization; `tabs.sendMessage` `{ frameId: 0 }`; `AbortError` mislabeled as canceled (split by `scanInProgress`); Clear All/Clear Completed touch only result data (rows, ledger, stats, snapshot) and never queues/session/pause/held — Cancel All must also cancel active tasks via `downloadIdToTask` after Clear All removed their rows; `onChanged` must filter through `downloadIdToTask`; unbounded blob GET fallback (Content-Length cap); upstream null-guards (`find()` `n`-null for detached elements, `rotate()`, `set()` `PVI.TRG`, `updateBadge` `.catch()`, `find()` length check, `grantUrls` `.map`).
 
 ## Docs
 
@@ -2053,3 +2053,62 @@ Details in `Docs/PLAN_R34_FALLBACK_PIXIV_CURRENT_2026-11-30.md`.
 
 
 
+
+## 2026-12-14 — issues #22/#23: album first item + Clear buttons are result-only
+
+**#22 (pixiv album modes).** A multi-page pixiv work is returned by the rule as an
+album; `visible` always rejected it and `current` compared the rewritten
+`ajax/illust/<id>` key with `/users/.../illustrations`, so every multi-page work
+was dropped whole. Live `users/212801/illustrations` measured 48 works (23
+single-page + 25 multi-page, 83 pages): old `visible` saved only 24 files; the
+fix saves all 48 visible works. The universal rule is now "reject = do not
+expand, never drop": `_mdAlbumModePlan` keeps only the first item of a rejected
+album. `current` also compares the rule's original link (`IMGS_album_href`), so
+an artwork page `/en/artworks/<id>` expands its own 8 pages while a listing still
+keeps one item per linked work. The mass walk may resolve a same-page link rule
+(hover still does not). Live proof: `users/212801` visible = 48 completed works;
+`artworks/88766386` current = 8/8 own pages (`p0..p7`, contiguous) plus visible
+recommendations' first items. Lock: `_mdAlbumModePlan` + same-gallery/API-link
+cases in `md-unit-smoke` ALBUM-MODE; `verify-album-mode`.
+
+**#23 (Clear All/Clear Completed froze the run).** `handleClearAll` called
+`handleStopScanning()` and then `resetMassDownloadSession()`, which left
+`scanInProgress=false` + `contentScanDone=false`; `mdSessionPhase()` answered
+`none`, so the source page sat forever on "Waiting for the background worker…".
+Those buttons are result-data actions only: they clear rows, outcome ledger,
+stats and the persisted snapshot, and never touch queues, pause, held albums,
+active downloads or the initiator. Clear Completed clears only completed rows /
+completed ledger entries and `downloadStats.downloaded`; Clear All clears all
+result rows/counters/ledger. The progress tab clears its rows/summary locally and
+polls the compact ledger again. Cancel All now also iterates
+`downloadIdToTask`, so active downloads still stop after Clear All removed their
+rows. A live matrix (16 cases: `clearAll`/`clearCompleted` × tail/scan/paused/
+held/done/cancel/failed, plus both clear orders and Clear→Cancel) passes; the
+snapshot after Clear All in a paused session has 0 rows/outcomes/stats but keeps
+the queues. Locks: `md-unit-smoke` CLEAR-SCOPE (executes both handlers, asserts
+queues/session/paused/held/initiator unchanged) and the same-tab matrix
+`.unlazy/issue23-matrix.mjs`.
+
+## 2026-12-15 — generic hover intent delay (hover-only)
+
+The experimental generic-hover resolver used to start `mdGenericPageText()` on
+the first `mouseover` and show the album as soon as the page fetch returned, while
+the normal hover path waited `hz.delay`. That bypass made cursor navigation across
+a gallery spend a page fetch per card and gave no click window. `genericHoverAlbum`
+now waits `hz.delay` before starting the fetch (and before showing a cached album);
+the timer/href are cleared by `m_over`/`reset` when the pointer leaves. The normal
+fallback still runs after that wait, so `hz.delay` is not paid twice.
+
+Mass download is deliberately untouched: the walk calls `genericScanAlbum()`, and
+`mdUnitSmoke` now locks that method against `_genericHoverTimer`/`cfg.hz.delay`.
+Native rule albums and wheel navigation inside a popup are also untouched; their
+opening path and `PVI.album()` had no change. Live generic probe with delay=400:
+fetch `start` moved from hover time to ~+439 ms (fetch 682 ms), confirming the
+intent delay; the former 120 ms cached path now uses the same deadline.
+
+Perceived close delay (fixed 2026-12-15): the pending branch of `m_over`
+returned before hiding the previously shown popup, so moving from a generic
+album to another generic candidate kept the old popup on screen for
+`hz.delay` + fetch. It now calls `PVI.reset()` immediately when the target
+anchor differs (a move inside the same card keeps it) and re-arms the pending
+generic timer that `reset()` cancelled. Locked in `md-unit-smoke`.

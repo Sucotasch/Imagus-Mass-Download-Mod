@@ -912,6 +912,7 @@ function handleStopScanning() {
     filterQueue = [];
     downloadQueue = [];
 
+    const canceledIds = new Set();
     for (let url in downloadProgress) {
         if (downloadProgress[url].status === 'downloading' && downloadProgress[url].downloadId) {
             const task = downloadProgress[url].task;
@@ -922,8 +923,19 @@ function handleStopScanning() {
                 if (chrome.runtime.lastError) { /* nothing to cancel */ }
             });
             updateDownloadProgress(url, 'canceled', 0, 'Download canceled', downloadProgress[url].downloadId, task);
+            canceledIds.add(downloadProgress[url].downloadId);
             releaseDownloadSlot(task);
         }
+    }
+    // Clear All may have removed the live rows while the downloads are still
+    // running: Cancel must still reach every task in the id map, not only rows.
+    for (const [id, task] of Array.from(downloadIdToTask)) {
+        if (canceledIds.has(id)) continue;
+        chrome.downloads.cancel(id, () => {
+            if (chrome.runtime.lastError) { /* nothing to cancel */ }
+        });
+        updateDownloadProgress(task.url, 'canceled', 0, 'Download canceled', id, task);
+        releaseDownloadSlot(task);
     }
 
     activeControllers.forEach(ctrl => ctrl.abort());
@@ -2388,21 +2400,29 @@ function releaseDownloadSlot(task) {
     setTimeout(checkAllQueuesEmpty, 100);
 }
 
+// Clear Completed / Clear All touch ONLY result data (rows, outcome ledger,
+// stats) and the persisted snapshot; the running session, queues, pause flag,
+// held albums and active downloads belong to Pause/Resume and Cancel.
 function handleClearCompleted() {
     for (let url in downloadProgress) {
         if (downloadProgress[url].status === 'completed') delete downloadProgress[url];
     }
+    mdOutcomeByUrl.forEach(function (status, url) {
+        if (status === 'completed') mdOutcomeByUrl.delete(url);
+    });
+    mdSessionOutcomes.completed = 0;
+    downloadStats.downloaded = 0;
+    mdFlushSession();
+    sendToProgressTab({ cmd: 'updateStats', stats: downloadStats });
 }
 
 function handleClearAll() {
-    handleStopScanning();                 // cancels in-flight downloads and tells the page
-    resetMassDownloadSession();           // sessionId++, queues, dedup, retry state, ledger
     downloadProgress = Object.create(null);
     downloadStats = { found: 0, prefiltered: 0, skipped: 0, downloaded: 0 };
-    downloadInitiatorTabId = null;
-    mdDropSessionSnapshot();
-    // items:{} is required: updateStatus without items does not clear the table.
-    sendToProgressTab({ cmd: "updateStatus", status: "", done: true, items: {}, stats: downloadStats });
+    MD_OUTCOME_KEYS.forEach(function (k) { mdSessionOutcomes[k] = 0; });
+    mdOutcomeByUrl.clear();
+    mdFlushSession();
+    sendToProgressTab({ cmd: 'updateStats', stats: downloadStats });
 }
 
 function handleRetryDownload(msg, sender) {

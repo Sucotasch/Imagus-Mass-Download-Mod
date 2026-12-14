@@ -996,18 +996,24 @@
     }
 
     function clearCompleted() {
-        chrome.runtime.sendMessage({ cmd: 'clearCompletedDownloads' }).catch(() => {});
         Object.keys(downloadItems).forEach(id => {
             if (downloadItems[id].status === 'completed') delete downloadItems[id];
         });
+        clearSessionSummary();
         updateDisplay();
+        chrome.runtime.sendMessage({ cmd: 'clearCompletedDownloads' })
+            .then(() => { mdPhaseTick(); })
+            .catch(() => {});
     }
 
     function clearAll() {
-        chrome.runtime.sendMessage({ cmd: 'clearAllDownloads' }).catch(() => {});
         downloadItems = {};
         clearStateLost();
+        clearSessionSummary();
         updateDisplay();
+        chrome.runtime.sendMessage({ cmd: 'clearAllDownloads' })
+            .then(() => { mdPhaseTick(); })
+            .catch(() => {});
     }
 
     function retryDownload(id) {

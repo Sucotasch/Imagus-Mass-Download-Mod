@@ -1348,8 +1348,10 @@ return { mdDnrRequestFor: mdDnrRequestFor, mdRuleIdForHost: mdRuleIdForHost, hos
             `D-7: ${tree} — page-controlled host names must not grow the breaker map without bound`);
         assert.ok(/mdBreakerReset\(\);/.test(cutFnFrom(core, 'resetMassDownloadSession')),
             `D-7: ${tree} — a new session must reset the breaker (Audit N-12 intent)`);
-        assert.ok(/resetMassDownloadSession\(\);/.test(cutFnFrom(core, 'handleClearAll')),
-            `D-7: ${tree} — Clear All must reset the breaker through the session owner`);
+        const clearAllFn = cutFnFrom(core, 'handleClearAll');
+        assert.ok(!/resetMassDownloadSession\(\)/.test(clearAllFn)
+            && !/handleStopScanning\(\)/.test(clearAllFn),
+            `CLEAR-SCOPE: ${tree} — Clear All must not stop or reset the session (Pause/Cancel own work)`);
     }
 
     // --- D-10: REVERTED 2026-09-12 (after the owner's review) ---------------
@@ -4036,37 +4038,88 @@ return { compile: mdCompileGrants, matches: mdGrantMatches, cache: () => mdGrant
     assert.ok(/httpStatus === 404 \|\| httpStatus === 410/.test(failed),
         `F-11: ${tree} — 404/410 must fail after candidate exhaustion`);
 
-    // F-07: Clear All delegates to the session owner and keeps map entries for
-    // late terminal deltas. Execute the real function with stubbed owners.
-    const clearWorld = new Function(`
-let sessionId = 1, filterQueue = [1], downloadQueue = [2];
-let downloadProgress = { old: {} };
-let downloadStats = { found: 9, prefiltered: 8, skipped: 7, downloaded: 6 };
+    // CLEAR-SCOPE: Clear Completed / Clear All are result-data actions only.
+    // Execute the real handlers with live queues/session stubs and assert that
+    // queues, pause, held albums, active work and the initiator stay untouched;
+    // rows, outcome ledger, stats and the snapshot are what change.
+    for (const clearTree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+        const clearCore = readNorm(clearTree, 'mass-download/service-core.js');
+        const clearWorld = new Function(`
+let sessionId = 7, scanInProgress = true, contentScanDone = false, userCanceled = false;
+let mdPaused = true, mdHeldPending = true, mdHeldReady = false;
+let filterQueue = [1], downloadQueue = [2];
+let activeFilters = 1, activeDownloads = 1, activeRefererRetries = 0;
+let downloadProgress = {
+    done: { url: 'done', status: 'completed' },
+    bad: { url: 'bad', status: 'failed' },
+    live: { url: 'live', status: 'downloading' }
+};
+let downloadStats = { found: 9, prefiltered: 8, skipped: 7, downloaded: 4 };
+const MD_OUTCOME_KEYS = ['completed', 'failed', 'skipped', 'canceled'];
+let mdSessionOutcomes = { completed: 1, failed: 1, skipped: 0, canceled: 2 };
+let mdOutcomeByUrl = new Map([['done', 'completed'], ['bad', 'failed'], ['old', 'canceled']]);
 let downloadInitiatorTabId = 4;
-const downloadIdToTask = new Map([[7, { url: 'x' }]]);
 const calls = [];
-function handleStopScanning() { calls.push('stop'); }
-function resetMassDownloadSession() {
-    sessionId++; filterQueue = []; downloadQueue = [];
-    calls.push('reset');
-}
-function mdDropSessionSnapshot() { calls.push('drop'); }
+function mdFlushSession() { calls.push('flush'); }
 function sendToProgressTab(m) { calls.push(m); }
-${cutFnFrom(core, 'handleClearAll')}
+function handleStopScanning() { calls.push('STOP'); throw new Error('must not stop'); }
+function resetMassDownloadSession() { calls.push('RESET'); throw new Error('must not reset'); }
+${cutFnFrom(clearCore, 'handleClearCompleted')}
+${cutFnFrom(clearCore, 'handleClearAll')}
 return {
-    run: handleClearAll,
-    state: () => ({ sessionId, filterQueue, downloadQueue, downloadProgress, downloadStats,
-        downloadInitiatorTabId, mapSize: downloadIdToTask.size, calls })
+    runCompleted: handleClearCompleted,
+    runAll: handleClearAll,
+    state: () => ({
+        sessionId, scanInProgress, contentScanDone, userCanceled, mdPaused,
+        mdHeldPending, mdHeldReady, filterQueue, downloadQueue,
+        activeFilters, activeDownloads, activeRefererRetries,
+        rows: Object.keys(downloadProgress), stats: downloadStats,
+        outcomes: Object.assign({}, mdSessionOutcomes),
+        ledger: Array.from(mdOutcomeByUrl.entries()),
+        initiator: downloadInitiatorTabId, calls
+    })
 };`)();
-    clearWorld.run();
-    const cleared = clearWorld.state();
-    assert.strictEqual(cleared.sessionId, 2, `F-07: ${tree} — Clear All must increment the session`);
-    assert.deepStrictEqual(cleared.filterQueue, [], `F-07: ${tree} — filter queue must empty`);
-    assert.deepStrictEqual(cleared.downloadQueue, [], `F-07: ${tree} — download queue must empty`);
-    assert.strictEqual(cleared.downloadStats.downloaded, 0, `F-07: ${tree} — stats must reset`);
-    assert.strictEqual(cleared.downloadInitiatorTabId, null, `F-07: ${tree} — initiator must clear`);
-    assert.strictEqual(cleared.mapSize, 1, `F-07: ${tree} — downloadIdToTask must retain ids for late deltas`);
-    assert.ok(cleared.calls.includes('reset'), `F-07: ${tree} — Clear All must call resetMassDownloadSession`);
+        clearWorld.runCompleted();
+        let st = clearWorld.state();
+        assert.deepStrictEqual(st.rows, ['bad', 'live'], `CLEAR-COMPLETED: ${clearTree} — only completed rows clear`);
+        assert.strictEqual(st.stats.downloaded, 0, `CLEAR-COMPLETED: ${clearTree} — downloaded transition counter clears`);
+        assert.strictEqual(st.stats.found, 9, `CLEAR-COMPLETED: ${clearTree} — scan counters stay`);
+        assert.strictEqual(st.outcomes.completed, 0, `CLEAR-COMPLETED: ${clearTree} — completed ledger bucket clears`);
+        assert.strictEqual(st.outcomes.failed, 1, `CLEAR-COMPLETED: ${clearTree} — failed bucket stays`);
+        assert.deepStrictEqual(st.ledger, [['bad', 'failed'], ['old', 'canceled']],
+            `CLEAR-COMPLETED: ${clearTree} — only completed outcomes leave the ledger`);
+        assert.strictEqual(st.sessionId, 7, `CLEAR-COMPLETED: ${clearTree} — session identity untouched`);
+        assert.strictEqual(st.scanInProgress, true, `CLEAR-COMPLETED: ${clearTree} — running session untouched`);
+        assert.strictEqual(st.mdPaused, true, `CLEAR-COMPLETED: ${clearTree} — pause untouched`);
+        assert.strictEqual(st.mdHeldPending, true, `CLEAR-COMPLETED: ${clearTree} — held albums untouched`);
+        assert.deepStrictEqual(st.filterQueue, [1], `CLEAR-COMPLETED: ${clearTree} — filter queue untouched`);
+        assert.deepStrictEqual(st.downloadQueue, [2], `CLEAR-COMPLETED: ${clearTree} — download queue untouched`);
+        assert.strictEqual(st.activeDownloads, 1, `CLEAR-COMPLETED: ${clearTree} — active work untouched`);
+        assert.ok(st.calls.includes('flush'), `CLEAR-COMPLETED: ${clearTree} — snapshot must be refreshed`);
+        assert.ok(st.calls.some(c => c && c.cmd === 'updateStats'), `CLEAR-COMPLETED: ${clearTree} — progress tab must get the cleared stats`);
+
+        clearWorld.runAll();
+        st = clearWorld.state();
+        assert.deepStrictEqual(st.rows, [], `CLEAR-ALL: ${clearTree} — all rows clear`);
+        assert.deepStrictEqual(st.stats, { found: 0, prefiltered: 0, skipped: 0, downloaded: 0 },
+            `CLEAR-ALL: ${clearTree} — stats reset`);
+        assert.deepStrictEqual(st.outcomes, { completed: 0, failed: 0, skipped: 0, canceled: 0 },
+            `CLEAR-ALL: ${clearTree} — outcome buckets reset`);
+        assert.deepStrictEqual(st.ledger, [], `CLEAR-ALL: ${clearTree} — outcome ledger clears`);
+        assert.strictEqual(st.sessionId, 7, `CLEAR-ALL: ${clearTree} — session identity untouched`);
+        assert.strictEqual(st.scanInProgress, true, `CLEAR-ALL: ${clearTree} — running session untouched`);
+        assert.strictEqual(st.contentScanDone, false, `CLEAR-ALL: ${clearTree} — scan phase untouched`);
+        assert.strictEqual(st.userCanceled, false, `CLEAR-ALL: ${clearTree} — cancel flag untouched`);
+        assert.strictEqual(st.mdPaused, true, `CLEAR-ALL: ${clearTree} — pause untouched`);
+        assert.strictEqual(st.mdHeldPending, true, `CLEAR-ALL: ${clearTree} — held albums untouched`);
+        assert.deepStrictEqual(st.filterQueue, [1], `CLEAR-ALL: ${clearTree} — filter queue untouched`);
+        assert.deepStrictEqual(st.downloadQueue, [2], `CLEAR-ALL: ${clearTree} — download queue untouched`);
+        assert.strictEqual(st.activeFilters, 1, `CLEAR-ALL: ${clearTree} — active filters untouched`);
+        assert.strictEqual(st.activeDownloads, 1, `CLEAR-ALL: ${clearTree} — active downloads untouched`);
+        assert.strictEqual(st.initiator, 4, `CLEAR-ALL: ${clearTree} — initiator tab untouched`);
+        assert.strictEqual(st.calls.filter(c => c === 'STOP' || c === 'RESET').length, 0,
+            `CLEAR-ALL: ${clearTree} — must not stop or reset the session`);
+    }
 
     // F-15: sorted insertion is stable for equal orders. Start empty so the
     // queue is sorted after every call (the production invariant).
@@ -4942,10 +4995,13 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
     const c = readNorm(tree, 'content/content.js');
     const sameGallery = (c.match(/\/\/ >>> ALBUM-MODE-SAME-GALLERY[\s\S]*?\/\/ <<< ALBUM-MODE-SAME-GALLERY/) || [''])[0];
     assert.ok(sameGallery, `ALBUM-MODE: ${tree} — the same-gallery block is missing`);
-    const allows = new Function(`
+    const albumFns = new Function(`
 ${sameGallery}
 ${cutVarFn(c, '_mdAlbumModeAllows')}
-return _mdAlbumModeAllows;`)();
+${cutVarFn(c, '_mdAlbumModePlan')}
+return { allows: _mdAlbumModeAllows, plan: _mdAlbumModePlan };`)();
+    const allows = albumFns.allows;
+    const plan = albumFns.plan;
     const page = 'https://e-hentai.org/g/1/abc/';
     assert.strictEqual(allows('visible', 'https://e-hentai.org/g/1/abc/', page), false,
         `ALBUM-MODE: ${tree} — Visible only expands no album`);
@@ -4966,6 +5022,27 @@ return _mdAlbumModeAllows;`)();
         `ALBUM-MODE: ${tree} — an unknown mode fails closed`);
     assert.strictEqual(allows('current', null, page), false,
         `ALBUM-MODE: ${tree} — a missing album url fails closed`);
+    // Pixiv rewrites the fetched URL to ajax/illust while the original link is
+    // the artwork page: current must match through the original link.
+    const pixArt = 'https://www.pixiv.net/en/artworks/88766386';
+    const pixList = 'https://www.pixiv.net/en/users/212801/illustrations';
+    assert.strictEqual(allows('current', 'https://www.pixiv.net/ajax/illust/88766386', pixArt, pixArt), true,
+        `ALBUM-MODE: ${tree} — Current gallery matches an API-rewritten rule via its original link`);
+    assert.strictEqual(allows('current', 'https://www.pixiv.net/ajax/illust/153006759', pixList, 'https://www.pixiv.net/en/artworks/153006759'), false,
+        `ALBUM-MODE: ${tree} — a Pixiv listing does not expand linked works`);
+    // Rejecting an album keeps its first item, never the whole list.
+    assert.deepStrictEqual(plan('visible', 'https://www.pixiv.net/ajax/illust/153006759', pixList, 'https://www.pixiv.net/en/artworks/153006759', 5),
+        { expand: false, count: 1 }, `ALBUM-MODE: ${tree} — Visible only keeps one item of a rejected album`);
+    assert.deepStrictEqual(plan('current', 'https://www.pixiv.net/ajax/illust/153006759', pixList, 'https://www.pixiv.net/en/artworks/153006759', 5),
+        { expand: false, count: 1 }, `ALBUM-MODE: ${tree} — Current on a listing keeps one item per work`);
+    assert.deepStrictEqual(plan('current', 'https://www.pixiv.net/ajax/illust/88766386', pixArt, pixArt, 5),
+        { expand: true, count: 5 }, `ALBUM-MODE: ${tree} — Current expands the open artwork`);
+    assert.deepStrictEqual(plan('all', 'https://www.pixiv.net/ajax/illust/153006759', pixList, '', 5),
+        { expand: true, count: 5 }, `ALBUM-MODE: ${tree} — All expands every album`);
+    assert.ok(/PVI\.downloadAllActive && rule\.res/.test(c),
+        `ALBUM-MODE: ${tree} — the mass walk must resolve a same-page album rule`);
+    assert.ok(/el\.IMGS_album_href/.test(c) && /albumPlan = _mdAlbumModePlan/.test(c),
+        `ALBUM-MODE: ${tree} — the album branch must plan the first item via the mode`);
 }
 console.log('md-unit-smoke: album expansion mode is wired end to end');
 
@@ -4991,6 +5068,14 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         `GENERIC: ${tree} — hover must be gated by the pref`);
     assert.ok(/genericScanAlbum: function[\s\S]{0,240}mdGenericAlbumsOn\(\)/.test(c),
         `GENERIC: ${tree} — the scan must be gated by the pref`);
+    const hoverAlbum = cutMethodFn(c, 'genericHoverAlbum');
+    assert.ok(/_genericHoverTimer/.test(hoverAlbum) && /cfg\.hz\.delay/.test(hoverAlbum),
+        `GENERIC-DELAY: ${tree} — hover must defer its page fetch by hz.delay`);
+    const scanAlbum = cutMethodFn(c, 'genericScanAlbum');
+    assert.ok(!/_genericHoverTimer/.test(scanAlbum) && !/cfg\.hz\.delay/.test(scanAlbum),
+        `GENERIC-DELAY: ${tree} — the mass scan must not inherit the hover intent delay`);
+    assert.ok(/prevTrg && PVI\.state >= 2 && prevAnchor !== nextAnchor[\s\S]{0,160}PVI\.reset\(\)[\s\S]{0,160}PVI\.genericHoverAlbum\(trg/.test(c),
+        `GENERIC-DELAY: ${tree} — a delayed generic hover closes the previously shown popup immediately`);
     assert.ok(/if \(!PVI\.genericScanAlbum \|\| !PVI\.genericScanAlbum\(el,/.test(c),
         `GENERIC: ${tree} — the walk must ask the generic resolver before find()`);
     assert.ok(/mdGenericStatusSuffix\(\)/.test(c),
@@ -5067,10 +5152,11 @@ console.log('md-unit-smoke: generic albums read inline JSON when the DOM has no 
 // (a real downloadMass handoff) keeps a deliberate 150 ms.
 for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
     const c = readNorm(tree, 'content/content.js');
-    const allow = c.indexOf('_mdAlbumModeAllows(PVI.mdAlbumMode');
-    assert.ok(allow >= 0, `PACE: ${tree} — the mode gate is missing`);
-    assert.ok(/processNextInQueue, 10\)/.test(c.slice(allow, allow + 900)),
-        `PACE: ${tree} — a skipped album must not pause the walk`);
+    const allowMatch = /_mdAlbumModePlan\(\s*PVI\.mdAlbumMode/.exec(c);
+    assert.ok(allowMatch, `PACE: ${tree} — the mode plan gate is missing`);
+    const allow = allowMatch.index;
+    assert.ok(/processNextInQueue, 10\)/.test(c.slice(allow, allow + 9000)),
+        `PACE: ${tree} — an album answer must not pause the walk`);
     assert.ok(!/processNextInQueue, 100\)/.test(c),
         `PACE: ${tree} — no fixed 100 ms walk pause on push/skip paths`);
     assert.strictEqual((c.match(/processNextInQueue, 150\)/g) || []).length, 1,

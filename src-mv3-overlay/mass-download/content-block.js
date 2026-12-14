@@ -279,17 +279,35 @@
         return true;
     };
     // <<< ALBUM-MODE-SAME-GALLERY
-    var _mdAlbumModeAllows = function (mode, albumUrl, pageUrl) {
+    var _mdAlbumModeAllows = function (mode, albumUrl, pageUrl, albumHref) {
         if (mode === 'all') return true;
         if (mode !== 'current') return false;
         try {
+            var page = new URL(String(pageUrl));
+            // A rule may rewrite the fetched URL to an API endpoint (pixiv:
+            // /artworks/<id> -> /ajax/illust/<id>). The link that started the
+            // chain still identifies the page's own gallery.
+            if (albumHref) {
+                try {
+                    if (_mdSameGallery(new URL(String(albumHref), String(pageUrl)), page)) return true;
+                } catch (_) { /* fall back to the album key */ }
+            }
             return _mdSameGallery(
                 new URL(String(albumUrl), String(pageUrl)),
-                new URL(String(pageUrl))
+                page
             );
         } catch (_) {
             return false;
         }
+    };
+    // "Do not expand" never means "drop the visible item": a rejected album
+    // still contributes its first item, only an allowed one contributes all.
+    var _mdAlbumModePlan = function (mode, albumUrl, pageUrl, albumHref, itemCount) {
+        var n = Math.max(1, Number(itemCount) || 1);
+        if (_mdAlbumModeAllows(mode, albumUrl, pageUrl, albumHref)) {
+            return { expand: true, count: n };
+        }
+        return { expand: false, count: 1 };
     };
 
     // A lazy album lists PAGE links, not files: e-hentai's live sieve returns
@@ -2532,22 +2550,16 @@
                     const albumList = albumId ? PVI.stack[albumId] : null;
                     if (Array.isArray(albumList) && albumList.length > 1) {
                         // The user's album-expansion mode is snapshotted at scan
-                        // start (downloadAll): visible skips albums, current only
-                        // the page's own gallery, all expands everything. Hover
-                        // albums and Gallery Save never pass through here.
-                        if (!_mdAlbumModeAllows(PVI.mdAlbumMode || 'current', albumId, location.href)) {
-                            // Rejecting an album does NO work, so the old 100 ms
-                            // pause here was pure latency paid by every
-                            // album-shaped element the mode skips — on a listing
-                            // that is each post twice (anchor + img), and it was
-                            // the measured "scan slows at ~half" (a fixed
-                            // ~2 x 100 ms per post at the tail of the walk).
-                            setTimeout(PVI.processNextInQueue, 10);
-                            return;
-                        }
+                        // start (downloadAll): visible/current keep only the
+                        // first (visible) item of a rejected album; current
+                        // expands the page's own gallery and all expands every
+                        // album. Hover albums and Gallery Save never pass here.
+                        const albumPlan = _mdAlbumModePlan(
+                            PVI.mdAlbumMode || 'current', albumId, location.href,
+                            el.IMGS_album_href || '', albumList.length - 1);
                         // diagnostics: an album answer costs a stack replay, not
                         // a resolve — worth counting separately from the walk.
-                        if (PVI.downloadAllDiag) PVI.downloadAllDiag.albums++;
+                        if (albumPlan.expand && PVI.downloadAllDiag) PVI.downloadAllDiag.albums++;
                         // Album images are HELD: the worker stores them, does not
                         // filter/download them until the user confirms (or the
                         // volume is below the option threshold). The album id is
@@ -2556,7 +2568,8 @@
                         if (!PVI.mdHeldAlbums) PVI.mdHeldAlbums = new Set();
                         PVI.mdHeldAlbums.add(heldAlbumId);
                         let albumLazy = 0;
-                        for (let ai = 1; ai < albumList.length; ai++) {
+                        const albumEnd = Math.min(albumList.length, 1 + albumPlan.count);
+                        for (let ai = 1; ai < albumEnd; ai++) {
                             const aItem = albumList[ai];
                             let aUrl = Array.isArray(aItem) ? aItem[0] : aItem;
                             let aCands = null;
@@ -3071,9 +3084,25 @@
                 var r = cfg.sieve[i];
                 if (r && r.link && r.link.test && r.link.test(u)) return false;
             }
+            // Hover-only intent delay: do not even start a page fetch while the
+            // pointer is just passing over a card. The mass scan uses
+            // genericScanAlbum()/mdGenericPageText() directly and stays fast.
+            var genericWait = Math.max(0, Number(cfg.hz.delay) || 0);
+            var scheduleGeneric = function (run) {
+                if (PVI._genericHoverTimer) clearTimeout(PVI._genericHoverTimer);
+                PVI._genericHoverHref = href;
+                PVI._genericHoverRestart = function () { scheduleGeneric(run); };
+                PVI._genericHoverTimer = setTimeout(function () {
+                    PVI._genericHoverTimer = null;
+                    PVI._genericHoverRestart = null;
+                    if (!sameAnchor()) { PVI._genericHoverHref = null; return; }
+                    PVI._genericHoverHref = null;
+                    run();
+                }, genericWait);
+            };
             if (PVI.stack[href]) {
-                setTimeout(function () {
-                    if (!sameAnchor()) return;
+                if (PVI._genericHoverHref === href && PVI._genericHoverTimer) return 'pending';
+                scheduleGeneric(function () {
                     var showTrg = PVI.TRG || trg;
                     showTrg.IMGS_album = href;
                     showTrg.IMGS_c_resolved = PVI.stack[href][1] && PVI.stack[href][1][0];
@@ -3083,26 +3112,28 @@
                     PVI.album("1");
                     PVI.show();
                     console.log('[generic-album]', { href: href, cached: true, items: PVI.stack[href].length - 1, idx: PVI.stack[href][0], img: String((PVI.IMG && (PVI.IMG.currentSrc || PVI.IMG.src)) || '').slice(0, 140) });
-                }, 120);
+                });
                 return 'pending';
             }
             PVI._genericPending = PVI._genericPending || {};
             if (PVI._genericPending[href]) return 'pending';
-            PVI._genericPending[href] = true;
-            var t0 = Date.now();
-            var fallback = function () {
-                if (!sameAnchor()) return;
-                try {
-                    var showTrg = PVI.TRG || trg;
-                    var s = PVI.find(showTrg, x, y);
-                    if (s === 1) return;
-                    if (s && s !== false) { PVI.TRG = showTrg; PVI.load(s); PVI.show(); }
-                    else PVI.reset();
-                } catch (e) { PVI.reset(); }
-            };
-            console.log('[generic-album]', { href: href, start: true });
-            mdGenericPageText(href)
-                .then(function (html) {
+            if (PVI._genericHoverHref === href && PVI._genericHoverTimer) return 'pending';
+            scheduleGeneric(function () {
+                PVI._genericPending[href] = true;
+                var t0 = Date.now();
+                var fallback = function () {
+                    if (!sameAnchor()) return;
+                    try {
+                        var showTrg = PVI.TRG || trg;
+                        var s = PVI.find(showTrg, x, y);
+                        if (s === 1) return;
+                        if (s && s !== false) { PVI.TRG = showTrg; PVI.load(s); PVI.show(); }
+                        else PVI.reset();
+                    } catch (e) { PVI.reset(); }
+                };
+                console.log('[generic-album]', { href: href, start: true });
+                mdGenericPageText(href)
+                    .then(function (html) {
                     delete PVI._genericPending[href];
                     if (!sameAnchor()) { console.log('[generic-album]', { href: href, stale: true, ms: Date.now() - t0 }); return; }
                     var album = genericAlbum(html, href);
@@ -3131,6 +3162,7 @@
                     console.log('[generic-album]', { href: href, error: String(e && e.message || e), ms: Date.now() - t0 });
                     fallback();
                 });
+            });
             return 'pending';
         },
         // <<< MASS-DOWNLOAD-METHODS
