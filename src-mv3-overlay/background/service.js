@@ -654,28 +654,43 @@ function mdPrefArray(prefs, storedPrefs, defaults, key) {
 
 
 // The default remote sieve (kuzn123/Imagus-Sieve-RuBoard) switched its YOUTUBE
-// rule to separate YouTube adaptive streams: the normal variant is audio-only
-// and the # variant is video-only. The player plays one variant at a time, so
-// the default hiRes selection is a silent video and TAB gives audio without
-// video. Keep the bundled muxed-format rule as a local override; local _ rules
-// survive remote updates (updateSieve merges them first), and disabling the
-// remote YOUTUBE rule makes the repair stable across later updates.
+// rule to separate YouTube adaptive streams: the normal variant is video-only
+// and the # variant is audio-only, so the default selection is silent and TAB
+// gives audio without video. Keep the bundled rule (ANDROID muxed 360p +
+// iframe embed) as a local override; local _ rules survive remote updates
+// (updateSieve merges them first), and disabling the remote YOUTUBE rule makes
+// the repair stable across later updates. Replace the stale _YOUTUBE copy from
+// the first repair, whose old WEB/decsig path broke when YouTube's player
+// moved to the ES6 base.js, while leaving a user's own _YOUTUBE alone.
 async function mdRepairYoutubeSieve(sieve) {
     if (!sieve || typeof sieve !== "object" || Array.isArray(sieve)) return null;
     const yt = sieve.YOUTUBE;
     if (!yt || typeof yt !== "object" || typeof yt.res !== "string") return null;
     if (!yt.res.includes("YouTube's made MP4 video with audio difficult to access")) return null;
-    if (sieve._YOUTUBE) return null;
     let local;
     try {
         local = await (await fetch("/data/sieve.json")).json();
     } catch (_) {
         return null;
     }
-    const oldRule = local && local["YOUTUBE-h-q-p"];
-    if (!oldRule || typeof oldRule !== "object") return null;
+    const bundledRule = local && local["YOUTUBE-h-q-p"];
+    if (!bundledRule || typeof bundledRule !== "object") return null;
+    const current = sieve._YOUTUBE;
+    const sameRule = current && typeof current === "object"
+        && current.link === bundledRule.link
+        && current.url === bundledRule.url
+        && current.res === bundledRule.res;
+    const staleRule = current && typeof current === "object"
+        && current.link === bundledRule.link
+        && current.url === bundledRule.url
+        && typeof current.res === "string"
+        && (current.res.includes("parseDecsig")
+            || current.res.includes("clientName: 'ANDROID'")
+            || current.res.includes("clientName: 'VISIONOS'"));
+    if (current && !sameRule && !staleRule) return null;
+    if (sameRule && yt.off === 1) return null;
     const repaired = {};
-    repaired._YOUTUBE = JSON.parse(JSON.stringify(oldRule));
+    repaired._YOUTUBE = JSON.parse(JSON.stringify(bundledRule));
     for (const key in sieve) {
         if (key === "_YOUTUBE") continue;
         repaired[key] = key === "YOUTUBE" ? Object.assign({}, sieve[key], { off: 1 }) : sieve[key];
