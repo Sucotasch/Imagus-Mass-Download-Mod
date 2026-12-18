@@ -2074,6 +2074,7 @@
         // "Scanned 320/674 in a flash, then blocks of 20 with long pauses" and
         // nothing in the log could separate a slow walk from a slow host.
         downloadAllDiag: null,
+        mdEventLog: [],
         downloadAllUniqueUrls: new Set(),
         downloadAllCoveredElements: new Set(),
         downloadAllSendResponse: null,
@@ -6050,6 +6051,13 @@
         },
 
 // >>> MASS-DOWNLOAD-METHODS
+        _mdLogEvent: function (kind, detail) {
+            try {
+                if (!PVI.mdEventLog) PVI.mdEventLog = [];
+                if (PVI.mdEventLog.length >= 60000) return;
+                PVI.mdEventLog.push([Date.now(), 'page', String(kind || 'event').slice(0, 48), String(detail == null ? '' : detail).replace(/\s+/g, ' ').slice(0, 160)]);
+            } catch (e) { /* diagnostics only */ }
+        },
         // --- Scan diagnostics (2026-09-13) ------------------------------------
         // Three content phases are timed (collect: the DOM query; prefilter:
         // visibility + stop-words + srcOnly probe; walk: the serial resolve
@@ -6096,6 +6104,7 @@
             d.groups = PVI.ambiguousUrlGroups ? PVI.ambiguousUrlGroups.length : 0;
             d.endPhase = endPhase || 'completed';
             d.totalMs = Date.now() - d.startedAt;
+            PVI._mdLogEvent('scan_diag_send', 'end=' + (endPhase || 'completed') + ' events=' + (PVI.mdEventLog ? PVI.mdEventLog.length : 0));
             // Delivery accounting of THIS page (Port.send / mdClassifySendError
             // in common/app.js): how many messages the page sent and how many
             // of them reached nothing at all. Only the page can know this — a
@@ -6108,7 +6117,7 @@
                 if (k.charAt(0) === '_' || typeof d[k] === 'function') continue;
                 payload[k] = d[k];
             }
-            Port.send({ cmd: 'scanDiagnostics', diag: payload });
+            Port.send({ cmd: 'scanDiagnostics', diag: payload, events: PVI.mdEventLog });
         },
         _updateDownloadAllStatus: function (progressText, opts) {
             // A fade armed by the PREVIOUS session must never dim/remove the
@@ -6343,6 +6352,7 @@
                 // hiding the page cancels it; returning restarts it. The worker
                 // never releases held albums on a background timer.
                 doc.addEventListener('visibilitychange', function () {
+                    if (PVI._mdLogEvent) PVI._mdLogEvent('visibility', doc.visibilityState);
                     if (doc.visibilityState !== 'hidden') return;
                     // Hidden page: the countdown is cancelled for good. The
                     // prompt remains paused until Resume/Cancel is pressed.
@@ -6796,6 +6806,7 @@
                     PVI._stopKeepAwake('Scanning canceled.');
                     return;
                 }
+                const chunkStarted = Date.now();
 
                 let chunkEnd = Math.min(index + chunkSize, elementsToFilter.length);
 
@@ -6809,6 +6820,7 @@
                 }
 
                 index += chunkSize;
+                PVI._mdLogEvent('prefilter_chunk', 'done=' + Math.min(index, elementsToFilter.length) + '/' + elementsToFilter.length + ' kept=' + filteredElements.length + ' ms=' + (Date.now() - chunkStarted));
 
                 // #18-1b (2026-11-29): the candidate count is gone. It was the
                 // same misleading number the reporter called out ("Found 224
@@ -6836,6 +6848,8 @@
                         PVI.downloadAllDiag.candidates = filteredElements.length;
                         // closes the prefilter segment: collect -> prefilter -> walk
                         PVI._mdDiagStamp('tPrefilterMs');
+                        PVI._mdLogEvent('prefilter_done', 'kept=' + filteredElements.length + '/' + elementsToFilter.length + ' ms=' + PVI.downloadAllDiag.tPrefilterMs);
+                        PVI._mdLogEvent('walk_start', 'queue=' + filteredElements.length);
                         PVI.downloadAllDiag._walkStart = Date.now();
                     }
 
@@ -6849,6 +6863,7 @@
                 }
             };
 
+            PVI._mdLogEvent('prefilter_start', 'elements=' + elementsToFilter.length);
             processChunk();
         },
 
@@ -6859,6 +6874,8 @@
             }
             PVI.downloadAllActive = true;
             PVI.mdPaused = false;
+            PVI.mdEventLog = [];
+            PVI._mdLogEvent('start', 'href=' + location.href);
             PVI.mdHeldAlbums = new Set();
             PVI.mdHeldReadySent = false;
             if (PVI.mdClearHeldPrompt) PVI.mdClearHeldPrompt();
@@ -6881,6 +6898,7 @@
             const allElements = Array.from(doc.querySelectorAll('a[href], img, video, [onclick], button, [role="button"]'));
             PVI.downloadAllDiag.elements = allElements.length;
             PVI._mdDiagStamp('tCollectMs');
+            PVI._mdLogEvent('collect', 'elements=' + allElements.length + ' ms=' + PVI.downloadAllDiag.tCollectMs);
 
             PVI.downloadAllTotal = allElements.length;
             PVI.downloadAllFound = 0;
@@ -6925,6 +6943,7 @@
                     // close) until it ends.
                     PVI.mdAlbumPhase = true;
                     PVI.downloadAllQueue = PVI.mdAlbumQueue;
+                    PVI._mdLogEvent('album_phase_start', 'items=' + PVI.mdAlbumTotal);
                     PVI.mdAlbumQueue = [];
                     PVI.mdAlbumTotal = PVI.downloadAllQueue.length;
                     if (PVI.downloadAllDiag) {
@@ -6939,6 +6958,7 @@
                 }
                 if (PVI.mdAlbumPhase) {
                     PVI.mdAlbumPhase = false;
+                    PVI._mdLogEvent('album_phase_end', 'ms=' + (PVI.downloadAllDiag && PVI.downloadAllDiag.tAlbumMs));
                     if (PVI.downloadAllDiag) {
                         PVI.downloadAllDiag.tAlbumMs = Date.now() - (PVI.downloadAllDiag._albumStart || Date.now());
                         delete PVI.downloadAllDiag._albumStart;
@@ -6975,6 +6995,7 @@
                             PVI.downloadAllDiag.tWalkMs = Date.now() - PVI.downloadAllDiag._walkStart;
                     }
 
+                    PVI._mdLogEvent('groups_send', 'groups=' + PVI.ambiguousUrlGroups.length);
                     Port.send({
                         cmd: 'resolveAndDownloadGroups',
                         groups: PVI.ambiguousUrlGroups,
@@ -6995,6 +7016,7 @@
                     if (PVI.downloadAllDiag) {
                         if (PVI.downloadAllDiag.tWalkMs == null)
                             PVI.downloadAllDiag.tWalkMs = Date.now() - PVI.downloadAllDiag._walkStart;
+                        PVI._mdLogEvent('walk_done', 'found=' + PVI.downloadAllFound + ' total=' + PVI.downloadAllTotal + ' filtered=' + PVI.downloadAllFiltered + ' unresolved=' + PVI.downloadAllUnresolved);
                         PVI._sendScanDiagnostics('no-groups');
                     }
                     PVI.downloadAllActive = false;
@@ -7031,6 +7053,8 @@
             const itemsScanned = PVI.mdAlbumPhase
                 ? PVI.mdAlbumTotal - itemsLeft
                 : PVI.downloadAllTotal - itemsLeft;
+            const itemLogStart = Date.now();
+            PVI._mdLogEvent('walk_item_start', 'n=' + (itemsScanned + 1) + '/' + (PVI.mdAlbumPhase ? PVI.mdAlbumTotal : PVI.downloadAllTotal) + ' tag=' + ((el && el.localName) || 'synthetic') + ' href=' + String((el && (el.href || el.src)) || ''));
 
             if (PVI.mdAlbumPhase) {
                 if (itemsScanned % 20 === 0) {
@@ -7071,6 +7095,8 @@
                 if (resolved) return;
                 resolved = true;
                 cleanup();
+                const _mdEndKind = result == null || result === false ? 'none' : (Array.isArray(result) ? 'array:' + result.length : 'url');
+                PVI._mdLogEvent('walk_item_end', 'n=' + (itemsScanned + 1) + ' ms=' + (Date.now() - itemLogStart) + ' result=' + _mdEndKind + (typeof result === 'string' ? ' url=' + result : ''));
 
                 if (!PVI.downloadAllActive) {
                     PVI._stopKeepAwake('Scanning canceled.');
@@ -7123,6 +7149,7 @@
                         const albumPlan = _mdAlbumModePlan(
                             PVI.mdAlbumMode || 'current', albumId, location.href,
                             el.IMGS_album_href || '', albumList.length - 1);
+                        PVI._mdLogEvent('album_found', 'n=' + (itemsScanned + 1) + ' items=' + albumList.length + ' expand=' + (albumPlan.expand ? 1 : 0) + ' count=' + albumPlan.count + ' album=' + String(albumId));
                         // diagnostics: an album answer costs a stack replay, not
                         // a resolve — worth counting separately from the walk.
                         if (albumPlan.expand && PVI.downloadAllDiag) PVI.downloadAllDiag.albums++;
@@ -7199,6 +7226,7 @@
                             if (aKey && !PVI.downloadAllUniqueUrls.has(aKey)) {
                                 PVI.downloadAllUniqueUrls.add(aKey);
                                 PVI.downloadAllFound++;
+                                PVI._mdLogEvent('send_download', 'url=' + aUrl + ' holdAlbum=1 album=' + heldAlbumId);
                                 Port.send({
                                     cmd: 'downloadMass',
                                     url: aUrl,
@@ -7251,6 +7279,7 @@
                             if (pKey && !PVI.downloadAllUniqueUrls.has(pKey)) {
                                 PVI.downloadAllUniqueUrls.add(pKey);
                                 PVI.downloadAllFound++;
+                                PVI._mdLogEvent('send_download', 'url=' + pUrl + ' candidates=' + pCands.length);
                                 // The other rendition is a real fallback: a '#'
                                 // original can need a login while the normal URL
                                 // works. The group path validated both; the
@@ -7294,6 +7323,7 @@
                             urls: result.map(u => _resolveUrl(u)),
                             referer: window.location.href
                         });
+                        PVI._mdLogEvent('group_queued', 'n=' + PVI.ambiguousUrlGroups.length + ' urls=' + result.length);
                         // A push, not a request: no reason to idle 100 ms.
                         setTimeout(PVI.processNextInQueue, 10);
                         return;
@@ -7318,6 +7348,7 @@
                     if (normKey && !PVI.downloadAllUniqueUrls.has(normKey)) {
                         PVI.downloadAllUniqueUrls.add(normKey);
                         PVI.downloadAllFound++;
+                        PVI._mdLogEvent('send_download', 'url=' + url + ' hd=' + (isHd ? 1 : 0));
                         // Stage 4b: a container element that resolves to a media
                         // item covers its nested <img>/<video> — same item.
                         if (el.localName !== 'img' && el.localName !== 'video' && el.querySelectorAll) {
@@ -7409,6 +7440,7 @@
                     timeout = setTimeout(() => {
                         if (resolved) return; // lost the race: load already answered
                         if (PVI.downloadAllDiag) PVI.downloadAllDiag.timeouts++;
+                        PVI._mdLogEvent('walk_timeout', 'n=' + (itemsScanned + 1) + ' ms=' + (((cfg.da && cfg.da.resolutionTimeout) || 8) * 1000) + ' href=' + String((el && (el.href || el.src)) || ''));
                         onResolved(null);
                     }, ((cfg.da && cfg.da.resolutionTimeout) || 8) * 1000);
                     // The walk's own answer, read from the element (the grid's
@@ -7428,6 +7460,7 @@
                 }
             } catch (err) {
                 console.error('Error during Mass Download scan:', err);
+                PVI._mdLogEvent('walk_error', String((err && err.message) || err));
                 onResolved(null);
             }
             };
@@ -7451,6 +7484,7 @@
             // groups were handed over — see processNextInQueue). NOT re-stamped
             // here: the worker's analysis time is not walk time, and stamping it
             // here is exactly how `walk=` came to include it (fixed 2026-09-21).
+            PVI._mdLogEvent('group_analysis_done', 'processed=' + (processedCount || 0));
             if (PVI.downloadAllDiag) {
                 PVI._sendScanDiagnostics('groups-analyzed');
             }
@@ -7472,6 +7506,8 @@
         _downloadWithReferer: async function (d) {
             if (!d || !d.url) return;
             const url = _resolveUrl(d.url);
+            const refStart = Date.now();
+            PVI._mdLogEvent('page_fetch_start', 'url=' + url + ' mode=' + (d.mode || 'include'));
             // Mirrors the SW's MAX_FALLBACK_SIZE: the page must not buffer a
             // whole video in tab memory just to measure it. Over the cap the
             // SW falls back to a browser-context download, which streams.
@@ -7540,9 +7576,11 @@
                 if (platform === 'firefox') msg.blob = blob;
                 else msg.objectUrl = URL.createObjectURL(blob);
                 clearTimeout(timeoutId);
+                PVI._mdLogEvent('page_fetch_ok', 'url=' + url + ' size=' + blob.size + ' ms=' + (Date.now() - refStart));
                 Port.send(msg);
             } catch (e) {
                 clearTimeout(timeoutId);
+                PVI._mdLogEvent('page_fetch_fail', 'url=' + url + ' ms=' + (Date.now() - refStart) + ' err=' + ((e && e.message) || e));
                 Port.send({
                     cmd: 'refererDownloadFailed',
                     url: url,

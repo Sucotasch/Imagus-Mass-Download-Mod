@@ -1361,7 +1361,7 @@ function handleMessage(message, sender, sendResponse) {
             {
                 const items = serializeAllProgress();
                 const da = cachedPrefs?.da || {};
-                sendResponse({
+                const payload = {
                     log: Object.values(items),
                     stats: downloadStats,
                     // Unfinished work at save time: every other number here counts
@@ -1372,9 +1372,9 @@ function handleMessage(message, sender, sendResponse) {
                     // (counters) — null when the session produced no diagnostics.
                     scanDiagnostics: mdScanDiagnosticsForLog(),
                     // 2026-09-21 (duplicate hunt): the UNCAPPED terminal ledger.
-                    // The item table below is capped at da.maxProgressRecords (the
-                    // 10:34 run shipped 100 of 296 rows), and the dropped rows are
-                    // exactly where the evidence for the ' (1)' duplicates lived.
+                    // The item table below is capped at da.maxProgressRecords, and
+                    // the dropped rows are exactly the ones that carried the
+                    // evidence for the ' (1)' duplicates.
                     outcomes: mdOutcomesForLog(),
                     version: chrome.runtime.getManifest().version,
                     sessionStart: sessionStartTime,
@@ -1393,6 +1393,13 @@ function handleMessage(message, sender, sendResponse) {
                         resolutionTimeout: da.resolutionTimeout != null ? da.resolutionTimeout : 8,
                         showProgressTab: da.showProgressTab !== false
                     }
+                };
+                mdEventSnapshot().then(function (events) {
+                    payload.events = events;
+                    sendResponse(payload);
+                }).catch(function () {
+                    payload.events = [];
+                    sendResponse(payload);
                 });
             }
             return true;

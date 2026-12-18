@@ -84,6 +84,7 @@ for (const tree of ["src-mv3-overlay", "src-mv3-overlay-firefox"]) {
 		};
 		sandbox.console = { info: (m) => sandbox.infoLog.push(m), warn() {} };
 		sandbox.mdWorkerLabel = () => "T";
+		sandbox.mdLogEvent = () => {};
 		sandbox.mdIsRestoredTask = () => opts.restored !== false;
 		sandbox.mdBasename = (p) => String(p || "").split(/[\\/]/).pop();
 		sandbox.mdWrittenIndexRefresh = async () => {

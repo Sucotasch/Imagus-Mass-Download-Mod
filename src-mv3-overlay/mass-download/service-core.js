@@ -39,6 +39,107 @@ var mdPageOrder = 0;
 // Last failed snapshot write, surfaced in the tab/log instead of lost silently.
 var mdSnapshotError = null;
 
+// --- Saved Log event timeline (real wall-clock timestamps) -----------------
+// Every operation is appended as [epochMs, source, kind, detail] and flushed
+// to chrome.storage.session in small chunks, so a worker death does not wipe
+// the log. Save Log merges chunks by timestamp and prints wall clock + offset.
+const MD_EVENT_PREFIX = 'mdEvChunk:';
+const MD_EVENT_CHUNK_MAX = 250;
+const MD_EVENT_DETAIL_MAX = 160;
+const MD_EVENT_FLUSH_MS = 150;
+const MD_EVENT_MAX_EVENTS = 60000;
+var mdEventBuf = [];
+var mdEventFlushTimer = null;
+var mdEventFlushChain = Promise.resolve();
+var mdEventEpoch = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+var mdEventChunkSeq = 0;
+
+function mdEventDetail(v) {
+    if (v === null || v === undefined) return '';
+    let s;
+    if (typeof v === 'string') s = v;
+    else { try { s = JSON.stringify(v); } catch (e) { s = String(v); } }
+    return s.replace(/\s+/g, ' ').slice(0, MD_EVENT_DETAIL_MAX);
+}
+
+function mdLogEvent(kind, detail, src) {
+    try {
+        mdEventBuf.push([Date.now(), src === 'page' ? 'page' : 'sw', String(kind || 'event').slice(0, 48), mdEventDetail(detail)]);
+        if (mdEventBuf.length >= MD_EVENT_CHUNK_MAX) mdEventFlush();
+        else if (!mdEventFlushTimer) mdEventFlushTimer = setTimeout(function () { mdEventFlushTimer = null; mdEventFlush(); }, MD_EVENT_FLUSH_MS);
+    } catch (e) { /* diagnostics only */ }
+}
+
+function mdLogEvents(raw) {
+    if (!Array.isArray(raw)) return;
+    for (let i = 0; i < raw.length; i++) {
+        const e = raw[i];
+        if (!Array.isArray(e) || e.length < 3) continue;
+        const t = Number(e[0]);
+        if (!isFinite(t)) continue;
+        mdEventBuf.push([t, e[1] === 'page' ? 'page' : 'sw', String(e[2] || 'event').slice(0, 48), mdEventDetail(e[3])]);
+        if (mdEventBuf.length >= MD_EVENT_CHUNK_MAX) mdEventFlush();
+    }
+    if (mdEventBuf.length && !mdEventFlushTimer) mdEventFlushTimer = setTimeout(function () { mdEventFlushTimer = null; mdEventFlush(); }, MD_EVENT_FLUSH_MS);
+}
+
+function mdEventFlush() {
+    if (mdEventFlushTimer) { clearTimeout(mdEventFlushTimer); mdEventFlushTimer = null; }
+    if (!mdEventBuf.length) return mdEventFlushChain;
+    const chunk = mdEventBuf.splice(0, mdEventBuf.length);
+    const key = MD_EVENT_PREFIX + mdEventEpoch + ':' + (++mdEventChunkSeq);
+    mdEventFlushChain = mdEventFlushChain.then(function () {
+        try { return chrome.storage.session.set({ [key]: chunk }).catch(function () {}); }
+        catch (e) { return undefined; }
+    }).catch(function () {});
+    return mdEventFlushChain;
+}
+
+function mdEventReset() {
+    mdEventBuf = [];
+    if (mdEventFlushTimer) { clearTimeout(mdEventFlushTimer); mdEventFlushTimer = null; }
+    mdEventEpoch = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+    mdEventChunkSeq = 0;
+    const keep = MD_EVENT_PREFIX + mdEventEpoch + ':';
+    mdEventFlushChain = mdEventFlushChain.then(function () {
+        try {
+            return chrome.storage.session.get(null).then(function (all) {
+                const keys = Object.keys(all || {}).filter(function (k) {
+                    return k.indexOf(MD_EVENT_PREFIX) === 0 && k.indexOf(keep) !== 0;
+                });
+                if (keys.length) return chrome.storage.session.remove(keys);
+            });
+        } catch (e) { return undefined; }
+    }).catch(function () {});
+}
+
+function mdEventSnapshot() {
+    return mdEventFlush().then(function () {
+        return new Promise(function (resolve) {
+            const finish = function (events) {
+                const flat = Array.isArray(events) ? events.slice() : [];
+                flat.sort(function (a, b) { return (Number(a[0]) || 0) - (Number(b[0]) || 0); });
+                if (flat.length > MD_EVENT_MAX_EVENTS) {
+                    const keepHead = 5000, keepTail = MD_EVENT_MAX_EVENTS - keepHead;
+                    const omitted = flat.length - keepHead - keepTail;
+                    const at = flat[keepHead] ? flat[keepHead][0] : Date.now();
+                    resolve(flat.slice(0, keepHead).concat([[at, 'sw', 'events_omitted', String(omitted) + ' events omitted (cap ' + MD_EVENT_MAX_EVENTS + ')']], flat.slice(flat.length - keepTail)));
+                } else resolve(flat);
+            };
+            try {
+                chrome.storage.session.get(null).then(function (all) {
+                    const flat = [];
+                    for (const k in (all || {})) {
+                        if (k.indexOf(MD_EVENT_PREFIX) !== 0 || !Array.isArray(all[k])) continue;
+                        for (const e of all[k]) if (Array.isArray(e) && e.length >= 3) flat.push(e);
+                    }
+                    finish(flat);
+                }).catch(function () { finish(mdEventBuf.slice()); });
+            } catch (e) { finish(mdEventBuf.slice()); }
+        });
+    });
+}
+
 function mdPendingSnapshot() {
     return {
         filtering: activeFilters,
@@ -491,6 +592,7 @@ function handleDownloadAll(msg, sender, sendResponse) {
 }
 
 function resetMassDownloadSession() {
+    mdEventReset();
     mdPaused = false;
     mdClearHeld();
     globalProcessedUrls.clear();
@@ -585,6 +687,8 @@ function handleOpenDownloadProgress(msg, sender) {
     downloadInitiatorTabId = sender.tab?.id;
     scanInProgress = true;
     contentScanDone = false;
+    mdLogEvent('session_open', 'tab=' + (sender.tab?.id != null ? sender.tab.id : '-') + ' url=' + String(sender.tab?.url || ''));
+    mdEventFlush();
     ensureSessionKeepalive();
     // FIX-7: the new session immediately supersedes any recoverable snapshot.
     mdFlushSession();
@@ -642,6 +746,7 @@ function handleDownloadMass(msg, sender) {
     // canceled by the filter guards. Only handleOpenDownloadProgress (session
     // start) and handleRetryDownload (explicit user action) may set it.
     ensureSessionKeepalive();
+    mdLogEvent('task_received', 'url=' + ensureAbsoluteUrl(msg && msg.url || '') + ' holdAlbum=' + (msg && msg.holdAlbum ? 1 : 0) + ' source=' + (msg && msg.holdAlbum ? 'album' : 'element'));
     // A lazy album page resolves to the rule's variant pair, so the page hands
     // us the preferred rendition AND the other one as a fallback: the normal
     // URL usually works while a '#' original may need a login. The group path
@@ -717,6 +822,7 @@ function handleResolveGroups(msg, sender) {
     // See handleDownloadMass: no session revive (Audit N-02).
     // An arriving group payload IS the answer to a resume request: the page is
     // alive and working, so stop the bounded wait (mdProbeInitiatorTab).
+    mdLogEvent('groups_received', 'groups=' + (msg && Array.isArray(msg.groups) ? msg.groups.length : 0));
     mdResumeAskedAt = 0;
     processUrlGroupsWithValidation(msg.groups, msg.referer, sender);
 }
@@ -760,6 +866,7 @@ function handleUpdateStatus(msg) {
         // Diagnostics: from here on the page has nothing on screen, while the
         // queues may still hold hundreds of items (see scanTailMs).
         if (mdScanPhases.scanDone == null) mdScanPhases.scanDone = Date.now();
+        mdLogEvent('content_scan_done', 'status=' + mdLastWalkStatus);
         // A worker that took over from a dead one may have missed the page's
         // `heldReady` (it is sent once). The closing `done` is the same fact:
         // the album set is final, decide now.
@@ -788,6 +895,9 @@ function handleScanDiagnostics(msg) {
     // nobody (see mdRecordSendStats). 0 here is the answer "the channel was
     // fine — the loss happened elsewhere".
     mdRecordSendStats(d.sendStats);
+    mdLogEvents(msg.events);
+    mdLogEvent('scan_diag', 'end=' + (content.endPhase || '-') + ' elements=' + (content.elements != null ? content.elements : '-') + ' prefiltered=' + (content.prefiltered != null ? content.prefiltered : '-') + ' candidates=' + (content.candidates != null ? content.candidates : '-') + ' timeouts=' + (content.timeouts != null ? content.timeouts : '-'));
+    mdEventFlush();
     sendToProgressTab({ cmd: 'updateScanDiagnostics', diagnostics: mdScanDiagnostics });
     if (scanInProgress) mdSchedulePersist();
 }
@@ -819,6 +929,7 @@ function handleSetPaused(msg) {
         return;
     }
     mdPaused = paused;
+    mdLogEvent(paused ? 'session_pause' : 'session_resume', 'paused=' + paused);
     // Resume the worker queues BEFORE the page message: a transport failure
     // (tab gone, no content port) must not leave the queue parked after the
     // paused flag was cleared. On pause this is a no-op (both functions return).
@@ -848,6 +959,7 @@ function handleHeldDeadline(msg) {
 }
 
 function releaseHeldAlbums() {
+    mdLogEvent('held_release', 'items=' + mdHeldItems.length);
     if (!mdHeldItems.length) {
         mdClearHeld();
         mdSchedulePersist();
@@ -867,6 +979,7 @@ function releaseHeldAlbums() {
 }
 
 function discardHeldAlbums() {
+    mdLogEvent('held_discard', 'items=' + mdHeldItems.length);
     mdClearHeld();
     mdSchedulePersist();
     sendToProgressTab({ cmd: 'updateStats', stats: downloadStats });
@@ -883,6 +996,7 @@ function handleHeldReady() {
     }
     mdHeldReady = true;
     const min = Number(cachedPrefs.da?.albumConfirmMin) || 0;
+    mdLogEvent('held_ready', 'items=' + mdHeldItems.length + ' min=' + min);
     // 0 = confirmations off: always release. Small volumes release without a
     // question; only a big held volume asks (the UI owns the 5s visible timer).
     if (min === 0 || mdHeldItems.length <= min) {
@@ -894,6 +1008,8 @@ function handleHeldReady() {
 }
 
 function handleStopScanning() {
+    mdLogEvent('session_stop', 'queued=' + (filterQueue.length + downloadQueue.length) + ' activeFilters=' + activeFilters + ' activeDownloads=' + activeDownloads + ' retries=' + activeRefererRetries);
+    mdEventFlush();
     mdPaused = false;
     mdClearHeld();
     // FIRST, before the async snapshot drop below can be cut off: the fact that the
@@ -1014,6 +1130,7 @@ function mdErrorText(e) {
 }
 
 function mdWriteGenerationEnd(reason) {
+    mdLogEvent('worker_end', 'reason=' + String(reason || 'abrupt'));
     try {
         const rec = {
             at: Date.now(),
@@ -1086,6 +1203,8 @@ function mdRecordWorkerStart() {
             // new generation's own end is unknown until it ends.
             workerStartEnds = mdNextGenerationEnds(prev, prevEnds, prevReason);
             const gen = workerStarts.length;
+            mdLogEvent('worker_start', 'gen=' + gen + ' prev=' + (prevStart ? new Date(prevStart).toISOString() : '-') + ' prevEnd=' + (prevReason || '?'));
+            mdEventFlush();
             // The distance to the next start is the lifetime ONLY while events keep
             // arriving; a dead worker waits for the next event, so this is an upper
             // bound. `ended:` is what tells the causes apart.
@@ -1508,6 +1627,7 @@ function mdNoWorkInFlight() {
 // them. activeDownloads is untouched: live downloads still finish and release
 // their slots normally.
 function mdConcludeAbandonedScan(reasonText) {
+    mdLogEvent('scan_abandoned', String(reasonText || 'initiator page gone'));
     console.warn(mdWorkerLabel() + ': ' + (reasonText
         || 'the scanned page is gone (closed or navigated) and nothing is in flight')
         + ' — concluding the scan so the session can end');
@@ -1559,6 +1679,7 @@ function mdProbeInitiatorTab() {
 // file we already have.
 function mdAskInitiatorToResume() {
     if (downloadInitiatorTabId == null || contentScanDone) return;
+    mdLogEvent('resume_ask', 'tab=' + downloadInitiatorTabId);
     mdResumeAskedAt = Date.now();
     try {
         mdSendToContent(downloadInitiatorTabId, { cmd: 'resumeGroupAnalysis' })
@@ -1832,6 +1953,7 @@ function mdFlushSession() {
 // record. That is what keeps a re-queue from ever writing a '(1)' copy.
 function mdRequeueRestoredTask(task) {
     if (!task || !scanInProgress || userCanceled) return false;
+    mdLogEvent('requeue_lost', 'url=' + task.url);
     const again = mdTaskFromSnapshot(mdSnapshotTask(task));
     if (!again) return false;
     again._restored = true;
@@ -2149,6 +2271,8 @@ function mdApplySnapshot(snap) {
         truncated: truncated
     };
 
+    mdLogEvent('session_recovered', 'rows=' + restoredRows + ' requeued=' + requeue.length + ' deduped=' + dedupedRows + ' adopted=' + adopt.length + ' droppedVolatile=' + droppedVolatile + ' sessionStart=' + (snap.sessionStart || '-') + ' activeGapMs=' + (mdRecoveredInfo && mdRecoveredInfo.activeGapMs != null ? mdRecoveredInfo.activeGapMs : '-'));
+    mdEventFlush();
     ensureSessionKeepalive();
     mdSnapshotError = null;
     mdPaused = snap.paused === true;
@@ -2212,6 +2336,8 @@ function mdApplySnapshot(snap) {
 // zeroing here would drive the counter negative and break the concurrency cap
 // (the N-19 correction).
 function mdAbortRecovery(err) {
+    mdLogEvent('recover_abort', String(err && err.message || err || 'unknown'));
+    mdEventFlush();
     console.warn(mdWorkerLabel() + ': session recovery failed — rows left as visible failures', err);
     scanInProgress = false;
     contentScanDone = true;
@@ -2237,6 +2363,7 @@ function mdRestoreSession() {
     p.then(function (r) {
         const snap = r && r[MD_SNAPSHOT_KEY];
         if (!snap || snap.v !== MD_SNAPSHOT_VERSION) return;
+        mdLogEvent('restore_snapshot', 'workerStart=' + snap.workerStart + ' sessionStart=' + snap.sessionStart + ' scan=' + (snap.scanInProgress ? 1 : 0) + ' paused=' + (snap.paused ? 1 : 0));
         // Only an interrupted, still-running session is worth resuming; a
         // finished or canceled one has nothing left to do. Dropping it is safe
         // only while no other session owns the key.
@@ -2300,6 +2427,7 @@ if (chrome.runtime.onSuspend) {
         // GEN-2: this is the one chance to say WHY this generation is ending, and
         // the moment to say it — a saved log cannot read a worker console.
         mdWriteGenerationEnd('suspend');
+        mdEventFlush();
         mdFlushSession();
         console.info(mdWorkerLabel() + ': worker suspending now (lived '
             + Math.round((Date.now() - workerStartMs) / 1000) + 's) — session snapshot written for recovery');
@@ -2427,6 +2555,7 @@ function handleClearAll() {
 
 function handleRetryDownload(msg, sender) {
     if (msg.url) {
+        mdLogEvent('retry_download', 'url=' + ensureAbsoluteUrl(msg.url));
         if (!scanInProgress) scanInProgress = true;
         // Audit N-21: a retry is explicit user activity — clear the cancel
         // flags so a natural "all downloads completed" can still be announced
@@ -2446,6 +2575,7 @@ function handleRetryDownload(msg, sender) {
 }
 
 function handleRefererDownloadReady(msg, sender) {
+    mdLogEvent('referer_ready', 'url=' + ensureAbsoluteUrl(msg && msg.url || '') + ' size=' + (msg && msg.size || 0) + ' type=' + (msg && msg.contentType || ''));
     // BT-07: normalize ONCE and use that everywhere. The retry Set is keyed by
     // the absolute task.url (triggerRefererDownload stores task.url), and every
     // progress row must land under the same key the download phase / onChanged
@@ -2535,6 +2665,7 @@ function handleRefererDownloadReady(msg, sender) {
 // stays tracked in downloadIdToTask/onChanged, and can never navigate the
 // scanning tab (unlike an anchor click).
 async function handleRefererDownloadFailed(msg) {
+    mdLogEvent('referer_failed', 'url=' + ensureAbsoluteUrl(msg && msg.url || '') + ' mode=' + (msg && msg.mode || 'include') + ' err=' + (msg && msg.error || ''));
     // BT-07: normalize once, up front — see handleRefererDownloadReady. The
     // retry Set and the progress rows must use the same absolute key.
     const url = ensureAbsoluteUrl(msg && msg.url ? msg.url : '');
@@ -2728,6 +2859,8 @@ function checkAllQueuesEmpty() {
             // Diagnostics: the session is really finished (not merely between
             // chunks) — this is the only point where the spans may be closed.
             if (mdScanPhases.drained == null) mdScanPhases.drained = Date.now();
+            mdLogEvent('session_drained', 'completed=' + mdSessionOutcomes.completed + ' failed=' + mdSessionOutcomes.failed + ' skipped=' + mdSessionOutcomes.skipped + ' canceled=' + mdSessionOutcomes.canceled);
+            mdEventFlush();
             scanInProgress = false;
             clearSessionKeepalive();
             // FIX-7: a drained session has nothing to resume — drop the snapshot.
@@ -2896,6 +3029,12 @@ function updateDownloadProgress(url, status, progress, error, downloadId, task) 
         (status === 'skipped' || status === 'failed' || status === 'canceled' || status === 'completed')) {
         const derived = deriveFilename(url, task.contentType);
         if (derived) task.filename = derived;
+    }
+    const _prevRow = downloadProgress[url];
+    const _prevStatus = _prevRow ? _prevRow.status : null;
+    const _prevPct = _prevRow ? (Number(_prevRow.progress) || 0) : -1;
+    if (status !== _prevStatus || (status === 'downloading' && progress >= _prevPct + 25)) {
+        mdLogEvent('row_' + status, 'url=' + url + (progress ? ' p=' + progress : '') + (error ? ' err=' + error : '') + (downloadId != null ? ' id=' + downloadId : ''));
     }
     sendToProgressTab({
         cmd: 'updateDownloadStatus',
@@ -3096,6 +3235,8 @@ async function mdTryOffscreenDownload(task) {
         // else (the 2026-09-11 FF log proves the gate is absolute otherwise).
         if (!mdDnrRuleActiveFor(task.url, task.referer)) return false;
         task._offscreenTried = true; // set BEFORE the attempt: no retry loops
+        const offscreenStart = Date.now();
+        mdLogEvent('offscreen_start', 'url=' + task.url + ' order=' + task._order);
         updateDownloadProgress(task.url, 'pending', 0, 'Retrying via offscreen fetch', null, task);
 
         // Every failed tier attempt must leave a trace in _attempts: the
@@ -3110,6 +3251,7 @@ async function mdTryOffscreenDownload(task) {
                     filterMethod: 'OFFSCREEN',
                     httpStatus: Number(status) || task.httpStatus || 0
                 }), text);
+            mdLogEvent('offscreen_fail', 'url=' + task.url + ' ms=' + (Date.now() - offscreenStart) + ' err=' + text);
             updateDownloadProgress(task.url, 'failed', 0, text, null, task);
             return false;
         };
@@ -3162,6 +3304,7 @@ async function mdTryOffscreenDownload(task) {
         // advanceToNextCandidate). The URL stays the ORIGINAL CDN url so the
         // filename derivation in processDownloadQueue keeps working; only the
         // download target is swapped for the object URL.
+        mdLogEvent('offscreen_ok', 'url=' + task.url + ' ms=' + (Date.now() - offscreenStart) + ' type=' + type + ' size=' + size);
         const newTask = {
             url: task.url,
             referer: task.referer || '',
@@ -3275,6 +3418,7 @@ async function mdSaveViaOffscreen(msg) {
 // URL (Chrome: objectUrl created in content; Firefox: Blob materialized here).
 function triggerRefererDownload(task) {
     if (!task || task._session !== sessionId || !scanInProgress || userCanceled) return Promise.resolve();
+    mdLogEvent('referer_start', 'url=' + task.url + ' order=' + task._order + ' status=' + (task.httpStatus || 0));
     if (!downloadInitiatorTabId) {
         updateDownloadProgress(task.url, 'failed', 0, 'Referer retry unavailable (no initiator tab)', null, task);
         return Promise.resolve();
@@ -3311,6 +3455,7 @@ function triggerRefererDownload(task) {
     let host = '';
     try { host = new URL(task.url).host; } catch (e) { host = ''; }
     if (host && refererHostModes[host] === 'browser') {
+        mdLogEvent('referer_pinned', 'url=' + task.url + ' host=' + host);
         // Fix B (2026-09-09 live test): a 404 that reached this branch is a
         // filter-phase verdict — the cookieless SW fetch actually REACHED the
         // server (404 is its answer, not a CORS guess), so the browser
@@ -3352,6 +3497,7 @@ function triggerRefererDownload(task) {
     // P-1: 'omit' learned this session → cookieless probe (ACAO:'*' hosts
     // reject credentialed fetches before the request even leaves the page).
     const mode = host && refererHostModes[host] === 'omit' ? 'omit' : 'include';
+    mdLogEvent('referer_page', 'url=' + task.url + ' mode=' + mode);
     updateDownloadProgress(task.url, 'pending', 0,
         mode === 'omit' ? 'Retrying via page context (no cookies)' : 'Retrying via page context', null, task);
     const retryUrl = task.url;
@@ -3384,6 +3530,7 @@ function triggerRefererDownload(task) {
         activeRefererRetries = Math.max(0, activeRefererRetries - 1);
         const entry = downloadProgress[retryUrl];
         if (entry && entry.status === 'pending') {
+            mdLogEvent('referer_timeout', 'url=' + retryUrl + ' ms=30000');
             updateDownloadProgress(retryUrl, 'failed', 0, 'Referer retry timed out', null, entry.task);
         }
     }, 30000);
@@ -3403,6 +3550,7 @@ function triggerRefererDownload(task) {
         refererRetryUrls.delete(retryUrl);
         if (startedSession !== sessionId) return;
         activeRefererRetries = Math.max(0, activeRefererRetries - 1);
+        mdLogEvent('referer_unavailable', 'url=' + task.url);
         updateDownloadProgress(task.url, 'failed', 0, 'Referer retry unavailable', null, task);
     });
     return Promise.resolve();
@@ -3487,6 +3635,7 @@ async function processFilterQueue() {
         activeFilters++;
         updateDownloadProgress(task.url, 'scanning', 0, null, null, task);
         const filterStart = Date.now();
+        mdLogEvent('filter_start', 'url=' + task.url + ' order=' + task._order + ' source=' + (task.source || ''));
 
         // Audit N-01: explicit null-checks instead of `||` so that VALID
         // falsy user settings survive — minImageSize=0 / minVideoSize=0 mean
@@ -3549,6 +3698,7 @@ async function processFilterQueue() {
 
             const contentType = response.headers.get('Content-Type') || '';
             const contentLength = parseContentLength(response.headers);
+            mdLogEvent('filter_head', 'url=' + task.url + ' status=' + response.status + ' type=' + contentType + ' size=' + (contentLength == null ? '-' : contentLength) + ' ms=' + (Date.now() - filterStart));
 
             if (!response.ok || contentLength == null || contentType.startsWith('text/html')) {
                 task.httpStatus = response.status;
@@ -3585,6 +3735,7 @@ async function processFilterQueue() {
                         updateDownloadProgress(task.url, 'canceled', 0, 'Canceled', null, task);
                         continue;
                     }
+                    mdLogEvent('filter_pass', 'url=' + task.url + ' via=HEAD type=' + contentType + ' size=' + size + ' ms=' + (Date.now() - filterStart));
                     mdInsertDownload(task);
                     processDownloadQueue();
                 } else {
@@ -3597,6 +3748,7 @@ async function processFilterQueue() {
             clearTimeout(timeoutId);
             activeControllers.delete(task._id);
             mdInflightEnd(inflightId);
+            mdLogEvent('filter_head_fail', 'url=' + task.url + ' ms=' + (Date.now() - filterStart) + ' err=' + (error && error.message || error));
             if (task._session !== sessionId) continue;
             if (!scanInProgress) continue;
 
@@ -3629,6 +3781,7 @@ async function processFilterQueue() {
                 }
                 if (!scanInProgress) continue;
                 if (task._session !== sessionId) continue;
+                mdLogEvent('filter_get', 'url=' + task.url + ' status=' + response.status + ' type=' + (response.headers.get('Content-Type') || '') + ' ms=' + (Date.now() - filterStart));
                 if (!response.ok) {
                     // PERF-2: an error page is never read — release its body.
                     try { if (response.body) response.body.cancel().catch(() => {}); } catch (_) { /* best-effort */ }
@@ -3711,6 +3864,7 @@ async function processFilterQueue() {
                                     // not a skip.
                                     updateDownloadProgress(task.url, 'canceled', 0, 'Canceled', null, task);
                                 } else {
+                                    mdLogEvent('filter_pass', 'url=' + task.url + ' via=GET type=' + type + ' size=' + size + ' ms=' + (Date.now() - filterStart));
                                     mdInsertDownload(task);
                                     processDownloadQueue();
                                 }
@@ -3724,11 +3878,13 @@ async function processFilterQueue() {
                 }
             } catch (getError) {
                 if (task._session !== sessionId) continue;
+                mdLogEvent('filter_fail', 'url=' + task.url + ' ms=' + (Date.now() - filterStart) + ' err=' + (getError && getError.message || getError));
                 if (!scanInProgress) {
                     updateDownloadProgress(task.url, 'canceled', 0, 'Canceled by user', null, task);
                     return;
                 }
                 if (getError.name === 'AbortError') {
+                    mdLogEvent('filter_timeout', 'url=' + task.url + ' ms=' + (Date.now() - filterStart));
                     task.filterTimeMs = Date.now() - filterStart;
                     task.filterMethod = 'GET';
                     if (!requeueNextCandidateForFilter(task)) {
@@ -3767,6 +3923,7 @@ function armStallWatchdog(task, downloadId) {
     if (task._stallTimer) clearTimeout(task._stallTimer);
     task._stallTimer = setTimeout(function () {
         task._stallTimer = null;
+        mdLogEvent('download_stalled', 'url=' + task.url + ' id=' + downloadId + ' ms=' + (Date.now() - (task._logStart || Date.now())));
         updateDownloadProgress(task.url, 'failed', 0, 'No data from server (stalled)', downloadId, task);
         chrome.downloads.cancel(downloadId, function () {
             if (chrome.runtime.lastError) { /* already finished */ }
@@ -3799,6 +3956,7 @@ function mdHardTimeout(task, downloadId) {
         chrome.downloads.cancel(downloadId, function () {
             if (chrome.runtime.lastError) { /* already finished/erased */ }
         });
+        mdLogEvent('download_timeout', 'url=' + task.url + ' id=' + downloadId + ' ms=' + (Date.now() - (task._logStart || Date.now())));
         updateDownloadProgress(task.url, 'failed', 0, 'Download timed out', downloadId, task);
         releaseDownloadSlot(task);
     });
@@ -4099,6 +4257,7 @@ function mdWrittenIndexNote(url, id, filename, fileSize, mime) {
 }
 
 function mdAdoptIfAlreadyDownloaded(task) {
+    mdLogEvent('history_check', 'url=' + task.url);
     let retry = false;
     const finish = () => {
         delete task._historyPending;
@@ -4126,6 +4285,7 @@ function mdAdoptIfAlreadyDownloaded(task) {
                 // through to the normal download path.
                 const waits = task._historyWaits || 0;
                 if (waits < MD_HISTORY_WAIT_TRIES) {
+                    mdLogEvent('history_wait', 'url=' + task.url + ' try=' + (waits + 1));
                     task._historyWaits = waits + 1;
                     task._historyChecked = true;    // 'park': the drain loop stops here
                     task._historyPending = true;
@@ -4144,6 +4304,7 @@ function mdAdoptIfAlreadyDownloaded(task) {
                 // download — and the name Chrome holds is the one on disk.
                 task._historyAdopted = true;
                 task._recordedName = found.name || mdBasename(found.filename);
+                mdLogEvent('history_adopt', 'url=' + task.url + ' id=' + (found.id != null ? found.id : '-'));
                 const queued = downloadQueue.indexOf(task);
                 if (queued >= 0) downloadQueue.splice(queued, 1);
                 // updateDownloadProgress is the single funnel: it moves the row AND
@@ -4214,6 +4375,7 @@ async function mdAdoptRestoredBeforeFilter(task) {
     // Save Log must not distinguish them by accident).
     task._historyAdopted = true;
     task._recordedName = found.name || mdBasename(found.filename);
+    mdLogEvent('history_adopt_prefilter', 'url=' + task.url + ' id=' + (found.id != null ? found.id : '-'));
     // updateDownloadProgress is the single funnel: the row AND the outcome ledger.
     updateDownloadProgress(task.url, 'completed', 100, null, found.id != null ? found.id : null, task);
     downloadStats.downloaded++;
@@ -4465,6 +4627,8 @@ function processDownloadQueue() {
         // stub. Cheap idempotent re-ensure right before the call.
         if (!(task._blob || task._objectUrl)) mdSwallow(mdDnrEnsureForTask(task));
 
+        task._logStart = Date.now();
+        mdLogEvent('download_start', 'url=' + task.url + ' order=' + task._order + ' file=' + (dlFilename || '') + ' via=' + (task.filterMethod || '-'));
         chrome.downloads.download({
             url: dlUrl,
             filename: dlFilename || undefined,
@@ -4473,10 +4637,12 @@ function processDownloadQueue() {
             if (chrome.runtime.lastError) {
                 // F-17: the browser refused to start it (the instant-refusal shape).
                 mdDlNoteFailure();
+                mdLogEvent('download_refused', 'url=' + task.url + ' ms=' + (Date.now() - (task._logStart || Date.now())) + ' err=' + chrome.runtime.lastError.message);
                 updateDownloadProgress(task.url, 'failed', 0, chrome.runtime.lastError.message, null, task);
                 releaseDownloadSlot(task);
             } else {
                 task._downloadId = downloadId;
+                mdLogEvent('download_begin', 'url=' + task.url + ' id=' + downloadId + ' ms=' + (Date.now() - (task._logStart || Date.now())));
                 // A new attempt starts a new hard-net budget; a retry after
                 // cancel must not inherit the previous attempt's spent time.
                 task._hardStartedAt = Date.now();
@@ -4681,6 +4847,7 @@ function advanceToNextCandidate(task, reason) {
     // must be caught by later filter entries (same rule as fileKey above).
     const advHash = mediaHashKey(next.url);
     if (advHash) globalProcessedMediaHashes.add(advHash);
+    mdLogEvent('candidate_advance', 'from=' + oldUrl + ' to=' + next.url + ' reason=' + (reason || ''));
     updateDownloadProgress(next.url, 'pending', 0, 'Trying alternate URL...', null, newTask);
     mdInsertDownload(newTask);
     processDownloadQueue();
@@ -4715,6 +4882,7 @@ function requeueNextCandidateForFilter(task) {
     // item continues with `next`, so mark its row superseded right here, in the
     // one place that knows the item is still alive (the callers used to write
     // 'failed … trying alternate URL' themselves).
+    mdLogEvent('candidate_filter_retry', 'from=' + task.url + ' to=' + next.url + ' reason=filter-reject');
     mdSupersedeAttempt(task.url, 'filter-reject', task);
     filterQueue.push(newTask);
     return true;
@@ -4873,6 +5041,7 @@ function mdRetryInterruptedDownload(task, reason) {
         _offscreenTried: task._offscreenTried === true,
         _retries: tries + 1
     };
+    mdLogEvent('download_retry', 'url=' + task.url + ' reason=' + reason + ' attempt=' + (tries + 2));
     // The row is deliberately NOT superseded: this is the same url being tried
     // again, so it goes back to 'pending' with the reason and the attempt number
     // visible instead of leaving a dead 'failed' row for a file that may arrive.
@@ -4973,6 +5142,7 @@ chrome.downloads.onChanged.addListener(function (delta) {
                     // an invalid argument and erase would silently reject.
                     // Fix D: shared helper guarantees the erase even when no
                     // file exists to remove (promise chains skip on reject).
+                    mdLogEvent('download_html', 'url=' + url + ' id=' + delta.id + ' ms=' + (Date.now() - (existingTask._logStart || Date.now())));
                     mdRemoveFileThenErase(delta.id);
                     if (!alreadyCanceled) {
                         if (!advanceToNextCandidate(existingTask, 'HTML page')) {
@@ -5002,6 +5172,7 @@ chrome.downloads.onChanged.addListener(function (delta) {
                 mdWrittenIndexNote(url, delta.id, results[0].filename, results[0].fileSize, mime);
                 // F-17: a real file landed — the host is not refusing, so the streak ends.
                 mdDlNoteSuccess();
+                mdLogEvent('download_complete', 'url=' + url + ' id=' + delta.id + ' ms=' + (Date.now() - (existingTask._logStart || Date.now())) + ' bytes=' + (results[0].fileSize || 0) + ' mime=' + mime);
                 updateDownloadProgress(url, 'completed', 100, null, delta.id, existingTask);
                 downloadStats.downloaded++;
                 sendToProgressTab({ cmd: 'updateStats', stats: downloadStats });
@@ -5043,6 +5214,7 @@ chrome.downloads.onChanged.addListener(function (delta) {
                 // F-17: one transport refusal per attempt — counted once, even when
                 // `state` and `error` arrive in separate deltas.
                 if (firstVerdict) mdDlNoteFailure();
+                if (firstVerdict) mdLogEvent('download_interrupted', 'url=' + url + ' id=' + delta.id + ' ms=' + (Date.now() - (existingTask._logStart || Date.now())) + ' err=' + (results[0].error || 'unknown'));
                 const interruptReason = 'interrupted: ' + (results[0].error || 'unknown');
                 if (alreadyCanceled || !firstVerdict) {
                     releaseDownloadSlot(existingTask);
@@ -5485,8 +5657,11 @@ function mergeIntersectingGroups(groups) {
 
 async function processUrlGroupsWithValidation(groups, referer, sender) {
     mdPhaseStamp('groups');
+    const groupsLogStart = Date.now();
+    mdLogEvent('groups_start', 'groups=' + (Array.isArray(groups) ? groups.length : 0));
     if (!groups || groups.length === 0) {
         mdScanPhases.groupsEnd = Date.now();
+        mdLogEvent('groups_done', 'groups=0 found=0 ms=' + (Date.now() - groupsLogStart));
         setTimeout(checkAllQueuesEmpty, 500);
         return;
     }
@@ -5497,6 +5672,8 @@ async function processUrlGroupsWithValidation(groups, referer, sender) {
     let foundUrls = 0;
     for (const group of baskets) {
         if (!scanInProgress) break;
+        const groupStart = Date.now();
+        mdLogEvent('group_start', 'group=' + (processedGroups + 1) + '/' + baskets.length + ' urls=' + (group.urls ? group.urls.length : 0));
         try {
             const pick = await findBestUrlWithValidation(group.urls, referer);
             const bestUrl = pick.best ? pick.best.url : null;
@@ -5537,6 +5714,7 @@ async function processUrlGroupsWithValidation(groups, referer, sender) {
         } catch (error) {
             console.warn(manifest.name + ': group resolution failed', error);
         }
+        mdLogEvent('group_result', 'group=' + (processedGroups + 1) + '/' + baskets.length + ' ms=' + (Date.now() - groupStart));
         processedGroups++;
         sendToProgressTab({
             cmd: 'updateStatus',
@@ -5545,6 +5723,7 @@ async function processUrlGroupsWithValidation(groups, referer, sender) {
         });
     }
     if (mdScanPhases.groupsEnd == null) mdScanPhases.groupsEnd = Date.now();
+    mdLogEvent('groups_done', 'groups=' + processedGroups + ' found=' + foundUrls + ' ms=' + (Date.now() - groupsLogStart));
     if (downloadInitiatorTabId) {
         mdSendToContent(downloadInitiatorTabId, { cmd: 'groupAnalysisComplete', processedCount: foundUrls })
             .catch(() => { mdCheckInitiatorGone(); });

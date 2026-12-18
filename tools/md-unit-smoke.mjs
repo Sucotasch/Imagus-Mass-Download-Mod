@@ -5460,6 +5460,8 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         'function mdSchedulePersist() {}',
         'function sendToProgressTab() {}',
         'function ensureSessionKeepalive() {}',
+        'function mdLogEvent() {}',
+        'function mdEventFlush() {}',
         'function fileKey(u) { return String(u).toLowerCase(); }',
         cutFnFrom(core, 'ensureAbsoluteUrl'),
         cutFnFrom(core, 'mdNormalizeCandidates'),
@@ -5872,4 +5874,36 @@ console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, sync
             `KEY: ${tree} - Ctrl/Shift+Q reaches the mass-scan hotkey while the popup is open`);
     }
     console.log('md-unit-smoke: A3 find logic, cancel guard and title retention hold (both trees)');
+}
+
+// Saved Log event timeline: every mass-download operation carries a real
+// timestamp; chunks survive worker restarts and Save Log merges them.
+{
+    const trees = ['src-mv3-overlay', 'src-mv3-overlay-firefox'];
+    for (const tree of trees) {
+        const tab = readNorm(tree, 'options/download-progress.js');
+        const core = readNorm(tree, 'mass-download/service-core.js');
+        const sw = readNorm(tree, 'background/service.js');
+        const content = readNorm(tree, 'content/content.js');
+        const linesFn = new Function(
+            `${cutFnBalanced(tab, 'fmtTsMs')}\n${cutFnBalanced(tab, 'mdEventLines')}\nreturn mdEventLines;`
+        )();
+        const lines = linesFn([
+            [1000, 'sw', 'session_open', 'tab=1'],
+            [2500, 'page', 'walk_timeout', 'n=1 ms=8000']
+        ], 1000);
+        assert.ok(lines.some(l => l.includes('+0.000s') && l.includes('[sw] session_open') && l.includes('tab=1')),
+            `EVENTS: ${tree} - the timeline prints offset, wall clock, source, kind and detail`);
+        assert.ok(lines.some(l => l.includes('+1.500s') && l.includes('[page] walk_timeout')),
+            `EVENTS: ${tree} - page events use the same origin offset`);
+        assert.ok(/mdEventLines\(data\.events, eventOrigin\)/.test(tab),
+            `EVENTS: ${tree} - formatLog must print the timeline`);
+        assert.ok(/function mdLogEvent\(kind, detail, src\)/.test(core)
+            && /function mdEventSnapshot\(\)/.test(core)
+            && /mdEventSnapshot\(\)/.test(sw),
+            `EVENTS: ${tree} - worker events must be recorded and shipped by getDownloadLog`);
+        assert.ok(/events: PVI\.mdEventLog/.test(content),
+            `EVENTS: ${tree} - the page must ship its walk/prefilter timeline with scanDiagnostics`);
+    }
+    console.log('md-unit-smoke: Saved Log event timeline holds (both trees)');
 }

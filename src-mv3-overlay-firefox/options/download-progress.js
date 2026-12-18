@@ -1048,6 +1048,33 @@
         return d.toISOString().replace('T', ' ').slice(0, 19);
     }
 
+    function fmtTsMs(ts) {
+        if (!ts) return '-';
+        const d = new Date(ts);
+        if (isNaN(d.getTime())) return String(ts);
+        return d.toISOString().replace('T', ' ').slice(0, 23);
+    }
+
+    // Real wall-clock event timeline: one line per operation, with both UTC
+    // timestamp (ms) and offset from the run's original start. Pure (no DOM, no
+    // chrome) so the smoke harness can execute it.
+    function mdEventLines(events, origin) {
+        if (!Array.isArray(events) || !events.length) return [];
+        const base = Number(origin) || 0;
+        const lines = ['', 'Event timeline (' + events.length + ' events; UTC wall clock, +offset from session start):'];
+        for (let i = 0; i < events.length; i++) {
+            const e = events[i];
+            if (!Array.isArray(e) || e.length < 3) continue;
+            const t = Number(e[0]) || 0;
+            const rel = base ? (t - base) / 1000 : 0;
+            const sign = rel >= 0 ? '+' : '';
+            lines.push('  ' + sign + rel.toFixed(3) + 's ' + fmtTsMs(t)
+                + ' [' + String(e[1] || '?') + '] ' + String(e[2] || '?')
+                + (e[3] ? ' ' + String(e[3]) : ''));
+        }
+        return lines;
+    }
+
     // --- Worker generations + unfinished work (2026-09-14) -----------------
     // Two questions a Saved Log could not answer, both of which decided what to
     // fix next:
@@ -1227,6 +1254,9 @@
             const inflightLines = mdInflightDeathLines(rc.inflight);
             for (let i = 0; i < inflightLines.length; i++) lines.push('  ' + inflightLines[i]);
         }
+        const eventOrigin = (data.worker && data.worker.recovered && data.worker.recovered.sessionStart)
+            || data.sessionStart || 0;
+        lines.push(...mdEventLines(data.events, eventOrigin));
         if (opts && opts.stateLost) {
             lines.push('');
             lines.push('!! SESSION STATE LOST — the worker that answered this request (' + fmtTs(data.worker && data.worker.start)

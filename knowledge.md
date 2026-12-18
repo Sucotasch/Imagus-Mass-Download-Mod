@@ -2402,3 +2402,12 @@ original run start already survives in `mdRunOrigin`/`mdSessionOriginMs()`, so
 trees. Lab: synthetic run origin 700 s old, re-keyed worker start 70 s old ->
 summary `elapsedSec: 700`. `md-unit-smoke` executes fresh/restored cases; all 23
 product gates pass.
+
+## 2026-12-18 - Saved Log event timeline (real timestamps for every mass operation)
+
+Added a chronological event log from mass-download start through final drain:
+- worker events in `service-core.js` (`mdLogEvent`, `mdEventSnapshot`) cover session open/stop/pause/resume/drain, worker start/end/recovery, task receipt, filter HEAD/GET start/pass/fail/timeout, download start/begin/complete/interrupted/stalled/timeout/retry, row transitions, referer/offscreen retries, history adoption, candidate advances, groups, held albums;
+- content events in `content.js` (`_mdLogEvent`) cover start/collect, prefilter chunks/done, walk start/item start/end/timeout/error, album/group/downloadMass sends, group analysis done, page fetch retries, visibility changes; they ride `scanDiagnostics` to the worker;
+- chunks are written to `chrome.storage.session` (`mdEvChunk:*`) every 150 ms / 250 events so worker deaths do not wipe the timeline; `getDownloadLog` merges them asynchronously; `options/download-progress.js` prints `Event timeline (N events; UTC wall clock, +offset from session start)` with millisecond timestamps and `[sw]`/`[page]` source.
+
+Live lab (`event-log-probe.mjs`, local page): content walk emitted start/collect/prefilter/walk/scan events; a direct 3-file worker session emitted 36 events including filter/download timing and Save Log rendered the timeline to the downloaded log file. All 23 product gates pass.

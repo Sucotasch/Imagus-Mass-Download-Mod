@@ -48,6 +48,7 @@ for (const tree of ["src-mv3-overlay", "src-mv3-overlay-firefox"]) {
 		"globalProcessedUrls", "globalProcessedMediaHashes", "mdRestoredKeys", "sessionId",
 		"mdWorkerLabel", "processFilterQueue", "console", "fileKey", "mediaHashKey",
 		[
+			"function mdLogEvent() {}",
 			cutFn(core, "mdSnapshotTask"),
 			cutFn(core, "mdTaskFromSnapshot"),
 			cutFn(core, "mdRestoredKey"),
