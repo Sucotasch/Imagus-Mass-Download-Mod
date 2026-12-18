@@ -5260,6 +5260,8 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         `GENERIC-JSON: ${tree} — recommendation arrays must rank below gallery arrays`);
     assert.ok(/out\.group = \{ tag: 'JSON', cls: 'inline-json' \}/.test(c),
         `GENERIC-JSON: ${tree} — the JSON album must be a media fallback only`);
+    assert.ok(c.includes('rsrc\\.php'),
+        `GENERIC-JSON: ${tree} — site resource/icon bundles must not become an album`);
 }
 console.log('md-unit-smoke: generic albums read inline JSON when the DOM has no media');
 

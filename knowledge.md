@@ -2360,3 +2360,13 @@ guard and title conditions. Chrome lab:
     `~/.ext-dev-loop/FEEDBACK-ext-dev-loop-2026-12-01.md` (Guest report #2,
     2026-12-18) and `~/.ext-dev-loop/LOCAL.md` Firefox version corrected to
     157.0.1. `feedback-sweep` correctly reports the new report as unanswered.
+
+## 2026-12-18 - generic album: ignore site resource/icon bundles (Instagram feed reels)
+
+Hovering a feed Reel preview on instagram.com with `da.genericAlbums` enabled
+fetched `/reels/<id>/` (the Instagram rule's link regex matches `p|reel`, not
+plural `reels`) and the generic resolver's inline-JSON fallback collected 56
+`static.cdninstagram.com/rsrc.php/...` icon assets. Added `rsrc\.php` to the
+generic album `badUrlRe` filter in both trees so site resource/icon bundles
+cannot become an album; verified on the fetched Reel HTML (56 items -> 0,
+`no-candidates`). All 23 product gates pass.

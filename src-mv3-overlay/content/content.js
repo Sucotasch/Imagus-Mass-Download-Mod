@@ -7773,7 +7773,7 @@ function genericAlbum(html, pageUrl) {
         try { return new URL(u, base).href; } catch (e) { return ''; }
     };
     const mediaRe = /\.(?:jpe?g|png|gif|webp|avif|bmp|mp4|webm|mov|mkv)(?:[?#]|$)/i;
-    const badUrlRe = /(?:logo|icon|sprite|avatar|badge|favicon|pixel|tracking|spacer|banner|advert|\/ads?\/|placeholder|emoji)/i;
+    const badUrlRe = /(?:logo|icon|sprite|avatar|badge|favicon|pixel|tracking|spacer|banner|advert|\/ads?\/|placeholder|emoji|rsrc\.php)/i;
     const hintRe = /(?:gallery|product|media|photo|image|slide|carousel|grid|collection)/i;
     const badGroupRe = /(?:related|recommend|similar|upsell|also|sponsor|promo|footer|header|nav|sidebar|cookie)/i;
     const listingClassRe = /(?:product[-_ ]?list|collection|catalog|results|listing|search-results|shop-grid)/i;
