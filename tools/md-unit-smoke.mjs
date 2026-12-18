@@ -5265,6 +5265,34 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
 }
 console.log('md-unit-smoke: generic albums read inline JSON when the DOM has no media');
 
+// --- YouTube rollback: existing profiles drop the generated _YOUTUBE override ---
+// Reverting the workaround code must also clean stored sieves; otherwise the
+// old generated _YOUTUBE survives and keeps the remote YOUTUBE rule disabled.
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const svc = readNorm(tree, 'background/service.js');
+    const fnText = cutFnBalanced(svc, 'mdRestoreYoutubeSieve');
+    const restore = new Function(`${fnText}\nreturn mdRestoreYoutubeSieve;`)();
+    const marker = "YouTube's made MP4 video with audio difficult to access";
+    const broken = {
+        OTHER: { link: 'other' },
+        YOUTUBE: { link: '^youtube', res: `:\n// ${marker}`, off: 1 },
+        _YOUTUBE: { link: '^youtube', res: ":\nconst pickAudioTrack = () => ''; adaptiveFormats" },
+    };
+    const out = restore(broken);
+    assert.ok(out && !('_YOUTUBE' in out) && out.YOUTUBE.off === undefined
+        && out.YOUTUBE.res === broken.YOUTUBE.res && out.OTHER.link === 'other',
+        `YT-ROLLBACK: ${tree} — generated _YOUTUBE is removed and remote YOUTUBE is re-enabled`);
+    assert.strictEqual(broken.YOUTUBE.off, 1,
+        `YT-ROLLBACK: ${tree} — input sieve is not mutated`);
+    assert.strictEqual(restore({ YOUTUBE: { link: '^youtube', res: marker, off: 1 }, _YOUTUBE: { link: '^youtube', res: ':\n// user custom' } }), null,
+        `YT-ROLLBACK: ${tree} — a user's own _YOUTUBE override is kept`);
+    assert.ok(/const restoredSieve = mdRestoreYoutubeSieve\(changes\.sieve\)/.test(svc)
+        && /const restoredSieve = mdRestoreYoutubeSieve\(storedSieve\)/.test(svc)
+        && /const restoredSieve = mdRestoreYoutubeSieve\(newSieve\)/.test(svc),
+        `YT-ROLLBACK: ${tree} — cleanup runs for saved/updated, stored boot and updateSieve`);
+}
+console.log('md-unit-smoke: YouTube rollback cleans stored sieve overrides');
+
 // --- Walk pacing: answers that only push or skip must not idle the walk ------
 // Why: the owner saw "Scanning ... 400/705" race for a few seconds and then
 // crawl. Measured on a rule34 listing (431 walk items): 317 null answers at

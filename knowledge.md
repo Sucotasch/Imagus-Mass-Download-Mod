@@ -2370,3 +2370,14 @@ plural `reels`) and the generic resolver's inline-JSON fallback collected 56
 generic album `badUrlRe` filter in both trees so site resource/icon bundles
 cannot become an album; verified on the fetched Reel HTML (56 items -> 0,
 `no-candidates`). All 23 product gates pass.
+
+## 2026-12-18 - YouTube rollback: clean stored generated _YOUTUBE override
+
+Reverting the workaround code did not migrate existing profiles: the stored
+sieve still held our generated `_YOUTUBE` (adaptive + pickAudioTrack) and
+`YOUTUBE.off = 1`, so the remote rule's MP4 warning did not return. Added
+`mdRestoreYoutubeSieve` in both service trees (boot, saved/updated sieve,
+updateSieve): drops only generated `_YOUTUBE` copies (parseDecsig/ANDROID/
+VISIONOS/iframe/adaptiveFormats/pickAudioTrack) and clears `YOUTUBE.off === 1`
+while keeping a user's own `_YOUTUBE`. Lab: stored sieve cleaned, remote
+`YOUTUBE` active, caption warning returned; all 23 product gates pass.
