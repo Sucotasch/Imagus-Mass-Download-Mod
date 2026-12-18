@@ -1878,7 +1878,7 @@
         }
     };
 
-    function getElementsFromPoint(x, y) {
+    function getElementsFromPoint(x, y, importantFirst = true) {
         let limit = 20;
         let elements = doc.elementsFromPoint(x, y);
         while (elements?.[0]?.shadowRoot && limit-- > 0) {
@@ -1887,6 +1887,18 @@
             if (!newElems.length) break;
             elements.unshift(...newElems);
         }
+
+        if (importantFirst) {
+            const importantTags = ['VIDEO', 'IMG', 'A'];
+            elements.sort((a, b) => {
+                const A = a?.nodeName?.toUpperCase() || '';
+                const B = b?.nodeName?.toUpperCase() || '';
+                const aImportant = importantTags.includes(A) || A.includes('PLAYER');
+                const bImportant = importantTags.includes(B) || B.includes('PLAYER');
+                return bImportant - aImportant;
+            });
+        }
+
         // TODO: perhaps we should also get elements with "pointer-events: none"
         return elements;
     }
@@ -2996,21 +3008,32 @@
                 tmp_el,
                 attrModNode;
             do {
-                if (n.nodeType !== undefined)
+                if (n.nodeType !== undefined) {
                     if (n.nodeType !== 1 || n === doc.body) break;
-                    else if (n.localName !== "a" && i < 4) continue;
+                    else if (n.localName !== "a") {
+                        if (i < 4) continue;
+                        else n = trg;
+                    }
+                }
                 if (!n.href && n.localName === "a") {
                     if (n.href === "") PVI.listen_attr_changes(n);
                     break;
                 }
                 n.href ||= "";
                 if (n instanceof win.HTMLElement) {
-                    if (n.childElementCount && n.querySelector("iframe, object, embed")) break;
                     if (typeof x === "number" && typeof y === "number") {
                         tmp_el = getElementsFromPoint(x, y);
                         for (i = 0; i < tmp_el.length && i < 5; ++i) {
-                            if (tmp_el[i] === doc.body) break;
-                            if (tmp_el[i] && !tmp_el[i].currentSrc && tmp_el[i].style.backgroundImage.lastIndexOf("url(", 0) !== 0) continue;
+                            if (!tmp_el[i] || tmp_el[i] === doc.body || /^(iframe|object|embed)$/i.test(tmp_el[i].localName)) break;
+                            const src =
+                                tmp_el[i].href ||
+                                tmp_el[i].currentSrc ||
+                                tmp_el[i].src ||
+                                tmp_el[i].attributes?.src?.value ||
+                                (tmp_el[i].style.backgroundImage.startsWith("url(") &&
+                                    tmp_el[i].style.backgroundImage.slice(4, -1).replace(/["']/g, ""));
+                            if (!src) continue;
+                            n.href ||= src;
                             var elRect = tmp_el[i].getBoundingClientRect();
                             if (x >= elRect.left && x < elRect.right && y >= elRect.top && y < elRect.bottom) {
                                 var trgRect = trg.getBoundingClientRect();
@@ -3280,7 +3303,7 @@
                 if (use_img === 2) trg.IMGS_thumb_ok = true;
                 trg.IMGS_thumb = imgs;
             } else if (use_img === 3) trg.IMGS_thumb = true;
-            tmp_el = n && n.href ? (n.textContent || "").trim() : null;
+            tmp_el = n && n.href && n.localName === 'a' ? (n.textContent || "").trim() : null;
             // Guard (upstream hardening): same detached-element case as the
             // IMGS_fallback_zoom line вЂ” the parent walk can exit with n === null.
             if (n && tmp_el === n.href) tmp_el = null;
@@ -3288,7 +3311,7 @@
             n = trg;
             do {
                 if (n.IMGS_caption || (n.title && (!trg.hasAttribute("src") || trg.src !== n.title))) trg.IMGS_caption = n.IMGS_caption || n.title;
-                if (i === 0 && !cfg.hz.capNoSBar) trg.title = "";
+                if (i === 0 && !cfg.hz.capNoSBar && (cfg.hz.deactivate || cfg.hz.actTrigger === "0")) trg.title = "";
                 if (trg.IMGS_caption) break;
             } while (++i <= 5 && (n = n.parentNode) && n.nodeType === 1);
             if (!trg.IMGS_caption)
@@ -3372,7 +3395,7 @@
                 if (cfg.hz.fzDefault && PVI.state === 4) {
                     PVI.fzEnable();
                 }
-                PVI.DIV.classList.toggle("album", !!PVI.TRG.IMGS_album);
+                PVI.DIV.classList.toggle("album", !!PVI.TRG?.IMGS_album);
             }
             var x = PVI.x;
             var y = PVI.y;
@@ -5608,6 +5631,10 @@
                     });
                 }
                 if (!d.return_url) PVI.create();
+                var hoverCanceled = function () {
+                    return !d.return_url && trg === PVI.TRG && !PVI.downloadAllActive && PVI.state !== 3;
+                };
+                if (hoverCanceled()) return 1;
                 if (!d.cache && (d.m === true || d.params.rule.skip_resolve)) {
                     var reqRes = d.params.rule.req_res;
                     var debug = cfg.hz.debugRules ? "debugger;\n" : "";
@@ -5622,9 +5649,9 @@
                             PVI.res = undefined;
                             PVI.res_owner = undefined;
                         }
-                        if (cfg.hz.debugRules) PVI.showMsg("? " + ex.message);
+                        if (cfg.hz.debugRules) PVI.showMsg("❌ " + ex.message);
                         console.error(cfg.app?.name + ": [rule " + d.params.rule.id + "] " + ex.message);
-                        if (!d.return_url && trg === PVI.TRG) PVI.show("R_js");
+                        if (!d.return_url && trg === PVI.TRG && !hoverCanceled()) PVI.show("R_js");
                     };
                     var finishAsyncRule = function (value) {
                         d.m = value;
@@ -5636,10 +5663,12 @@
                     var runAsyncRule = function (fn) {
                         (async function () {
                             try {
-                                if (!PVI.TRG) return;
+                                if (hoverCanceled()) return;
                                 PVI.node = trg;
                                 PVI.res_chain_trg = trg;
-                                finishAsyncRule(await fn.call(PVI, d.params));
+                                var value = await fn.call(PVI, d.params);
+                                if (hoverCanceled()) return;
+                                finishAsyncRule(value);
                             } catch (ex) {
                                 handleRuleError(ex);
                             }
@@ -5659,9 +5688,10 @@
                                     try {
                                         asyncCode = await transformToAsync(reqRes);
                                     } catch (ex) {
-                                        if (cfg.hz.debugRules) PVI.showMsg("? " + ex.message);
+                                        if (cfg.hz.debugRules) PVI.showMsg("❓ " + ex.message);
                                         asyncCode = reqRes;
                                     }
+                                    if (hoverCanceled()) return;
                                     try {
                                         rule.res = compileAsync(asyncCode);
                                     } catch (ex) {

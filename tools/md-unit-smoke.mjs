@@ -5773,3 +5773,51 @@ console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, sync
 }
 }
 
+// A3 verified fixes: find media/source detection, canceled resolve and title
+// retention in key/mouse activation modes. Executed (getElementsFromPoint) +
+// static locks, both trees.
+{
+    for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+        const content = readNorm(tree, 'content/content.js');
+        const fnText = cutFnBalanced(content, 'getElementsFromPoint');
+        const fakeDoc = { elementsFromPoint: () => [] };
+        const getElementsFromPoint = new Function('doc', `${fnText}\nreturn getElementsFromPoint;`)(fakeDoc);
+        const mk = (name) => ({ nodeName: name, localName: name.toLowerCase() });
+        const els = [mk('DIV'), mk('SPAN'), mk('A'), mk('IMG'), mk('VIDEO'), mk('PLAYERBOX')];
+        fakeDoc.elementsFromPoint = () => els.slice();
+        const sorted = getElementsFromPoint(10, 10);
+        assert.ok(sorted.length === els.length, `A3: ${tree} - all elements are kept`);
+        const important = sorted.slice(0, 4).map((e) => e.nodeName);
+        assert.deepStrictEqual(important.slice().sort(), ['A', 'IMG', 'PLAYERBOX', 'VIDEO'],
+            `A3: ${tree} - VIDEO/IMG/A/PLAYER elements sort before the rest`);
+        assert.deepStrictEqual(sorted.slice(4).map((e) => e.nodeName).sort(), ['DIV', 'SPAN'],
+            `A3: ${tree} - non-media elements follow, original order preserved`);
+        assert.deepStrictEqual(getElementsFromPoint(10, 10, false).map((e) => e.nodeName),
+            els.map((e) => e.nodeName), `A3: ${tree} - importantFirst=false keeps document order`);
+
+        const inner = mk('IMG');
+        const host = mk('DIV');
+        host.shadowRoot = { contains: (e) => e === inner, elementsFromPoint: () => [inner] };
+        fakeDoc.elementsFromPoint = () => [host, mk('SPAN')];
+        assert.strictEqual(getElementsFromPoint(10, 10)[0], inner,
+            `A3: ${tree} - shadow-root elements are unshifted before sorting`);
+
+        assert.ok(/if \(n\.nodeType !== undefined\) \{\s*if \(n\.nodeType !== 1 \|\| n === doc\.body\) break;\s*else if \(n\.localName !== "a"\) \{\s*if \(i < 4\) continue;\s*else n = trg;/.test(content),
+            `A3: ${tree} - find falls back to the hovered element after non-anchor ancestors`);
+        assert.ok(/tmp_el\[i\]\.href \|\|\s*tmp_el\[i\]\.currentSrc \|\|\s*tmp_el\[i\]\.src \|\|\s*tmp_el\[i\]\.attributes\?\.src\?\.value \|\|/.test(content)
+            && /style\.backgroundImage\.startsWith\("url\("\)/.test(content)
+            && /\/\^\(iframe\|object\|embed\)\$\/i\.test\(tmp_el\[i\]\.localName\)/.test(content),
+            `A3: ${tree} - find reads href/src/attribute/background sources and stops at embeds`);
+        assert.ok(/tmp_el = n && n\.href && n\.localName === 'a' \? \(n\.textContent \|\| ""\)\.trim\(\) : null;/.test(content),
+            `A3: ${tree} - link caption text is only read from anchors`);
+        assert.ok(/if \(i === 0 && !cfg\.hz\.capNoSBar && \(cfg\.hz\.deactivate \|\| cfg\.hz\.actTrigger === "0"\)\) trg\.title = "";/.test(content),
+            `A3: ${tree} - title is only cleared when no activation key/mouse is required`);
+        assert.ok(/PVI\.DIV\.classList\.toggle\("album", !!PVI\.TRG\?\.IMGS_album\);/.test(content),
+            `A3: ${tree} - show() tolerates a cleared target`);
+        assert.ok(/var hoverCanceled = function \(\) \{\s*return !d\.return_url && trg === PVI\.TRG && !PVI\.downloadAllActive && PVI\.state !== 3;\s*\};\s*if \(hoverCanceled\(\)\) return 1;/.test(content),
+            `A3: ${tree} - a canceled hover drops the resolved answer without touching scan/grid targets`);
+        assert.ok(/if \(hoverCanceled\(\)\) return;\s*PVI\.node = trg;[\s\S]{0,160}var value = await fn\.call\(PVI, d\.params\);\s*if \(hoverCanceled\(\)\) return;/.test(content),
+            `A3: ${tree} - async rules re-check cancellation after the await`);
+    }
+    console.log('md-unit-smoke: A3 find logic, cancel guard and title retention hold (both trees)');
+}

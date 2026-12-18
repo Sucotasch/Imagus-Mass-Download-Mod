@@ -2254,3 +2254,45 @@ requested only after the answer), canceled hover loads no popup image, zero
 page exceptions. All product gates pass; `a1-scan-probe.mjs` mass scan still
 starts/stops cleanly.
 
+
+## 2026-12-18 — A3: find logic, canceled resolve and title retention
+
+Ported the verified upstream fixes from `v2026.12.14` into the resolver,
+keeping our mass-download/scan and gallery-grid targets intact:
+
+- `88df4d0` + `6e6f7b8` find logic: `getElementsFromPoint(x, y, importantFirst)`
+  now sorts `VIDEO`/`IMG`/`A`/`*PLAYER*` ahead of other elements (stable sort);
+  `find()` falls back to the hovered element after non-anchor ancestors,
+  stops at `iframe`/`object`/`embed`, reads `href`/`currentSrc`/`src`/
+  `attributes.src`/background URLs (with the `url(` prefix guard), and only
+  takes link caption text from `<a>` elements;
+- `53b8217`/`9bd70b2` canceled resolve: added `hoverCanceled()` =
+  `!d.return_url && trg === PVI.TRG && !PVI.downloadAllActive &&
+  PVI.state !== 3`, checked before applying any resolved answer and before/
+  after async rule awaits/transform. This drops an Esc/reset-canceled hover
+  while preserving the mass scan (synthetic targets keep state 1 while
+  `downloadAllActive`) and background targets such as the Gallery Save grid
+  (`trg !== PVI.TRG`); `show()` now tolerates a cleared `PVI.TRG` for the
+  album class. Upstream's unconditional `trg !== PVI.TRG` return would have
+  dropped our background/scan answers, so the guard is target-aware instead;
+- `331d5bc`: `trg.title` is only cleared when no activation key/mouse is
+  needed (`hz.deactivate || hz.actTrigger === "0"`), keeping our existing
+  `capNoSBar` override. Native tooltip text now survives hover in key/mouse
+  activation mode and is still cleared in the default hover mode;
+- also restored the `❌`/`❓` debug-rule message prefixes that the A2 script
+  had written as `?`;
+- `4cbf312` (post-`v2026.12.14` master fix for a popup resized off the
+  pointer onto a re-rendered/overlay element) was **not** backported: it is
+  outside the release tag and no lab repro was established; it would touch
+  our older `m_over`/hover-mark code speculatively.
+
+Verified: all product gates pass (23/23); `md-unit-smoke` adds an executed
+`getElementsFromPoint` sort/shadow-root test plus A3 locks for find, cancel
+guard and title conditions. Chrome lab:
+- `a3-probe.mjs`: Esc during the 900 ms async resolve loads no `/full1.png`
+  (PASS); moving from A to B lets B show `/full2.png` while stale A loads no
+  `/full1.png` (PASS); key mode keeps `title="Native tooltip"` on hover and
+  with Ctrl while Ctrl opens `/full2.png` (PASS); default hover still clears
+  the title (PASS); zero page exceptions;
+- `a2-probe.mjs` and `a1-scan-probe.mjs` still pass (non-blocking async
+  resolve, canceled hover, mass scan start/stop).
