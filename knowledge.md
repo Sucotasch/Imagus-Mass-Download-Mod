@@ -2360,3 +2360,23 @@ guard and title conditions. Chrome lab:
     `~/.ext-dev-loop/FEEDBACK-ext-dev-loop-2026-12-01.md` (Guest report #2,
     2026-12-18) and `~/.ext-dev-loop/LOCAL.md` Firefox version corrected to
     157.0.1. `feedback-sweep` correctly reports the new report as unanswered.
+
+## 2026-12-18 — YouTube remote-sieve regression (adaptive audio/video split)
+
+User report: in the system browser a YouTube video played silently and showed
+"YouTube's made MP4 video with audio difficult to access. Press TAB to switch to
+the video's audio"; TAB played audio only. Root cause was the default remote
+sieve `kuzn123/Imagus-Sieve-RuBoard/master/update.txt`: its `YOUTUBE` rule was
+changed to use `adaptiveFormats`, returning `#video-only` as the HD variant and
+`audio-only` as the normal variant of one item. Our player plays one variant at
+a time, so default `hiRes` selects the silent video and TAB selects audio-only.
+Our bundled `YOUTUBE-h-q-p` rule (v2026.11.14) uses muxed `formats` and works.
+
+Fix in both service trees: `mdRepairYoutubeSieve(sieve)` detects the remote rule
+by its caption marker, injects the bundled `YOUTUBE-h-q-p` rule as local
+`_YOUTUBE` override, and disables the remote `YOUTUBE` rule (`off: 1`); local
+`_` rules survive remote updates and remote off flags are preserved. Runs in
+`updatePrefs({sieve})`, on stored-sieve boot, and before `updateSieve` saves.
+Lab `youtube-repair-probe.mjs`: PASS (`_YOUTUBE` first, `YOUTUBE.off=1`, other
+rules preserved); unit smoke executes the helper (both trees) and locks wiring.
+All 23 product gates pass.

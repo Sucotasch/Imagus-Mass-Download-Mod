@@ -5823,3 +5823,41 @@ console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, sync
     }
     console.log('md-unit-smoke: A3 find logic, cancel guard and title retention hold (both trees)');
 }
+// YouTube remote-sieve repair: the default remote sieve switched YOUTUBE to
+// separate adaptive audio/video variants; the player plays one variant at a
+// time, so repair keeps the bundled muxed rule as a local _ override and
+// disables the remote rule. Executed + static locks, both trees.
+{
+    const fsMod = await import('node:fs');
+    const bundled = JSON.parse(fsMod.readFileSync(join(repoRoot, 'src-mv3-overlay/data/sieve.json'), 'utf8'));
+    for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+        const svc = readNorm(tree, 'background/service.js');
+        const fnText = cutFnBalanced(svc, 'mdRepairYoutubeSieve');
+        const make = (local = bundled, fail = false) => new Function('fetch', `async ${fnText}\nreturn mdRepairYoutubeSieve;`)(async () => {
+            if (fail) throw new Error('network');
+            return { json: async () => local };
+        });
+        const marker = "YouTube's made MP4 video with audio difficult to access";
+        const broken = {
+            OTHER: { link: 'other' },
+            YOUTUBE: { link: '^youtube', res: `:\n// ${marker}. Press TAB to switch to the video's audio\nreturn ''` },
+        };
+        const out = await make()(broken);
+        assert.ok(out && out._YOUTUBE && out._YOUTUBE.link === bundled['YOUTUBE-h-q-p'].link,
+            `YT-REPAIR: ${tree} - broken remote YOUTUBE gets the bundled muxed rule as _YOUTUBE`);
+        assert.strictEqual(Object.keys(out)[0], '_YOUTUBE', `YT-REPAIR: ${tree} - override sorts first`);
+        assert.strictEqual(out.YOUTUBE.off, 1, `YT-REPAIR: ${tree} - remote adaptive rule is disabled`);
+        assert.strictEqual(out.OTHER.link, 'other', `YT-REPAIR: ${tree} - other rules are preserved`);
+        assert.strictEqual(broken.YOUTUBE.off, undefined, `YT-REPAIR: ${tree} - input sieve is not mutated`);
+        assert.strictEqual(await make()({ YOUTUBE: { link: '^y', res: ':\nreturn ""' } }), null,
+            `YT-REPAIR: ${tree} - healthy YOUTUBE is untouched`);
+        assert.strictEqual(await make()({ YOUTUBE: broken.YOUTUBE, _YOUTUBE: { link: 'x' } }), null,
+            `YT-REPAIR: ${tree} - existing local override is kept`);
+        assert.strictEqual(await make(bundled, true)(broken), null,
+            `YT-REPAIR: ${tree} - fetch failure is a no-op`);
+        assert.ok(/const repairedSieve = await mdRepairYoutubeSieve\(changes\.sieve\);/.test(svc)
+            && /const repairedSieve = await mdRepairYoutubeSieve\(storedSieve\);/.test(svc),
+            `YT-REPAIR: ${tree} - repair runs for saved/updated and stored boot sieve`);
+    }
+    console.log('md-unit-smoke: YouTube remote-sieve repair (muxed override, remote off) holds');
+}
