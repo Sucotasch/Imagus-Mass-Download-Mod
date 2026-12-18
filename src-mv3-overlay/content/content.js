@@ -46,6 +46,56 @@
         return cfg?.messages?.[msg] || msg;
     };
 
+    function serializeEvent(e) {
+        return {
+            type: e.type,
+            isTrusted: e.isTrusted,
+            timeStamp: e.timeStamp,
+            key: e.key,
+            keyCode: e.keyCode,
+            code: e.code,
+            charCode: e.charCode,
+            which: e.which,
+            ctrlKey: e.ctrlKey,
+            shiftKey: e.shiftKey,
+            altKey: e.altKey,
+            metaKey: e.metaKey,
+            repeat: e.repeat,
+            clientX: e.clientX,
+            clientY: e.clientY,
+            pageX: e.pageX,
+            pageY: e.pageY,
+            screenX: e.screenX,
+            screenY: e.screenY,
+            offsetX: e.offsetX,
+            offsetY: e.offsetY,
+            button: e.button,
+            buttons: e.buttons,
+            x: e.x,
+            y: e.y
+        };
+    }
+
+    function savePointerPos(e) {
+        PVI.x = e.clientX;
+        PVI.y = e.clientY;
+
+        if (e.screenX !== undefined && e.screenY !== undefined) {
+            PVI.x0 = e.screenX - e.clientX;
+            PVI.y0 = e.screenY - e.clientY;
+        }
+    }
+
+    function sendRuntimeMessage(message) {
+        try {
+            const pending = chrome.runtime.sendMessage(message);
+            if (pending && typeof pending.catch === "function") pending.catch(() => {});
+            return pending;
+        } catch (_) {
+            return undefined;
+        }
+    }
+
     const RESIZE_MODE = {
         FIT:      "fit",
         ORIG:     "orig",
@@ -1686,9 +1736,10 @@
             return;
         }
         if (e.button === 0) {
-            if (PVI.isVideo() && e.target.closest(".vjs-control-bar")) return;
+            if (PVI.isVideo() && e.target?.closest?.(".vjs-control-bar")) return;
 
             if (PVI.fullZm) {
+                if (e.fromIframe) return;
                 if (e.ctrlKey || PVI.CAP?.contains(e.target) || PVI.fullZm === 2) {
                     mdownstart = true;
                     pdsp(e);
@@ -1706,6 +1757,10 @@
             }
             if (PVI.fireHide) PVI.m_over({ relatedTarget: PVI.TRG, clientX: e.clientX, clientY: e.clientY });
             if (!PVI.freeze || PVI.lastScrollTRG) PVI.freeze = 1;
+
+            if (PVI.iFrame) {
+                sendRuntimeMessage({ cmd: "from_frame", event: serializeEvent(e) });
+            }
             return;
         }
 
@@ -1729,17 +1784,24 @@
         PVI.md_x = e.clientX;
         PVI.md_y = e.clientY;
 
+        if (e.target?.href || e.target?.parentNode?.href) {
+            e.preventDefault();
+        }
+
+        if (PVI.iFrame) {
+            sendRuntimeMessage({ cmd: "from_frame", event: serializeEvent(e) });
+            return;
+        }
+
         if (PVI.state > 2 && (cfg.hz.fzOnPress === 1 || cfg.hz.fzOnPress === 2) && !PVI.fullZm) {
             clearTimeout(PVI.timers.cursor_hide);
             clearTimeout(PVI.timers.cursor_wait);
-            const oldCursor = e.target.style.cursor;
-            const oldTarget = e.target;
-            oldTarget.style.cursor = "progress";
-            PVI.timers.cursor_wait = setTimeout(() => oldTarget.style.cursor = oldCursor, 300);
-        }
-
-        if (e.target.href || e.target.parentNode?.href) {
-            e.preventDefault();
+            if (e.target) {
+                const oldCursor = e.target.style.cursor;
+                const oldTarget = e.target;
+                oldTarget.style.cursor = "progress";
+                PVI.timers.cursor_wait = setTimeout(() => oldTarget.style.cursor = oldCursor, 300);
+            }
         }
     };
 
@@ -1801,8 +1863,7 @@
             if (imgSrc) {
                 PVI.TRG = PVI.nodeToReset = target;
                 PVI.fireHide = true;
-                PVI.x = e.clientX;
-                PVI.y = e.clientY;
+                savePointerPos(e);
                 PVI.set(Array.isArray(imgSrc) ? imgSrc[0] : imgSrc);
                 pdsp(e);
             }
@@ -1913,34 +1974,6 @@
         )
     }
 
-    const iframes = new Map();
-    function findIframe(contentWin) {
-        if (!contentWin) return;
-        if (iframes.has(contentWin)) {
-            return iframes.get(contentWin);
-        }
-
-        const iframe = Array.from(document.querySelectorAll("iframe")).find(f => f.contentWindow === contentWin);
-        if (iframe) {
-            iframes.set(contentWin, iframe);
-            return iframe;
-        }
-
-        const roots = findRoots(doc);
-        for (const root of roots) {
-            root.querySelectorAll("iframe").forEach(f => iframes.set(f.contentWindow, f));
-            if (iframes.has(contentWin)) {
-                return iframes.get(contentWin);
-            }
-        }
-    }
-
-    function findRoots(el) {
-        return [...el.querySelectorAll('*')]
-            .filter(e => !!e.shadowRoot)
-            .flatMap(e => [e.shadowRoot, ...findRoots(e.shadowRoot)]);
-    }
-
     var PVI = {
         TRG: null,
         DIV: null,
@@ -1953,6 +1986,8 @@
         resolving: [],
         lastTRGStyle: { cursor: null, outline: null },
         iFrame: false,
+        x0: 0,
+        y0: 0,
         /* state
             0 - uninitialized - PVI.DIV not created
             1 - hidden - PVI.DIV and PVI.LDR are in the DOM, but not displayed
@@ -2046,6 +2081,17 @@
         // second later, leaving a dialog the user cannot answer.
         mdSessionConfirmShown: false,
         // <<< MASS-DOWNLOAD-PROPERTIES
+
+        setState: function (state, force) {
+            if (PVI.state !== -1 || force) {
+                PVI.state = state;
+                if (!PVI.iFrame) {
+                    try {
+                        chrome.runtime.sendMessage({ cmd: "to_frame", state: PVI.state, fullZm: PVI.fullZm }).catch?.(() => {});
+                    } catch (_) { }
+                }
+            }
+        },
 
         convertSieveRegexes: function () {
             let s = cfg.sieve,
@@ -3253,12 +3299,14 @@
 
         show: function (msg, delayed) {
             if (PVI.iFrame) {
-                win.parent.postMessage({
-                    vdfDpshPtdhhd: "from_frame",
+                sendRuntimeMessage({
+                    cmd: "from_frame",
                     msg: msg,
                     x: PVI.x,
-                    y: PVI.y
-                 }, "*");
+                    y: PVI.y,
+                    x0: PVI.x0,
+                    y0: PVI.y0,
+                });
                 return;
             }
             if (!delayed && typeof msg === "string") {
@@ -3270,7 +3318,7 @@
                 if (cfg.hz.LDRdelay > 20) {
                     clearTimeout(PVI.timers.delayed_loader);
                     if (msg[0] !== "R" && PVI.state !== 3 && !PVI.fullZm) {
-                        PVI.state = 3;
+                        PVI.setState(3);
                         PVI.LDR_msg = msg;
                         PVI.timers.delayed_loader = setTimeout(PVI.delayed_loader, cfg.hz.LDRdelay);
                         return;
@@ -3311,7 +3359,7 @@
                 if (box.opacity === "0" && ((PVI.BOX === PVI.DIV && PVI.anim.opacity) || (PVI.BOX === PVI.LDR && cfg.hz.LDRanimate)))
                     if (PVI.state === 2) PVI.anim.opacityTransition();
                     else setTimeout(PVI.anim.opacityTransition, 0);
-                PVI.state = PVI.BOX === PVI.LDR ? 3 : 4;
+                PVI.setState(PVI.BOX === PVI.LDR ? 3 : 4);
 
                 if (cfg.hz.fzDefault && PVI.state === 4) {
                     PVI.fzEnable();
@@ -3560,19 +3608,18 @@
             if (!PVI.TRG) return;
             if (PVI.iFrame) {
                 i = PVI.TRG;
-                win.parent.postMessage(
-                    {
-                        vdfDpshPtdhhd: "from_frame",
-                        src: src,
-                        thumb: i.IMGS_thumb ? [i.IMGS_thumb, i.IMGS_thumb_ok] : null,
-                        album: i.IMGS_album ? { id: i.IMGS_album, list: PVI.stack[i.IMGS_album] } : null,
-                        caption: i.IMGS_caption,
-                        x: PVI.x,
-                        y: PVI.y,
-                        tbox: PVI.TBOX,
-                    },
-                    "*"
-                );
+                sendRuntimeMessage({
+                    cmd: "from_frame",
+                    src: src,
+                    thumb: i.IMGS_thumb ? [i.IMGS_thumb, i.IMGS_thumb_ok] : null,
+                    album: i.IMGS_album ? { id: i.IMGS_album, list: PVI.stack[i.IMGS_album] } : null,
+                    caption: i.IMGS_caption,
+                    x: PVI.x,
+                    y: PVI.y,
+                    x0: PVI.x0,
+                    y0: PVI.y0,
+                    tbox: PVI.TBOX,
+                });
                 return;
             }
             clearInterval(PVI.timers.onReady);
@@ -3880,7 +3927,7 @@
             PVI._genericHoverHref = null;
             PVI._genericHoverRestart = null;
             if (PVI.iFrame) {
-                win.parent.postMessage({ vdfDpshPtdhhd: "from_frame", hide: true }, "*");
+                sendRuntimeMessage({ cmd: "from_frame", hide: true });
                 return;
             } else win.removeEventListener("mousemove", PVI.m_move, true);
             if (PVI.state < 3 || PVI.LDR_msg || PVI.state === null) {
@@ -3894,7 +3941,7 @@
                 PVI.reset();
                 return;
             }
-            PVI.state = 2;
+            PVI.setState(2);
             if (PVI.CAP) {
                 PVI.HLP.textContent = "";
                 PVI.CAP.style.display = "none";
@@ -3911,7 +3958,7 @@
             PVI.timers.anim_end = setTimeout(PVI.reset, PVI.anim.maxDelay, null, e.relatedTarget);
         },
 
-        reset: function (preventImmediateHover, target) {
+        reset: function (preventImmediateHover, target, buble = true) {
             if (!PVI.DIV) return;
             if (PVI._genericHoverTimer) {
                 clearTimeout(PVI._genericHoverTimer);
@@ -3919,7 +3966,7 @@
             }
             PVI._genericHoverHref = null;
             PVI._genericHoverRestart = null;
-            if (PVI.iFrame) win.parent.postMessage({ vdfDpshPtdhhd: "from_frame", reset: true }, "*");
+            if (PVI.iFrame && buble) sendRuntimeMessage({ cmd: "from_frame", reset: true });
             if (PVI.state) win.removeEventListener("mousemove", PVI.m_move, true);
             PVI.node = null;
             PVI.LDR_msg = null;
@@ -3964,6 +4011,7 @@
             PVI.DIV.style.transform = "";
             PVI.DIV.dataset.rotate = "";
             PVI.DIV.classList.remove("fz");
+            doc.documentElement.classList.remove("imagus-fz");
             PVI.HD_cursor(true);
             if (PVI.fullZm) {
                 PVI.fullZm = false;
@@ -3981,7 +4029,11 @@
             PVI.showHVR(false, target);
             PVI.setCursor();
             PVI.gallery(0);
-            PVI.state = 1;
+            PVI.setState(1);
+
+            if (!PVI.iFrame) {
+                sendRuntimeMessage({ cmd: "to_frame", reset: true });
+            }
         },
 
         onVisibilityChange: function (e) {
@@ -4071,6 +4123,17 @@
             var pv;
             if (!cfg) return;
 
+            if (PVI.iFrame) {
+                if (PVI.state >= 0 && !e.defaultPrevented) {
+                    sendRuntimeMessage({
+                        cmd: "from_frame",
+                        action: "key_action",
+                        event: serializeEvent(e),
+                    });
+                }
+                return;
+            }
+
             if (shortcut.isModifier(e)) {
                 if (PVI.keyup_freeze_on || typeof PVI.freeze === "number") return;
                 if (!e.repeat && PVI.fullZm && (e.shiftKey || e.altKey || e.ctrlKey)) PVI.m_move(e);
@@ -4121,7 +4184,7 @@
             } else if (e.altKey && e.shiftKey) {
                 pv = true;
                 if (key === cfg.keys.hz_preload) {
-                    win.top.postMessage({ vdfDpshPtdhhd: "preload" }, "*");
+                    PVI.preload();
                 } else if (key === cfg.keys.hz_toggle) {
                     chrome.runtime.sendMessage({ cmd: "toggle" });
                 } else {
@@ -4446,8 +4509,8 @@
             if (!e && PVI.fullZm) return;
             win.removeEventListener("mouseover", PVI.m_over, true);
             doc.removeEventListener("wheel", PVI.onPageScroll, true);
-            doc.documentElement.removeEventListener("mouseleave", PVI.m_leave, false);
             PVI.fullZm = (cfg.hz.fzMode !== 1) !== !e?.shiftKey ? 1 : 2;
+            if (PVI.iFrame) return;
             PVI.switchToHiResInFZ();
             if (PVI.anim.maxDelay)
                 setTimeout(function () {
@@ -4475,6 +4538,10 @@
             win.addEventListener("click", PVI.fzClickAct, true);
             PVI.DIV.addEventListener("click", PVI.fzClickAct, true);
             PVI.DIV.classList.add("fz");
+            doc.documentElement.classList.add("imagus-fz");
+            if (!PVI.iFrame) {
+                sendRuntimeMessage({ cmd: "to_frame", fullZm: PVI.fullZm });
+            }
         },
 
         fzDragEnd: function () {
@@ -4545,8 +4612,7 @@
             if (PVI.freeze || PVI.keyup_freeze_on) return;
             if (e) {
                 if (PVI.fireHide) PVI.m_over({ relatedTarget: PVI.TRG });
-                PVI.x = e.clientX;
-                PVI.y = e.clientY;
+                savePointerPos(e);
             }
             PVI.freeze = true;
             win.addEventListener("mousemove", PVI.mover, true);
@@ -4794,7 +4860,7 @@
         },
 
         m_leave: function (e) {
-            if (!PVI.fireHide || e.relatedTarget) return;
+            if (!PVI.fireHide || e.relatedTarget || PVI.iFrame) return;
             if (PVI.x === e.clientX && PVI.y === e.clientY) return;
             PVI.m_over({ relatedTarget: PVI.TRG, clientX: e.clientX, clientY: e.clientY });
         },
@@ -4895,8 +4961,7 @@
                         // reset() cancelled the pending timer just armed; re-arm it.
                         PVI.genericHoverAlbum(trg, e.clientX, e.clientY);
                     }
-                    PVI.x = e.clientX;
-                    PVI.y = e.clientY;
+                    savePointerPos(e);
                     PVI.TRG = trg;
                     PVI.fireHide = true;
                     if (cfg.hz.capNoSBar) e.preventDefault();
@@ -4918,8 +4983,7 @@
                 }
                 PVI.TRG = trg;
                 PVI.SRC = cache || src;
-                PVI.x = e.clientX;
-                PVI.y = e.clientY;
+                savePointerPos(e);
                 var isFrozen = PVI.freeze && !cfg.hz.deactivate && !e[cfg._freezeTriggerEventKey];
                 if (
                     !isFrozen &&
@@ -5075,8 +5139,7 @@
                 const rot = PVI.state === 4 && PVI.DIV.curdeg % 180;
                 if (mdownstart === true) mdownstart = false;
                 if (trg) {
-                    PVI.x = e.clientX;
-                    PVI.y = e.clientY;
+                    savePointerPos(e);
                 }
                 if (PVI.fullZm > 1 && e[0] !== true) {
                     w = PVI.BOX.style;
@@ -5122,8 +5185,7 @@
                 }
                 return;
             }
-            PVI.x = e.clientX;
-            PVI.y = e.clientY;
+            savePointerPos(e);
             if (PVI.freeze && !cfg.hz.deactivate && !e[cfg._freezeTriggerEventKey]) return;
             if (PVI.state < 3) {
                 if (cfg.hz.delayOnIdle && PVI.fireHide !== 1 && PVI.state < 2) {
@@ -5259,77 +5321,81 @@
             }
         },
 
-        winOnMessage: function (e) {
-            var d = e.data;
-            var cmd = d && d.vdfDpshPtdhhd;
-            if (cmd === "toggle" || cmd === "preload" || cmd === "isFrame") {
-                var frms = win.frames;
-                if (!frms) return;
-                var i = frms.length;
-                while (i--) {
-                    if (!frms[i] || !frms[i].postMessage) continue;
-                    try {
-                        if (frms[i].location.href.lastIndexOf("about:", 0) === 0) continue;
-                    } catch (ex) { /* ignore */ }
-                    frms[i].postMessage({ vdfDpshPtdhhd: cmd, parent: doc.body.nodeName.toUpperCase() }, "*");
+        // handle messages from iframes
+        onIframeMessage: function (d) {
+            if (d.event) {
+                const event = {
+                    ...d.event,
+                    fromIframe: true,
+                    preventDefault: () => {},
+                    stopPropagation: () => {},
+                    stopImmediatePropagation: () => {},
+                };
+                if (event.type === "keydown" || d.action === "key_action") {
+                    PVI.key_action(event);
+                } else if (event.type === "mousedown") {
+                    onMouseDown(event);
+                } else if (event.type === "contextmenu") {
+                    onContextMenu(event);
                 }
-                if (cmd === "isFrame") {
-                    PVI.iFrame = d.parent === "BODY";
-                    if (!PVI.iFrame) win.addEventListener("resize", PVI.onWinResize);
-                } else PVI[cmd](d);
-            } else if (cmd === "from_frame") {
-                if (e.source === win) return;
-                const iframe = findIframe(e.source);
-                if (!iframe) return;
-                if (PVI.iFrame) {
-                    win.parent.postMessage(d, "*");
-                    return;
-                }
-                if (PVI.fullZm) return;
-                if (d.reset) {
-                    PVI.reset();
-                    return;
-                }
-                PVI.create();
-                PVI.fireHide = true;
-                PVI.TRG = PVI.HLP;
-                PVI.resetNode(PVI.TRG);
-                if (d.hide) {
-                    PVI.hide({ target: PVI.TRG, clientX: PVI.DIV.offsetWidth / 2 + cfg.hz.margin, clientY: PVI.DIV.offsetHeight / 2 + cfg.hz.margin });
-                    return;
-                }
+                return;
+            }
 
-                const rect = iframe.getBoundingClientRect() || { x: 0, y: 0 };
-                PVI.x = (d.x + rect.x) || 0;
-                PVI.y = (d.y + rect.y) || 0;
+            if (d.message) {
+                PVI.showMsg(d.message);
+                return;
+            }
+
+            if (PVI.fullZm) return;
+
+            if (d.reset) {
+                PVI.reset();
+                return;
+            }
+
+            PVI.create();
+            PVI.fireHide = true;
+            PVI.TRG = PVI.HLP;
+            PVI.resetNode(PVI.TRG);
+            if (d.hide) {
+                PVI.hide({ target: PVI.TRG, clientX: PVI.DIV.offsetWidth / 2 + cfg.hz.margin, clientY: PVI.DIV.offsetHeight / 2 + cfg.hz.margin });
+                return;
+            }
+
+            if (d.x) {
+                const iRect = {
+                    x: (d.x0 - PVI.x0) || 0,
+                    y: (d.y0 - PVI.y0) || 0,
+                };
+                PVI.x = d.x + iRect.x;
+                PVI.y = d.y + iRect.y;
                 if (d.tbox) {
                     PVI.TBOX = {
-                        left: d.tbox.left + rect.x,
-                        right: d.tbox.right + rect.x,
-                        top: d.tbox.top + rect.y,
-                        bottom: d.tbox.bottom + rect.y,
-                    }
+                        left: d.tbox.left + iRect.x,
+                        right: d.tbox.right + iRect.x,
+                        top: d.tbox.top + iRect.y,
+                        bottom: d.tbox.bottom + iRect.y,
+                    };
                 }
-
-                if (typeof d.msg === "string") {
-                    PVI.show(d.msg);
-                    return;
-                }
-                if (!d.src) return;
-                PVI.TRG.IMGS_caption = d.caption;
-                if (d.album) {
-                    PVI.TRG.IMGS_album = d.album.id;
-                    if (!PVI.stack[d.album.id]) PVI.stack[d.album.id] = d.album.list;
-                    d.album = "" + PVI.stack[d.album.id][0];
-                }
-                if (d.thumb && d.thumb[0]) {
-                    PVI.TRG.IMGS_thumb = d.thumb[0];
-                    PVI.TRG.IMGS_thumb_ok = d.thumb[1];
-                }
-                if (d.album) PVI.album(d.album);
-                else PVI.set(d.src);
-
             }
+
+            if (typeof d.msg === "string") {
+                PVI.show(d.msg);
+                return;
+            }
+            if (!d.src) return;
+            PVI.TRG.IMGS_caption = d.caption;
+            if (d.album) {
+                PVI.TRG.IMGS_album = d.album.id;
+                if (!PVI.stack[d.album.id]) PVI.stack[d.album.id] = d.album.list;
+                d.album = "" + PVI.stack[d.album.id][0];
+            }
+            if (d.thumb && d.thumb[0]) {
+                PVI.TRG.IMGS_thumb = d.thumb[0];
+                PVI.TRG.IMGS_thumb_ok = d.thumb[1];
+            }
+            if (d.album) PVI.album(d.album);
+            else PVI.set(d.src);
         },
 
         // MASS-DOWNLOAD: the 2nd/3rd arguments belong to the listener itself —
@@ -5600,9 +5666,6 @@
                 cfg.grantUrls.push({ op: grant[1], url: grant[2] });
                 PVI.resetNode(PVI.contextEvent.target || PVI.TRG);
 
-            } else if (d.cmd === "toggle" || d.cmd === "preload") {
-                win.top.postMessage({ vdfDpshPtdhhd: d.cmd, data: d.data }, "*");
-
             } else if (d.cmd === "prefsChanged") {
                 if (d.da && typeof d.da === "object" && cfg && cfg.da)
                     cfg.da = Object.assign({}, cfg.da, d.da);
@@ -5629,6 +5692,21 @@
                 PVI.showMsg(_("DOWNLOAD_DONE"));
             } else if (d.cmd === "download_failed") {
                 PVI.showMsg(_("DOWNLOAD_FAILED"));
+
+            } else if (d.cmd === "new_frame") {
+                sendRuntimeMessage({ cmd: "to_frame", frameId: d.frameId, state: PVI.state, fullZm: PVI.fullZm });
+
+            } else if (d.cmd === "from_frame") {
+                PVI.onIframeMessage?.(d);
+
+            } else if (d.cmd === "to_frame") {
+                if (!PVI.iFrame) return;
+                if (d.reset) {
+                    PVI.reset(undefined, undefined, false);
+                    return;
+                }
+                if (d.state !== undefined) PVI.setState(d.state, true);
+                if (d.fullZm && PVI.DIV) PVI.fzEnable();
 // >>> MASS-DOWNLOAD-MESSAGES
             } else if (d.cmd === 'pauseScanning') {
                 PVI.mdPaused = !!d.paused;
@@ -5760,7 +5838,7 @@
         init: function (e, deinit) {
             if (deinit) {
                 PVI.reset();
-                PVI.state = 0;
+                PVI.setState(0, true);
                 if (PVI.ROOT) {
                     doc.documentElement.removeChild(PVI.ROOT);
                     PVI.ROOT = PVI.BOX = PVI.DIV = PVI.MSG = PVI.HVR = PVI.CNT = PVI.VID = PVI.VIDEOJS = PVI.IMG = PVI.CAP = PVI.TRG = PVI.interlacer = null;
@@ -5810,11 +5888,13 @@
                 }
                 viewportDimensions();
                 Port.listen(PVI.onMessage);
-                catchEvent.onmessage = PVI.winOnMessage;
             }
             e = (deinit ? "remove" : "add") + "EventListener";
             doc[e]("wheel", PVI.onPageScroll, { capture: true, passive: true });
-            doc.documentElement[e]("mouseleave", PVI.m_leave, false);
+            if (!PVI.iFrame) {
+                doc.documentElement[e]("mouseleave", PVI.m_leave, false);
+                doc[e]("mouseleave", PVI.m_leave, false);
+            }
             doc[e]("visibilitychange", PVI.onVisibilityChange, true);
             win[e]("contextmenu", onContextMenu, true);
             win[e]("mouseover", PVI.m_over, true);
@@ -5882,7 +5962,6 @@
                 return;
             }
             PVI.capturedMoveEvent = e;
-            win.top.postMessage({ vdfDpshPtdhhd: "isFrame" }, "*");
             Port.listen(PVI.onMessage);
             Port.send({ cmd: "hello" }, PVI.onMessage);
         },
@@ -7880,5 +7959,4 @@ function genericPageImageFromHtml(html, pageUrl) {
 
     window.addEventListener("mousemove", PVI.onInitMouseMove, true);
     window.catchEvent ||= {};
-    catchEvent.onmessage = PVI.winOnMessage;
 })(window, document);

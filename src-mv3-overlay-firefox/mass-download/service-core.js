@@ -470,7 +470,11 @@ function handleDownloadAll(msg, sender, sendResponse) {
         mdSessionPrivate = tabs[0].incognito === true;
         downloadInitiatorTabId = tabId;
         mdSendToContent(tabId, { cmd: 'downloadAll' }, { frameId: 0 })
-            .then(function () {
+            .then(function (resp) {
+                if (resp && (resp.status === 'error' || resp.status === 'already running')) {
+                    sendResponse(resp);
+                    return;
+                }
                 sendResponse({ status: 'initiated' });
             })
             .catch(function (e) {

@@ -1512,23 +1512,15 @@ if($[1]==='albums')return [...$._.matchAll(/data-src="([^"]+)/g)].map(i=>[i[1].e
         assert.ok(/mdPaused = paused;/.test(setPaused) && /pauseScanning/.test(setPaused) && /if \(!paused\)/.test(setPaused),
             `P2: ${tree} — pausing must stop the page walk and resuming must restart the queues`);
         // PAUSE-TRANSPORT: the resume must restart the worker queues even when
-        // the page message cannot be delivered. P2 shipped a call to the FF-only
-        // mdSendToContent in Chrome, so every pause threw a ReferenceError and
-        // skipped the queue restart; a mid-walk resume then left the banner at
-        // "Scanning…" forever (reproduced live on e-hentai 4386957, 2026-12-08).
+        // the page message cannot be delivered. Both trees now share
+        // mdSendToContent (tabs.sendMessage normally, private port fallback).
         const transportAt = setPaused.indexOf("cmd: 'pauseScanning'");
         const resumeAt = setPaused.indexOf('if (!paused)');
         assert.ok(resumeAt >= 0 && transportAt > resumeAt,
             `P2: ${tree} — the queue restart must come BEFORE the page transport (a failed send must not park the queue)`);
-        if (tree === 'src-mv3-overlay') {
-            assert.ok(!/mdSendToContent\s*\(/.test(setPaused)
-                && /chrome\.tabs\.sendMessage\(downloadInitiatorTabId, \{ cmd: 'pauseScanning'/.test(setPaused),
-                `P2: ${tree} — Chrome has no mdSendToContent helper; use chrome.tabs.sendMessage`);
-        } else {
-            assert.ok(/mdSendToContent\(downloadInitiatorTabId, \{ cmd: 'pauseScanning'/.test(setPaused)
-                && /function mdSendToContent\(/.test(svc),
-                `P2: ${tree} — the Firefox port transport must carry the pause message`);
-        }
+        assert.ok(/mdSendToContent\(downloadInitiatorTabId, \{ cmd: 'pauseScanning'/.test(setPaused)
+            && /function mdSendToContent\(/.test(svc),
+            `P2: ${tree} — the shared transport must carry the pause message`);
         assert.ok(/paused: mdPaused/.test(cutFnFrom(core, 'handleGetDownloadStatus')),
             `P2: ${tree} — the status answer must carry the paused state`);
         assert.ok(/paused: mdPaused/.test(cutFnFrom(core, 'mdBuildSnapshot')),
@@ -3004,19 +2996,23 @@ return _mdTabSafeToClose;`)();
         };
         const empty = await runReg([]);
         const defs = empty.defs;
-        assert.deepStrictEqual(empty.calls.register, [['app.js', 'content.js']],
-            `US: ${tree} — an empty registration registers both scripts in one call`);
+        assert.deepStrictEqual(defs.map((s) => s.id), ['main_world.js', 'app.js', 'content.js'],
+            `US: ${tree} — main_world, app and content descriptors are registered`);
+        assert.strictEqual(defs[0].world, 'MAIN', `US: ${tree} — main_world runs in MAIN world`);
+        assert.strictEqual(defs[0].js[0].file, 'content/main_world.js', `US: ${tree} — main_world file path`);
+        assert.deepStrictEqual(empty.calls.register, [['main_world.js', 'app.js', 'content.js']],
+            `US: ${tree} — an empty registration registers all scripts in one call`);
         assert.deepStrictEqual(empty.calls.unregister, [], `US: ${tree} — first registration must not unregister first`);
         const healthy = await runReg(defs);
         assert.strictEqual(healthy.calls.get, 1, `US: ${tree} — healthy boot must read getScripts`);
         assert.deepStrictEqual(healthy.calls.update, [], `US: ${tree} — healthy boot must not update`);
         assert.deepStrictEqual(healthy.calls.register, [], `US: ${tree} — healthy boot must not register`);
         assert.deepStrictEqual(healthy.calls.unregister, [], `US: ${tree} — healthy boot must not unregister`);
-        const partial = await runReg([defs[0]]);
+        const partial = await runReg([defs[0], defs[1]]);
         assert.deepStrictEqual(partial.calls.register, [['content.js']],
             `US: ${tree} — a partial registration adds only the missing script`);
-        assert.deepStrictEqual(partial.calls.unregister, [], `US: ${tree} — partial repair must not unregister the existing app.js`);
-        const changed = await runReg([{ ...defs[0], runAt: 'document_idle' }, defs[1]]);
+        assert.deepStrictEqual(partial.calls.unregister, [], `US: ${tree} — partial repair must not unregister the existing scripts`);
+        const changed = await runReg([defs[0], { ...defs[1], runAt: 'document_idle' }, defs[2]]);
         assert.deepStrictEqual(changed.calls.update, [['app.js']],
             `US: ${tree} — a changed descriptor is updated in place, not dropped`);
         assert.deepStrictEqual(changed.calls.register, [], `US: ${tree} — unchanged script must stay untouched`);
@@ -4043,8 +4039,12 @@ const cManifest = JSON.parse(fsMod.readFileSync(join(repoRoot, 'src-mv3-overlay/
 const fManifest = JSON.parse(fsMod.readFileSync(join(repoRoot, 'src-mv3-overlay-firefox/manifest.json'), 'utf8'));
 assert.ok(cManifest.permissions.includes('contextMenus'), 'F-05: Chrome must request contextMenus');
 assert.ok(fManifest.permissions.includes('contextMenus'), 'F-05: Firefox must keep contextMenus');
-assert.ok(!fManifest.content_scripts, 'F-01: Firefox must not register a page-visible relay content script');
 for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const manifest = JSON.parse(fsMod.readFileSync(join(repoRoot, `${tree}/manifest.json`), 'utf8'));
+    const scripts = manifest.content_scripts || [];
+    assert.strictEqual(scripts.length, 1, `F-01: ${tree} — one CSS-only content script entry is expected`);
+    assert.deepStrictEqual(scripts[0].css, ['content/content.css'], `F-01: ${tree} — content_scripts only injects CSS`);
+    assert.ok(!scripts[0].js, `F-01: ${tree} — no page-visible JS relay content script`);
     assert.ok(!fsMod.existsSync(join(repoRoot, `${tree}/content/relay.js`)),
         `F-01: ${tree} — the forgeable relay must stay deleted`);
 }
@@ -4242,11 +4242,17 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
     const app = readNorm(tree, 'common/app.js');
     const sw = readNorm(tree, 'background/service.js');
     assert.ok(!/cmd === ["']relay["']/.test(content), `F-01: ${tree} — no page postMessage relay branch`);
+    assert.ok(!/vdfDpshPtdhhd|winOnMessage/.test(content) && !/vdfDpshPtdhhd/.test(app),
+        `F-01: ${tree} — iframe messaging must not use the page-visible postMessage bridge`);
+    assert.ok(/cmd: "from_frame"/.test(content) && /cmd: "to_frame"/.test(content)
+        && /onIframeMessage: function/.test(content),
+        `F-01: ${tree} — iframe messages travel over extension runtime messaging`);
+    assert.ok(/case "from_frame":[\s\S]{0,260}sender\.frameId/.test(sw),
+        `F-01: ${tree} — the worker routes from_frame by sender.frameId`);
     assert.ok(!/attachShadow\(\{ mode: "open" \}\)/.test(content), `F-03: ${tree} — the toolbar shadow root must be closed`);
     assert.ok(!/ROOT\.shadowRoot/.test(content), `F-03: ${tree} — no code may read host.shadowRoot`);
     assert.ok(/if \(!e\.isTrusted\) return;/.test(content), `F-03: ${tree} — toolbar clicks must be trusted`);
     assert.ok(/if \(!event\.isTrusted\) return;/.test(app), `F-03: ${tree} — keyboard input must be trusted`);
-    assert.ok(/if \(e\.source === win\) return;/.test(content), `F-03: ${tree} — the top page cannot spoof from_frame`);
     // F-02 was reverted: a manual Update applies immediately (no trust/hash gate),
     // and the sieve keeps updating automatically. Only the invisible transport
     // guards (HTTPS, size cap) remain.
@@ -4260,29 +4266,79 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         `F-02: ${tree} — no trust defaults are stored`);
 }
 
-const ffService = readNorm('src-mv3-overlay-firefox', 'background/service.js');
-const transportWorld = new Function(`
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const service = readNorm(tree, 'background/service.js');
+    assert.ok(/^chrome\.runtime\.onUserScriptConnect\?\.addListener\(mdRegisterContentPort\);$/m.test(service),
+        `F-01: ${tree} — onUserScriptConnect is registered at top level`);
+    const transportWorld = new Function('platform', `
 const mdContentPorts = new Map();
-${cutFnFrom(ffService, 'mdRegisterContentPort')}
-${cutFnFrom(ffService, 'mdHasContentPort')}
-${cutFnFrom(ffService, 'mdWaitForContentPort')}
-${cutFnFrom(ffService, 'mdSendToContent')}
-return { register: mdRegisterContentPort, send: mdSendToContent, ports: mdContentPorts };`)();
-const sent = [];
-const fakePort = {
-    sender: { tab: { id: 5 }, frameId: 0 },
-    onDisconnect: { addListener: function (fn) { this.fn = fn; } },
-    postMessage: function (m) { sent.push(m); }
-};
-transportWorld.register(fakePort);
-await transportWorld.send(5, { cmd: 'frame0' }, { frameId: 0 });
-assert.strictEqual(sent.length, 1, 'F-01: mdSendToContent delivers to the matching frame');
-await assert.rejects(transportWorld.send(5, { cmd: 'frame1' }, { frameId: 1 }), /No user-script port/,
-    'F-01: mdSendToContent must reject when no matching frame has a port');
-fakePort.onDisconnect.fn();
-assert.strictEqual(transportWorld.ports.size, 0, 'F-01: a disconnected port must be forgotten');
-assert.ok(/^chrome\.runtime\.onUserScriptConnect\?\.addListener\(mdRegisterContentPort\);$/m.test(ffService),
-    'F-01: onUserScriptConnect is registered at top level');
+${cutFnFrom(service, 'mdRegisterContentPort')}
+${cutFnFrom(service, 'mdHasContentPort')}
+${cutFnFrom(service, 'mdWaitForContentPort')}
+${cutFnFrom(service, 'mdPostToContentPorts')}
+${cutFnFrom(service, 'mdSendToContent')}
+return { register: mdRegisterContentPort, send: mdSendToContent, ports: mdContentPorts };`)(tree.endsWith('firefox') ? 'firefox' : 'chrome');
+    const sent = [];
+    const fakePort = {
+        sender: { tab: { id: 5 }, frameId: 0 },
+        onDisconnect: { addListener: function (fn) { this.fn = fn; } },
+        postMessage: function (m) { sent.push(m); }
+    };
+    transportWorld.register(fakePort);
+    await transportWorld.send(5, { cmd: 'frame0' }, { frameId: 0 });
+    assert.strictEqual(sent.length, 1, `F-01: ${tree} — mdSendToContent delivers to the matching frame`);
+    await assert.rejects(transportWorld.send(5, { cmd: 'frame1' }, { frameId: 1 }), /No user-script port/,
+        `F-01: ${tree} — mdSendToContent must reject when no matching frame has a port`);
+    fakePort.onDisconnect.fn();
+    assert.strictEqual(transportWorld.ports.size, 0, `F-01: ${tree} — a disconnected port must be forgotten`);
+}
+// Chrome normal path (no ports) still uses tabs.sendMessage and returns its answer.
+{
+    const service = readNorm('src-mv3-overlay', 'background/service.js');
+    const calls = [];
+    const world = new Function('platform', 'chrome', `
+const mdContentPorts = new Map();
+${cutFnFrom(service, 'mdRegisterContentPort')}
+${cutFnFrom(service, 'mdHasContentPort')}
+${cutFnFrom(service, 'mdWaitForContentPort')}
+${cutFnFrom(service, 'mdPostToContentPorts')}
+${cutFnFrom(service, 'mdSendToContent')}
+return mdSendToContent;`)( 'chrome', {
+        tabs: { sendMessage: function (tabId, message, options) { calls.push({ tabId, message, options }); return Promise.resolve({ ok: true }); } }
+    });
+    const answer = await world(7, { cmd: 'probe' }, { frameId: 2 });
+    assert.deepStrictEqual(answer, { ok: true }, 'F-01: Chrome tabs.sendMessage answer is returned');
+    assert.deepStrictEqual(calls, [{ tabId: 7, message: { cmd: 'probe' }, options: { frameId: 2 } }],
+        'F-01: Chrome normal path targets the requested frame');
+}
+// Chrome fallback path: once a port exists for a tab, messages use the port (not tabs.sendMessage).
+{
+    const service = readNorm('src-mv3-overlay', 'background/service.js');
+    const portSent = [];
+    let tabsCalls = 0;
+    const world = new Function('platform', 'chrome', `
+const mdContentPorts = new Map();
+${cutFnFrom(service, 'mdRegisterContentPort')}
+${cutFnFrom(service, 'mdHasContentPort')}
+${cutFnFrom(service, 'mdWaitForContentPort')}
+${cutFnFrom(service, 'mdPostToContentPorts')}
+${cutFnFrom(service, 'mdSendToContent')}
+return { send: mdSendToContent, register: mdRegisterContentPort };`)( 'chrome', {
+        tabs: { sendMessage: function () { tabsCalls++; return Promise.resolve('tabs'); } }
+    });
+    world.register({
+        sender: { tab: { id: 9 }, frameId: 0 },
+        onDisconnect: { addListener() {} },
+        postMessage: (m) => portSent.push(m),
+    });
+    await world.send(9, { cmd: 'via-port' }, { frameId: 0 });
+    assert.strictEqual(tabsCalls, 0, 'F-01: Chrome fallback uses the private port when present');
+    assert.deepStrictEqual(portSent, [{ cmd: 'via-port' }], 'F-01: Chrome fallback port receives the message');
+    // Another tab without a port still uses tabs.sendMessage.
+    assert.strictEqual(await world.send(10, { cmd: 'other-tab' }, { frameId: 0 }), 'tabs',
+        'F-01: a port in one tab must not reroute another tab');
+    assert.strictEqual(tabsCalls, 1, 'F-01: tab without port keeps the normal Chrome transport');
+}
 
 // F-04: invalid stored regexes never throw in the matcher.
 for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
@@ -5573,4 +5629,87 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         `SAFE-FILENAME: ${tree} - mass save sanitizes its base name and never emits a bare dir/`);
 }
 console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, synchronous themes, filename sanitization) hold');
+
+// MAIN-world bridge: app.js getMainWorldVar reads page variables through
+// content/main_world.js. Executed in isolated VM contexts (both trees).
+{
+    const vm = await import('node:vm');
+    const plain = (value) => JSON.parse(JSON.stringify(value));
+    for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+        const mainCode = readNorm(tree, 'content/main_world.js');
+        const appCode = readNorm(tree, 'common/app.js');
+        assert.strictEqual(mainCode, readNorm('src-mv3-overlay', 'content/main_world.js'),
+            `MAIN-WORLD: ${tree} — main_world.js is mirrored`);
+        assert.strictEqual(appCode, readNorm('src-mv3-overlay', 'common/app.js'),
+            `MAIN-WORLD: ${tree} — app.js is mirrored`);
+        assert.ok(/function getMainWorldVar\(path\)/.test(appCode),
+            `MAIN-WORLD: ${tree} — getMainWorldVar is exposed`);
+        const makeBridge = (mainVars = {}) => {
+            const attrs = new Map();
+            const listeners = new Map();
+            const documentElement = {
+                getAttribute: (name) => attrs.has(name) ? attrs.get(name) : null,
+                setAttribute: (name, value) => attrs.set(name, String(value)),
+                removeAttribute: (name) => attrs.delete(name),
+            };
+            const sharedDocument = {
+                documentElement,
+                addEventListener(type, fn) {
+                    if (!listeners.has(type)) listeners.set(type, []);
+                    listeners.get(type).push(fn);
+                },
+                dispatchEvent(event) {
+                    for (const fn of listeners.get(event.type) ?? []) fn(event);
+                    return true;
+                },
+            };
+            const mainWindow = { ...mainVars };
+            const mainContext = vm.createContext({ window: mainWindow, document: sharedDocument });
+            vm.runInContext(mainCode, mainContext, { filename: `${tree}/content/main_world.js` });
+            const userWindow = { addEventListener() {} };
+            const userContext = vm.createContext({
+                window: userWindow,
+                document: sharedDocument,
+                Event,
+                navigator: { userAgent: 'Chrome' },
+                location: { protocol: 'https:' },
+                chrome: { runtime: {} },
+            });
+            vm.runInContext(appCode, userContext, { filename: `${tree}/common/app.js` });
+            return { getMainWorldVar: userContext.getMainWorldVar, attrs, mainWindow, mainContext };
+        };
+        const bridge = makeBridge({
+            strVal: 'hello',
+            nested: { deep: { items: [{ id: 1 }, { id: 2 }], 'a.b.c': 10 } },
+            'dotted.key': { 'inner.key': 'direct' },
+        });
+        assert.strictEqual(bridge.getMainWorldVar('strVal'), 'hello', `MAIN-WORLD: ${tree} — top-level read`);
+        assert.deepStrictEqual(plain(bridge.getMainWorldVar('nested.deep.items.1')), { id: 2 },
+            `MAIN-WORLD: ${tree} — nested path read`);
+        assert.strictEqual(bridge.getMainWorldVar(['nested', 'deep', 'a.b.c']), 10,
+            `MAIN-WORLD: ${tree} — array path read`);
+        assert.strictEqual(bridge.getMainWorldVar(['dotted.key', 'inner.key']), 'direct',
+            `MAIN-WORLD: ${tree} — dotted key array read`);
+        assert.strictEqual(bridge.getMainWorldVar('missing.child'), undefined,
+            `MAIN-WORLD: ${tree} — missing path is undefined`);
+        assert.strictEqual(bridge.attrs.size, 0, `MAIN-WORLD: ${tree} — temporary attributes are cleaned`);
+        const shared = { tag: 'ok' };
+        const cyclic = { name: 'root', a: shared, b: shared, big: 9007199254740993n };
+        cyclic.self = cyclic;
+        const cyclicBridge = makeBridge({ cyclic });
+        assert.deepStrictEqual(plain(cyclicBridge.getMainWorldVar('cyclic')), {
+            name: 'root', a: { tag: 'ok' }, b: { tag: 'ok' }, big: '9007199254740993',
+        }, `MAIN-WORLD: ${tree} — circular/shared/BigInt serialization`);
+        let getterCalls = 0;
+        const onceBridge = makeBridge();
+        Object.defineProperty(onceBridge.mainWindow, 'counter', {
+            enumerable: true,
+            get() { getterCalls += 1; return getterCalls; },
+        });
+        vm.runInContext(mainCode, onceBridge.mainContext, { filename: `${tree}/content/main_world.js` });
+        assert.strictEqual(onceBridge.getMainWorldVar('counter'), 1,
+            `MAIN-WORLD: ${tree} — duplicate injection keeps one listener`);
+    }
+    console.log('md-unit-smoke: MAIN-world bridge reads page variables safely (both trees)');
+}
 

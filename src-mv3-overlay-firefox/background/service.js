@@ -23,7 +23,8 @@ const platform = navigator.userAgent.includes('Firefox') ? "firefox" : "chrome";
 // Background -> USER_SCRIPT transport. Firefox content scripts are an event
 // page/manifest world and `tabs.sendMessage` cannot reach the USER_SCRIPT
 // world; the injected relay that used to bridge it was page-forgeable. A
-// runtime port is extension-private and survives the page.
+// runtime port is extension-private and survives the page. On Chrome the same
+// port is a fallback when the user-script world has no runtime.onMessage.
 const mdContentPorts = new Map();
 
 function mdRegisterContentPort(port) {
@@ -66,16 +67,9 @@ function mdWaitForContentPort(tabId, frameId, timeoutMs) {
     });
 }
 
-function mdSendToContent(tabId, message, opts) {
-    const frameId = opts && opts.frameId;
+function mdPostToContentPorts(tabId, message, frameId) {
     const entries = mdContentPorts.get(tabId);
-    if (!entries || !entries.size) {
-        // No port at all is the wake-up race (F-13); a frame mismatch below is
-        // a caller error and must not wait.
-        return mdWaitForContentPort(tabId, null, 1500).then(function () {
-            return mdSendToContent(tabId, message, opts);
-        });
-    }
+    if (!entries || !entries.size) return 0;
     let sent = 0;
     for (const entry of Array.from(entries)) {
         if (frameId != null && entry.frameId !== frameId) continue;
@@ -86,10 +80,38 @@ function mdSendToContent(tabId, message, opts) {
             entries.delete(entry);
         }
     }
-    if (!sent) {
-        return Promise.reject(new Error("No user-script port for tab " + tabId + " frame " + frameId));
+    return sent;
+}
+
+function mdSendToContent(tabId, message, opts) {
+    const frameId = opts && opts.frameId;
+    const entries = mdContentPorts.get(tabId);
+    if (entries && entries.size) {
+        if (mdPostToContentPorts(tabId, message, frameId) > 0) return Promise.resolve();
+        if (platform === "firefox") {
+            return Promise.reject(new Error("No user-script port for tab " + tabId + " frame " + frameId));
+        }
+        return mdWaitForContentPort(tabId, frameId, 1500).then(function () {
+            if (mdPostToContentPorts(tabId, message, frameId) > 0) return;
+            throw new Error("No user-script port for tab " + tabId + " frame " + frameId);
+        });
     }
-    return Promise.resolve();
+    if (platform === "firefox") {
+        // No port at all is the wake-up race (F-13); a frame mismatch above is
+        // a caller error and must not wait.
+        return mdWaitForContentPort(tabId, null, 1500).then(function () {
+            return mdSendToContent(tabId, message, opts);
+        });
+    }
+    const options = frameId != null ? { frameId: frameId } : undefined;
+    try {
+        const pending = options
+            ? chrome.tabs.sendMessage(tabId, message, options)
+            : chrome.tabs.sendMessage(tabId, message);
+        return Promise.resolve(pending);
+    } catch (e) {
+        return Promise.reject(e);
+    }
 }
 
 
@@ -817,12 +839,12 @@ function mdFetchViaTab(sender, url, postData) {
     if (!sender || !sender.tab || sender.tab.id == null) return Promise.resolve(null);
     if (target.origin !== page.origin) return Promise.resolve(null);
     if (!/^https?:$/.test(target.protocol)) return Promise.resolve(null);
-    return chrome.tabs.sendMessage(sender.tab.id, {
+    return mdSendToContent(sender.tab.id, {
         cmd: "mdFetchPage",
         url: target.href,
         method: postData ? "POST" : "GET",
         postData: postData || null,
-    }).then((r) => (r && r.ok && typeof r.body === "string") ? r.body : null)
+    }, { frameId: sender.frameId || 0 }).then((r) => (r && r.ok && typeof r.body === "string") ? r.body : null)
         .catch(() => null);
 }
 
@@ -915,6 +937,17 @@ function handleMessage(message, sender, sendResponse) {
             deinitTabs();
             break;
 
+        case "from_frame":
+            if (!sender || !sender.tab || sender.tab.id == null) break;
+            msg.frameId = sender.frameId || 0;
+            mdSendToContent(sender.tab.id, msg, { frameId: 0 }).catch(() => {});
+            break;
+
+        case "to_frame":
+            if (!sender || !sender.tab || sender.tab.id == null) break;
+            mdSendToContent(sender.tab.id, msg, { frameId: msg.frameId }).catch(() => {});
+            break;
+
         case "cfg_get":
             if (!Array.isArray(msg.keys)) {
                 msg.keys = [msg.keys];
@@ -947,7 +980,7 @@ function handleMessage(message, sender, sendResponse) {
                     const da = msg.prefs.da;
                     chrome.tabs.query({ url: "<all_urls>" }).then(function (tabs) {
                         tabs.forEach(function (tab) {
-                            chrome.tabs.sendMessage(tab.id, { cmd: "prefsChanged", da: da }).catch(function () { });
+                            mdSendToContent(tab.id, { cmd: "prefsChanged", da: da }).catch(function () { });
                         });
                     }).catch(function () { });
                 }
@@ -1673,6 +1706,14 @@ function mdRegistrationAlreadyDone(error) {
 
 const MD_USER_SCRIPTS = [
     {
+        id: "main_world.js",
+        allFrames: true,
+        matches: ["<all_urls>"],
+        runAt: "document_start",
+        world: "MAIN",
+        js: [{ file: "content/main_world.js" }],
+    },
+    {
         id: "app.js",
         allFrames: true,
         matches: ["<all_urls>"],
@@ -1734,10 +1775,11 @@ async function mdDoRegisterContentScripts() {
         const changed = MD_USER_SCRIPTS.filter((s) => byId.has(s.id) && !mdSameUserScript(byId.get(s.id), s));
         const wanted = new Set(MD_USER_SCRIPTS.map((s) => s.id));
         const extra = have.filter((s) => !wanted.has(s.id)).map((s) => s.id);
-        // Never unregister the desired scripts first: app.js (document_start)
-        // and content.js (document_idle) must stay registered while a page loads.
-        // An unregister/register window can skip app.js and then run content.js,
-        // which throws "Port is not defined" on the page's first mousemove.
+        // Never unregister the desired scripts first: main_world.js, app.js
+        // (document_start) and content.js (document_idle) must stay registered
+        // while a page loads. An unregister/register window can skip app.js and
+        // then run content.js, which throws "Port is not defined" on the
+        // page's first mousemove.
         if (changed.length) await chrome.userScripts.update(changed);
         if (missing.length) await chrome.userScripts.register(missing);
         if (extra.length) await chrome.userScripts.unregister({ ids: extra });
@@ -1811,6 +1853,13 @@ async function initTab(sender, sendResponse) {
         sendResponse(resp);
     } else {
         mdSendToContent(sender.tab.id, resp, { frameId: sender.frameId || 0 }).catch(() => {});
+    }
+    if (sender.frameId) {
+        mdSendToContent(
+            sender.tab.id,
+            { cmd: "new_frame", frameId: sender.frameId },
+            { frameId: 0 }
+        ).catch(() => {});
     }
 }
 
@@ -2126,7 +2175,7 @@ if (chrome.contextMenus) {
         if (info.menuItemId === "open-options") {
             chrome.runtime.openOptionsPage();
         } else if (info.menuItemId === "ignore-element" && tab?.id) {
-            mdSendToContent(tab.id, { cmd: "ignore_element" }).catch(() => {});
+            mdSendToContent(tab.id, { cmd: "ignore_element" }, { frameId: info.frameId }).catch(() => {});
         }
     });
 }

@@ -2177,3 +2177,45 @@ gate), `331d5bc` title-attribute behavior, and the 11.29 UI rewrite. `#183`
 duplicate-extension behavior is already covered by our broader
 `mdWithExtension()` and its existing tests.
 
+## 2026-12-18 — A1: transport/iframe/MAIN-world port (port-upstream-v2026.12.14)
+
+Ported the communication layer from upstream 11.29/12.14 while keeping our
+F-01 Firefox port and idempotent ensure:
+
+- `common/app.js`: removed the page-visible `window.postMessage` bridge;
+  `useUserScriptPort = !isExtensionPage && (platform === "firefox" || !chrome.runtime.onMessage)`
+  lets Chrome fall back to the private port when the user-script world has no
+  `runtime.onMessage`; added `getMainWorldVar(path)`. The trusted-keydown
+  guard stays in app.js (F-03).
+- `content/main_world.js` (both trees): MAIN-world bridge; registered by the
+  ensure as `main_world.js` (`world: "MAIN"`, `document_start`) next to
+  `app.js` and `content.js`. `content/content.css` is injected via
+  `content_scripts.css` (only CSS, no page-visible JS).
+- `content/content.js`: iframe traffic now uses `chrome.runtime.sendMessage`
+  (`from_frame` / `to_frame` / `new_frame`); removed `winOnMessage`,
+  `findIframe`/`findRoots` and the `isFrame`/`preload`/`toggle` postMessage
+  broadcasts; added `serializeEvent`, `savePointerPos`, `onIframeMessage`,
+  `PVI.setState` state sync, and `imagus-fz` class toggling for iframe pointer
+  events.
+- `background/service.js` (both trees): shared `mdContentPorts` +
+  `mdSendToContent` (port per tab/frame when present; Firefox waits for its
+  port; Chrome normal uses `tabs.sendMessage` and returns its answer). Added
+  `from_frame`/`to_frame` routing by `sender.frameId`, `new_frame` on hello
+  from a child frame, `onUserScriptConnect` registration in Chrome, and moved
+  all background→content messages (including mass-download service-core) to
+  the shared transport. Chrome fallback chooses ports per tab, not by a global
+  `size` check (upstream's global check can misroute another tab).
+
+Verified: all product gates pass; Chrome lab A1 probes:
+- `a1-iframe-probe.mjs`: 3 descriptors registered (main_world in MAIN), iframe
+  generic hover shows a 6-item album, parent receives `from_frame`, state 4 is
+  synced back to the frame, zero page exceptions;
+- `a1-scan-probe.mjs`: Ctrl+Q mass scan starts (`phase=scan`) with no page
+  exceptions and stops cleanly;
+- `port-fix-probe.mjs`: healthy ensure makes no writes; partial/empty/changed
+  repair all 3 descriptors; no page-load exceptions.
+Unit locks: `md-unit-smoke` covers 3-descriptor ensure, MAIN bridge VM tests,
+F-01 runtime iframe messaging (no postMessage), per-tab Chrome fallback and
+`verify-phase1` downloadAll transport. Firefox was verified by static gates
+only in this pass (no live FF run).
+

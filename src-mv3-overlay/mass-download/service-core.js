@@ -469,20 +469,19 @@ function handleDownloadAll(msg, sender, sendResponse) {
         const tabId = tabs[0].id;
         mdSessionPrivate = tabs[0].incognito === true;
         downloadInitiatorTabId = tabId;
-        chrome.tabs.sendMessage(tabId, { cmd: 'downloadAll' }, { frameId: 0 }, function (resp) {
-            const err = chrome.runtime.lastError;
-            if (err) {
+        mdSendToContent(tabId, { cmd: 'downloadAll' }, { frameId: 0 })
+            .then(function (resp) {
+                if (resp && (resp.status === 'error' || resp.status === 'already running')) {
+                    sendResponse(resp);
+                    return;
+                }
+                sendResponse({ status: 'initiated' });
+            })
+            .catch(function (e) {
                 downloadInitiatorTabId = null;
                 console.warn(manifest.name + ': Failed to send downloadAll to content script');
-                sendResponse({ status: 'error', message: err.message });
-                return;
-            }
-            if (resp && (resp.status === 'error' || resp.status === 'already running')) {
-                sendResponse(resp);
-                return;
-            }
-            sendResponse({ status: 'initiated' });
-        });
+                sendResponse({ status: 'error', message: String(e && e.message || e) });
+            });
     });
     return true;
 }
@@ -824,11 +823,8 @@ function handleSetPaused(msg) {
         processDownloadQueue();
     }
     if (downloadInitiatorTabId != null) {
-        // Chrome has no mdSendToContent helper (that is the Firefox port
-        // transport); using it here threw a ReferenceError on every pause and
-        // skipped the queue restart below. See PAUSE-TRANSPORT in md-unit-smoke.
         try {
-            chrome.tabs.sendMessage(downloadInitiatorTabId, { cmd: 'pauseScanning', paused }).catch(() => {});
+            mdSendToContent(downloadInitiatorTabId, { cmd: 'pauseScanning', paused }).catch(() => {});
         } catch (e) {
             console.warn(manifest.name + ': pause message not delivered', e);
         }
@@ -944,7 +940,7 @@ function handleStopScanning() {
     clearSessionKeepalive();
 
     if (downloadInitiatorTabId) {
-        chrome.tabs.sendMessage(downloadInitiatorTabId, { cmd: 'stopScanning' }).catch(() => { downloadInitiatorTabId = null; });
+        mdSendToContent(downloadInitiatorTabId, { cmd: 'stopScanning' }).catch(() => { downloadInitiatorTabId = null; });
     }
 
     setTimeout(checkAllQueuesEmpty, 500);
@@ -1561,7 +1557,7 @@ function mdAskInitiatorToResume() {
     if (downloadInitiatorTabId == null || contentScanDone) return;
     mdResumeAskedAt = Date.now();
     try {
-        chrome.tabs.sendMessage(downloadInitiatorTabId, { cmd: 'resumeGroupAnalysis' })
+        mdSendToContent(downloadInitiatorTabId, { cmd: 'resumeGroupAnalysis' })
             .catch(function () { mdCheckInitiatorGone(); });
     } catch (e) {
         mdCheckInitiatorGone();
@@ -2379,7 +2375,7 @@ function releaseDownloadSlot(task) {
             // Chrome path: the object URL lives in the PAGE's URL registry — ask
             // the content script to revoke it (fire-and-forget; if the initiator
             // tab is gone the blob dies with the page anyway).
-            chrome.tabs.sendMessage(downloadInitiatorTabId, { cmd: 'revokeObjectUrl', url: task._objectUrl }).catch(() => {});
+            mdSendToContent(downloadInitiatorTabId, { cmd: 'revokeObjectUrl', url: task._objectUrl }).catch(() => {});
         }
         task._objectUrl = null;
     }
@@ -3387,7 +3383,7 @@ function triggerRefererDownload(task) {
             updateDownloadProgress(retryUrl, 'failed', 0, 'Referer retry timed out', null, entry.task);
         }
     }, 30000);
-    chrome.tabs.sendMessage(downloadInitiatorTabId, {
+    mdSendToContent(downloadInitiatorTabId, {
         cmd: 'downloadWithReferer',
         url: task.url,
         referer: task.referer || '',
@@ -5546,7 +5542,7 @@ async function processUrlGroupsWithValidation(groups, referer, sender) {
     }
     if (mdScanPhases.groupsEnd == null) mdScanPhases.groupsEnd = Date.now();
     if (downloadInitiatorTabId) {
-        chrome.tabs.sendMessage(downloadInitiatorTabId, { cmd: 'groupAnalysisComplete', processedCount: foundUrls })
+        mdSendToContent(downloadInitiatorTabId, { cmd: 'groupAnalysisComplete', processedCount: foundUrls })
             .catch(() => { mdCheckInitiatorGone(); });
     }
     setTimeout(checkAllQueuesEmpty, 1000);

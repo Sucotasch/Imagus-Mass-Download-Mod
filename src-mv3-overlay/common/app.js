@@ -1,10 +1,41 @@
 "use strict";
 
-let cfg;
+var cfg;
 
 window.catchEvent = {};
 const app = {};
 const platform = navigator.userAgent.includes('Firefox') ? "firefox" : "chrome";
+const isExtensionPage = typeof location !== "undefined" && location.protocol.endsWith("-extension:");
+
+function getMainWorldVar(path) {
+    if (typeof document === "undefined") return undefined;
+    const isValidString = typeof path === "string" && path.length > 0;
+    const isValidArray =
+        Array.isArray(path) &&
+        path.length > 0 &&
+        path.every(k => typeof k === "string" || typeof k === "number");
+    if (!isValidString && !isValidArray) return undefined;
+
+    const root = document.documentElement;
+    if (!root) return undefined;
+
+    const EVENT_NAME = "imagus-get-main-var";
+    const REQ_ATTR = "data-imagus-var-req";
+    const RES_ATTR = "data-imagus-var-res";
+
+    root.removeAttribute(RES_ATTR);
+    root.setAttribute(REQ_ATTR, JSON.stringify(path));
+    try {
+        document.dispatchEvent(new Event(EVENT_NAME));
+        const raw = root.getAttribute(RES_ATTR);
+        return raw !== null ? JSON.parse(raw) : undefined;
+    } catch {
+        return undefined;
+    } finally {
+        root.removeAttribute(REQ_ATTR);
+        root.removeAttribute(RES_ATTR);
+    }
+}
 
 function buildNodes(element, nodes) {
     if (!element || !Array.isArray(nodes)) {
@@ -54,18 +85,6 @@ function buildNodes(element, nodes) {
     return element;
 }
 
-// Message event listener
-window.addEventListener(
-    "message",
-    function (event) {
-        if (event.data?.vdfDpshPtdhhd) {
-            event.stopImmediatePropagation();
-            catchEvent?.onmessage?.(event);
-        }
-    },
-    true
-);
-
 // Keydown event listener
 window.addEventListener(
     "keydown",
@@ -103,8 +122,10 @@ function mdClassifySendError(message) {
     return 'no-answer';
 }
 
+const useUserScriptPort = !isExtensionPage && (platform === "firefox" || !chrome.runtime.onMessage);
+
 // Port handling
-const Port = {
+var Port = {
     // Sent / not-delivered counters for the world this Port lives in. Reported
     // to the worker (see _sendScanDiagnostics in content.js) so the Saved Log
     // can answer "did the page's messages reach anyone?" — the question the
@@ -117,7 +138,7 @@ const Port = {
     _reconnectTimer: null,
 
     _ensurePort: function () {
-        if (platform !== "firefox" || this._port) return;
+        if (!useUserScriptPort || this._port) return;
         if (typeof chrome === "undefined" || !chrome.runtime || !chrome.runtime.connect) return;
         let port;
         try {
@@ -154,7 +175,7 @@ const Port = {
     },
 
     listen: function (callback) {
-        if (platform === "firefox") {
+        if (useUserScriptPort) {
             this.listener = typeof callback === "function" ? callback : null;
             if (this.listener) {
                 this._ensurePort();
@@ -183,7 +204,7 @@ const Port = {
         if (typeof chrome === 'undefined' || !chrome.runtime) {
             return Promise.reject(new Error('Extension context invalidated'));
         }
-        if (platform === "firefox") Port._ensurePort();
+        if (useUserScriptPort) Port._ensurePort();
         const handler = callback || Port.listener;
         Port.stats.sent++;
         if (!handler) {
@@ -320,6 +341,6 @@ const shortcut = {
     },
 };
 
-if (platform === "firefox" && !/^(chrome|moz)-extension:$/.test(location.protocol)) {
+if (useUserScriptPort) {
     Port._ensurePort();
 }

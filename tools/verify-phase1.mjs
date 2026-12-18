@@ -87,13 +87,9 @@ for (const tree of trees) {
   const dl = cutFn(core, 'handleDownloadAll');
   assert.ok(/return true;/.test(dl), `${tree.name}: downloadAll must hold the response channel`);
   assert.ok(/status:\s*'error'/.test(dl), `${tree.name}: downloadAll must report delivery errors`);
-  if (tree.name === 'chrome') {
-    assert.ok(/chrome\.tabs\.sendMessage\(tabId, \{ cmd: 'downloadAll' \}, \{ frameId: 0 \}, function/.test(dl),
-      'chrome: downloadAll must wait for the content callback');
-  } else {
-    assert.ok(/mdSendToContent\(tabId, \{ cmd: 'downloadAll' \}/.test(dl),
-      'firefox: downloadAll must use the user-script port');
-  }
+  assert.ok(/mdSendToContent\(tabId, \{ cmd: 'downloadAll' \}, \{ frameId: 0 \}\)/.test(dl)
+    && /\.then\(function \(resp\)/.test(dl),
+    `${tree.name}: downloadAll must use the shared transport and consume its answer`);
 
   const content = fs.readFileSync(tree.content, 'utf8');
   const startDl = content.indexOf('downloadAll: function (doc, sendResponse, sender) {');
