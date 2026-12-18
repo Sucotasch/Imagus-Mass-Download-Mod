@@ -2428,3 +2428,20 @@ repair migration; all product gates pass.
 
 Instagram: the dev extension now starts popup videos with sound on the same
 system browser; no code change was needed for that report.
+
+## 2026-12-18 - video autoplay/audio ownership (both trees)
+
+- video.js `manualAutoplay_('any')` muted the player on ANY `play()` rejection
+  and our `volumechange` sync copied that mute to the hidden YouTube audio
+  track. `content.js` now disables video.js autoplay and owns `startPlayback`:
+  only `NotAllowedError` triggers the muted fallback; `AbortError` retries
+  without muting; a short fallback window keeps the player's auto-mute from
+  muting the hidden audio track.
+- Hidden audio muted retry is limited to once per source (`_audioMutedRetry`)
+  so a refused muted `play()` cannot spin on `loadedmetadata`/`canplay`.
+  Added one-shot start sync (`syncAudioStart`) so audio and video start aligned
+  without mid-playback seeking. Lab ru-RU YouTube: audio/video unmuted, drift
+  ~0.07 s at 1 s (was ~0.3-0.6 s); forced blocked state stays muted without a
+  retry loop. Instagram profile hover fresh (no activation) is muted in both
+  old 2026.12.15.1 and dev; after page click both play with sound.
+- Updated `tools/md-unit-smoke.mjs` lock; all 23 product gates pass.

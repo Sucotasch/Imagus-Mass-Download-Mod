@@ -2353,6 +2353,7 @@
                         /(#mp3|\.(wav))$/i.test(src) ? 'audio/mp3' :
                         undefined
                 });
+                if (cfg.hz.autoplay) PVI.startPlayback();
             };
 
             if (PVI.VIDEOJS) {
@@ -2369,7 +2370,9 @@
             injectCss("lib/videojs_mod.css");
             await injectJs("lib/videojs_mod.js");
             const playerOptions = {
-                autoplay: cfg.hz.autoplay ? "any" : false,
+                // We start playback ourselves so video.js manualAutoplay cannot
+                // mute the player (and the synced audio track) on a late rejection.
+                autoplay: false,
                 muted: false,
                 controls: cfg.hz.hideControlsDelay >= 0,
                 experimentalSvgIcons: true,
@@ -2511,8 +2514,14 @@
                 PVI.PLAYER.volume(cfg.hz.mediaVolume / 100);
 
                 PVI.PLAYER.on("play", PVI.playAudioTrack);
-                PVI.PLAYER.on("playing", PVI.playAudioTrack);
-                PVI.PLAYER.on("pause", () => PVI.AUD?.pause());
+                PVI.PLAYER.on("playing", () => {
+                    PVI.playAudioTrack();
+                    PVI.syncAudioStart();
+                });
+                PVI.PLAYER.on("pause", () => {
+                    PVI._playToken = (PVI._playToken || 0) + 1;
+                    PVI.AUD?.pause();
+                });
                 PVI.PLAYER.on("ended", () => PVI.AUD?.pause());
                 PVI.PLAYER.on("seeking", PVI.syncAudioTime);
                 PVI.PLAYER.on("seeked", PVI.syncAudioTime);
@@ -2523,6 +2532,7 @@
                     const a = PVI.AUD;
                     if (!a || !PVI.audioSrc) return;
                     a.volume = PVI.PLAYER.volume();
+                    if (PVI.PLAYER.muted() && PVI._muteFromPlaybackFallbackUntil && performance.now() < PVI._muteFromPlaybackFallbackUntil) return;
                     a.muted = PVI.PLAYER.muted();
                     if (!a.muted && a.paused && !PVI.PLAYER.paused()) PVI.playAudioTrack();
                 });
@@ -2532,24 +2542,52 @@
             });
         },
 
+        startPlayback: function () {
+            if (!PVI.PLAYER || !cfg.hz.autoplay) return;
+            const token = PVI._playToken = (PVI._playToken || 0) + 1;
+            let p;
+            try { p = PVI.PLAYER.play(); } catch (_) { return; }
+            if (!p || typeof p.catch !== "function") return;
+            p.catch((err) => {
+                if (token !== PVI._playToken || !PVI.PLAYER) return;
+                if (err && err.name === "NotAllowedError" && !PVI.PLAYER.muted()) {
+                    PVI._muteFromPlaybackFallbackUntil = performance.now() + 250;
+                    PVI.PLAYER.muted(true);
+                    const q = PVI.PLAYER.play();
+                    if (q && typeof q.catch === "function") q.catch(() => { });
+                } else if (err && err.name === "AbortError") {
+                    setTimeout(() => {
+                        if (token !== PVI._playToken || !PVI.PLAYER) return;
+                        if (PVI.PLAYER.paused() && PVI.PLAYER.readyState() >= 1) {
+                            const q = PVI.PLAYER.play();
+                            if (q && typeof q.catch === "function") q.catch(() => { });
+                        }
+                    }, 50);
+                }
+            });
+        },
+
         _audioEl: function () {
             if (PVI.AUD) return PVI.AUD;
             if (!PVI.DIV) return null;
             const a = doc.createElement("audio");
             a.preload = "auto";
             a.style.display = "none";
-            a.addEventListener("loadedmetadata", () => {
+            const resume = () => {
                 if (PVI.PLAYER && PVI.audioSrc && !PVI.PLAYER.paused() && a.paused) {
                     try { a.currentTime = PVI.PLAYER.currentTime() || 0; } catch (_) { }
                     PVI.playAudioTrack();
                 }
-            });
+            };
+            a.addEventListener("loadedmetadata", resume);
             a.addEventListener("ended", () => {
                 if (PVI.PLAYER && PVI.audioSrc && !PVI.PLAYER.paused()) {
                     try { a.currentTime = PVI.PLAYER.currentTime() || 0; } catch (_) { }
                     PVI.playAudioTrack();
                 }
             });
+            a.addEventListener("playing", () => PVI.syncAudioStart());
+            a.addEventListener("canplay", () => PVI.syncAudioStart());
             PVI.DIV.appendChild(a);
             PVI.AUD = a;
             return a;
@@ -2563,6 +2601,8 @@
             const a = PVI._audioEl();
             if (!a) return;
             PVI.audioSrc = src || null;
+            PVI._audioStartSynced = false;
+            PVI._audioMutedRetry = false;
             a.pause();
             if (!src) {
                 a.removeAttribute("src");
@@ -2585,11 +2625,13 @@
         playAudioTrack: function () {
             const a = PVI.AUD;
             if (!a || !PVI.audioSrc || !PVI.PLAYER || PVI.PLAYER.paused()) return;
+            if (!a.muted) PVI._audioMutedRetry = false;
             const p = a.play();
             if (p && typeof p.catch === "function") p.catch((err) => {
-                // Only an autoplay-policy refusal needs the muted fallback; load/abort
-                // errors are retried by loadedmetadata/play/playing events.
-                if (err && err.name === "NotAllowedError" && !a.muted) {
+                // Only an autoplay-policy refusal needs the muted fallback; retry
+                // once so a refused muted play cannot spin on media events.
+                if (err && err.name === "NotAllowedError" && !PVI._audioMutedRetry) {
+                    PVI._audioMutedRetry = true;
                     a.muted = true;
                     const q = a.play();
                     if (q && typeof q.catch === "function") q.catch(() => { });
@@ -2605,6 +2647,17 @@
             const t = PVI.PLAYER.currentTime();
             if (Math.abs(a.currentTime - t) > 0.25) {
                 try { a.currentTime = t || 0; } catch (_) { }
+            }
+        },
+
+        syncAudioStart: function () {
+            const a = PVI.AUD;
+            if (PVI._audioStartSynced || !a || !PVI.audioSrc || !PVI.PLAYER) return;
+            if (PVI.PLAYER.paused() || a.paused || a.readyState < 2 || PVI.PLAYER.readyState() < 2) return;
+            PVI._audioStartSynced = true;
+            const t = PVI.PLAYER.currentTime() || 0;
+            if (Math.abs(a.currentTime - t) > 0.15) {
+                try { a.currentTime = t; } catch (_) { }
             }
         },
 
@@ -4118,6 +4171,7 @@
             PVI.DIV.classList.remove("video1", "video2", "album");
             if (PVI.CNT === PVI.IMG) PVI.CNT.removeAttribute("src");
             PVI.TBAR.style.display = "";
+            PVI._playToken = (PVI._playToken || 0) + 1;
             PVI.PLAYER?.pause();
             PVI.AUD?.pause();
             if (PVI.VIDEOJS) PVI.VIDEOJS.IMGS_src = undefined;
