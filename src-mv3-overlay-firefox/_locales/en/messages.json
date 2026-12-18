@@ -817,5 +817,8 @@
 	},
 	"DOWNLOAD_DONE": {
 		"message": "Download complete"
+	},
+	"ASYNC_RULES": {
+		"message": "Force asynchronous requests"
 	}
 }

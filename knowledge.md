@@ -2219,3 +2219,38 @@ F-01 runtime iframe messaging (no postMessage), per-tab Chrome fallback and
 `verify-phase1` downloadAll transport. Firefox was verified by static gates
 only in this pass (no live FF run).
 
+## 2026-12-18 — A2: async rule transform + resolve safety
+
+Ported upstream `d27f4da` + `47a0714` + `5fb6e42` + `7d84c80` (filename memo)
+and the canceled-resolve guard into our resolver without turning the whole
+`onMessage` dispatcher async (so our `downloadAll` response channel and
+mass-download reply semantics stay intact):
+
+- added `lib/acorn.min.js`, `background/async_transform.js`,
+  `content/async_request.js` (both trees); Chrome service imports acorn +
+  async_transform before the mass-download modules; Firefox manifest loads
+  them before `service.js`;
+- `service.js`: `transform_to_async` awaits a boot-loaded `asyncRequestReady`
+  promise (no cold-start empty-code race) and returns `async_request.js` +
+  transformed code;
+- `content.js`: `transformToAsync` checks `hz.asyncRules` + the final
+  `XMLHttpRequest ... .open(.+,.+,` pattern; async rules compile to
+  `AsyncFunction` and are awaited; synchronous rules keep `Function`;
+  `mdFinishResolved` holds the shared post-resolution logic (album, caption,
+  filename memo, loop/chain rules); a transformed rule is cached on the rule
+  object; transform/compile errors fall back to the raw async code and report
+  `R_js`; `PVI.CNT.filename` is remembered on the target element after resolve;
+- `hz.asyncRules` defaults to `true` (upstream default) and has an Options
+  checkbox + all-locale `ASYNC_RULES` strings;
+- our e-hentai/ArtUntamed hardening stays before the transform; our
+  background-target storage (mass walk) is preserved instead of upstream's
+  `trg !== PVI.TRG` early return.
+
+Verified: `md-unit-smoke` runs the real shipped acorn/async_transform over the
+bundled sieve: **84/84** sync-XHR rule bodies transform and compile; Chrome lab
+`a2-probe.mjs`: synthetic sync-XHR rule resolves asynchronously (page timer
+keeps ticking, eval latency 1 ms while `/data` sleeps 900 ms, `/full.png`
+requested only after the answer), canceled hover loads no popup image, zero
+page exceptions. All product gates pass; `a1-scan-probe.mjs` mass scan still
+starts/stops cleanly.
+

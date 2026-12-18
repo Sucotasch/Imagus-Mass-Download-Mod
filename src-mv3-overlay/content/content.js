@@ -96,6 +96,14 @@
         }
     }
 
+    async function transformToAsync(code) {
+        const m = /\bXMLHttpRequest\b[\s\S]+\.open\(.+,.+,/.exec(code);
+        if (!cfg.hz.asyncRules || !m) return code;
+        const result = await chrome.runtime.sendMessage({ cmd: "transform_to_async", code });
+        if (result?.error) throw new Error(result.error);
+        return result.code;
+    }
+
     const RESIZE_MODE = {
         FIT:      "fit",
         ORIG:     "orig",
@@ -5398,6 +5406,146 @@
             else PVI.set(d.src);
         },
 
+        mdFinishResolved: function (d, trg, rule, didRunRule) {
+            if (didRunRule) {
+                if (trg?.IMGS_ext_data &&
+                    (typeof d.m === "string" && d.m.trim().toLowerCase() === "imagus://extension" ||
+                    typeof d.m?.loop === "string" && d.m.loop.trim().toLowerCase() === "imagus://extension"))
+                {
+                    // prevent Extension rule from executing on Videojs item
+                    const ext = PVI.parseExtensionItem(trg.IMGS_ext_data);
+                    if (ext) {
+                        d.m = ext;
+                        d.noloop = true;
+                    }
+                }
+                if (d.params.url) d.params.url = d.params.url.join("");
+                if (cfg.tls.sieveCacheRes && !d.params.rule.skip_resolve && d.m)
+                    Port.send({ cmd: "resolve_cache", url: d.params.url, cache: JSON.stringify(d.m), rule_id: d.params.rule.id });
+            }
+            if (d.m && !Array.isArray(d.m) && typeof d.m === "object")
+                if (d.m[""]) {
+                    if (typeof d.m.idx === "number") d.idx = d.m.idx + 1;
+                    d.m = d.m[""];
+                } else if (typeof d.m.loop === "string") {
+                    d.loop = true;
+                    d.m = d.m.loop;
+                    // BT-01: a {loop} rule is re-entered for the next page
+                    // and reads `this.res` (= PVI.res) to keep accumulating,
+                    // so the accumulator MUST survive until the chain ends.
+                    // Record which rule owns it — only that rule may drop it
+                    // (an unrelated rule's exception must not wipe an
+                    // in-flight pagination). Stored as the rule ID — a
+                    // primitive that survives structured clone — not as the
+                    // rule object (see the catch above).
+                    // 2026-11-29: the round also belongs to the chain's
+                    // element. If the user has moved to another album, this
+                    // continuation must die here: re-entering resolve() for
+                    // the OLD target would reset the NEW chain's accumulator
+                    // (its first page would vanish from the album).
+                    if (!PVI.chainOwns(trg)) return;
+                    PVI.res_owner = d.params.rule.id;
+                }
+            if (Array.isArray(d.m))
+                if (d.m.length) {
+                    if (Array.isArray(d.m[0])) {
+                        d.m.forEach(function (el) {
+                            if (Array.isArray(el[0]) && el[0].length === 1) el[0] = el[0][0];
+                        });
+                        if (d.m.length > 1) {
+                            // 2026-11-29: the album is keyed by the LINK
+                            // that started the chain, not by the page the
+                            // last {loop} round fetched. A fetched URL can
+                            // be shared (redirects, query-only pagination),
+                            // and then two galleries landed in one stack
+                            // slot: the later hover replayed the earlier
+                            // gallery in full. resolve() stores the chain's
+                            // start URL on the element and replays by the
+                            // same key, so both places now agree.
+                            const albumKey = trg.IMGS_album_src || d.params.url;
+                            if (cfg.hz.debugRules) {
+                                console.log("[Imagus album]", {
+                                    rule: d.params.rule.id,
+                                    key: albumKey,
+                                    fetched: d.params.url,
+                                    replay: !!PVI.stack[albumKey],
+                                    items: d.m.length - 1,
+                                    first: d.m[1] && d.m[1][0],
+                                    el: trg === PVI.TRG ? "current" : "background",
+                                });
+                            }
+                            trg.IMGS_album = albumKey;
+                            if (PVI.stack[albumKey]) {
+                                d.m = PVI.stack[albumKey];
+                                d.m = d.m[d.m[0]];
+                            } else {
+                                PVI.createCAP();
+                                d.idx = Math.max(1, Math.min(d.idx, d.m.length)) || 1;
+                                d.m.unshift(d.idx);
+                                PVI.stack[albumKey] = d.m;
+                                d.m = d.m[d.idx];
+                                d.idx += "";
+                            }
+                        } else d.m = d.m[0];
+                    }
+                    if (cfg.hz.capText && d.m[0]) {
+                        if (d.m[1]) PVI.prepareCaption(trg, d.m[1]);
+                        else if (/* cfg.hz.capLinkText && */ trg.IMGS_caption) d.m[1] = trg.IMGS_caption;
+                    } else if (d.m[0] && d.m[1]) {
+                        PVI.prepareCaption(trg, d.m[1]);
+                    }
+                    if (d.m[3]) {
+                        trg.IMGS_filename = d.m[3];
+                    }
+                    d.m = d.m[0];
+                } else d.m = null;
+            else if (typeof d.m !== "object" && typeof d.m !== "string") d.m = false;
+            if (d.m) {
+                if (
+                    !d.noloop &&
+                    !trg.IMGS_album &&
+                    typeof d.m === "string" &&
+                    (d.loop || (rule.loop && rule.loop & (d.params.rule.loop_param === "img" ? 2 : 1)))
+                ) {
+                    d.m = PVI.find({ href: d.m, IMGS_TRG: trg });
+                    if (d.m === null || d.m === 1) return d.m;
+                    else if (d.m === false) {
+                        if (!d.return_url) PVI.show("R_res");
+                        return d.m;
+                    }
+                }
+                if (d.return_url) return d.m;
+                if (trg === PVI.TRG)
+                    if (trg.IMGS_album) PVI.album(d.idx || "1");
+                    else PVI.set(d.m);
+                else {
+                    if (cfg.hz.preload > 1 || PVI.preloading) PVI._preload(d.m);
+                    trg.IMGS_c_resolved = d.m;
+                }
+            } else if (d.return_url) {
+                delete PVI.TRG.IMGS_c_resolved;
+                return d.m;
+            } else if (trg === PVI.TRG) {
+                if (trg.IMGS_fallback_zoom) {
+                    PVI.set(trg.IMGS_fallback_zoom);
+                    delete trg.IMGS_fallback_zoom;
+                    return;
+                }
+                if (d.m === false) {
+                    PVI.m_over({ relatedTarget: trg });
+                    trg.IMGS_c = true;
+                    delete trg.IMGS_c_resolved;
+                } else PVI.show("R_res");
+            } else if (trg.nodeType === 1) {
+                // A background answer that found nothing still has to leave
+                // a definitive marker: the mass-download walk reads its
+                // element's state and cannot tell "answered: nothing" from
+                // "no answer" without it, so it burned the full
+                // da.resolutionTimeout on every such item.
+                trg.IMGS_c_resolved = null;
+            }
+        },
+
         // MASS-DOWNLOAD: the 2nd/3rd arguments belong to the listener itself —
         // `sender` and `sendResponse`, passed by the `downloadAll` branch below.
         // Leaving them out of this signature (as it was until 2026-09-21) makes
@@ -5461,192 +5609,89 @@
                 }
                 if (!d.return_url) PVI.create();
                 if (!d.cache && (d.m === true || d.params.rule.skip_resolve)) {
-                    try {
-                        if (rule.res === 1 && typeof d.params.rule.req_res === "string") {
-                            if (cfg.hz.debugRules) {
-                                console.log("[Imagus res-src]", d.params.rule.id,
-                                    d.params.rule.req_res.length,
-                                    d.params.rule.req_res.includes("EH-NEXTPAGE") ? "hardened" : "no-marker");
-                            }
-                            rule.res = Function(
-                                "$",
-                                (cfg.hz.debugRules ? "debugger;\n" : "") +
-                                d.params.rule.req_res
-                            );
-                        }
-                        if (!PVI.TRG) return 1;
-                        PVI.node = trg;
-                        // 2026-11-29: rules that accumulate across {loop} rounds
-                        // read `this` (= PVI) and cannot see which element the
-                        // ANSWER belongs to. Without this, a late answer for the
-                        // gallery the user already left runs with the CURRENT
-                        // chain's identity and pours its pages into the new
-                        // gallery's album. The hardening of the e-hentai rule
-                        // keys its accumulator by this value.
-                        PVI.res_chain_trg = trg;
-                        d.m = rule.res.call(PVI, d.params);
-                    } catch (ex) {
+                    var reqRes = d.params.rule.req_res;
+                    var debug = cfg.hz.debugRules ? "debugger;\n" : "";
+                    var compileAsync = function (code) {
+                        var AsyncFunction = (async function () {}).constructor;
+                        return AsyncFunction("$", debug + code);
+                    };
+                    var handleRuleError = function (ex) {
                         // BT-01: an exception ends THIS rule's chain, so the
-                        // chain-scoped accumulator must not outlive it —
-                        // otherwise the next resolve of ANY `this.res` rule
-                        // (e-hentai /g/) starts from the dead chain's leftovers
-                        // (the "poisoned album": stale items mixed into the next
-                        // album). Guarded by the owner rule's ID — object
-                        // identity can NEVER match across rounds (every {loop}
-                        // round arrives as a NEW structured clone through
-                        // chrome.runtime messaging / the FF JSON relay), which
-                        // made the original identity check dead code; clearing
-                        // unconditionally would still wipe a PARALLEL pagination.
-                        // NOTE: never clear PVI.res BEFORE the call above — the
-                        // {loop} contract reads it back on the next page, and
-                        // clearing per call truncates every paginated album to
-                        // its last page.
+                        // chain-scoped accumulator must not outlive it.
                         if (PVI.res_owner === d.params.rule.id) {
                             PVI.res = undefined;
                             PVI.res_owner = undefined;
                         }
+                        if (cfg.hz.debugRules) PVI.showMsg("? " + ex.message);
                         console.error(cfg.app?.name + ": [rule " + d.params.rule.id + "] " + ex.message);
                         if (!d.return_url && trg === PVI.TRG) PVI.show("R_js");
+                    };
+                    var finishAsyncRule = function (value) {
+                        d.m = value;
+                        if (PVI.CNT && PVI.CNT.filename && trg) {
+                            trg.IMGS_filename = PVI.CNT.filename;
+                        }
+                        PVI.mdFinishResolved(d, trg, rule, true);
+                    };
+                    var runAsyncRule = function (fn) {
+                        (async function () {
+                            try {
+                                if (!PVI.TRG) return;
+                                PVI.node = trg;
+                                PVI.res_chain_trg = trg;
+                                finishAsyncRule(await fn.call(PVI, d.params));
+                            } catch (ex) {
+                                handleRuleError(ex);
+                            }
+                        })();
+                    };
+                    try {
+                        if (rule.res === 1 && typeof reqRes === "string") {
+                            if (cfg.hz.debugRules) {
+                                console.log("[Imagus res-src]", d.params.rule.id,
+                                    reqRes.length,
+                                    reqRes.includes("EH-NEXTPAGE") ? "hardened" : "no-marker");
+                            }
+                            var needsAsync = cfg.hz.asyncRules && /\bXMLHttpRequest\b[\s\S]+\.open\(.+,.+,/.test(reqRes);
+                            if (needsAsync) {
+                                (async function () {
+                                    var asyncCode;
+                                    try {
+                                        asyncCode = await transformToAsync(reqRes);
+                                    } catch (ex) {
+                                        if (cfg.hz.debugRules) PVI.showMsg("? " + ex.message);
+                                        asyncCode = reqRes;
+                                    }
+                                    try {
+                                        rule.res = compileAsync(asyncCode);
+                                    } catch (ex) {
+                                        handleRuleError(ex);
+                                        return;
+                                    }
+                                    runAsyncRule(rule.res);
+                                })();
+                                return;
+                            }
+                            rule.res = Function("$", debug + reqRes);
+                        }
+                        if (rule.res && rule.res.constructor && rule.res.constructor.name === "AsyncFunction") {
+                            runAsyncRule(rule.res);
+                            return;
+                        }
+                        if (!PVI.TRG) return 1;
+                        PVI.node = trg;
+                        PVI.res_chain_trg = trg;
+                        d.m = rule.res.call(PVI, d.params);
+                        if (PVI.CNT && PVI.CNT.filename && trg) {
+                            trg.IMGS_filename = PVI.CNT.filename;
+                        }
+                    } catch (ex) {
+                        handleRuleError(ex);
                         return 1;
                     }
-
-                    if (PVI.TRG?.IMGS_ext_data &&
-                        (typeof d.m === "string" && d.m.trim().toLowerCase() === "imagus://extension" ||
-                        typeof d.m?.loop === "string" && d.m.loop.trim().toLowerCase() === "imagus://extension"))
-                    {
-                        // prevent Extension rule from executing on Videojs item
-                        const ext = PVI.parseExtensionItem(PVI.TRG.IMGS_ext_data);
-                        if (ext) {
-                            d.m = ext;
-                            d.noloop = true;
-                        }
-                    }
-                    if (d.params.url) d.params.url = d.params.url.join("");
-                    if (cfg.tls.sieveCacheRes && !d.params.rule.skip_resolve && d.m)
-                        Port.send({ cmd: "resolve_cache", url: d.params.url, cache: JSON.stringify(d.m), rule_id: d.params.rule.id });
+                    return PVI.mdFinishResolved(d, trg, rule, true);
                 }
-                if (d.m && !Array.isArray(d.m) && typeof d.m === "object")
-                    if (d.m[""]) {
-                        if (typeof d.m.idx === "number") d.idx = d.m.idx + 1;
-                        d.m = d.m[""];
-                    } else if (typeof d.m.loop === "string") {
-                        d.loop = true;
-                        d.m = d.m.loop;
-                        // BT-01: a {loop} rule is re-entered for the next page
-                        // and reads `this.res` (= PVI.res) to keep accumulating,
-                        // so the accumulator MUST survive until the chain ends.
-                        // Record which rule owns it — only that rule may drop it
-                        // (an unrelated rule's exception must not wipe an
-                        // in-flight pagination). Stored as the rule ID — a
-                        // primitive that survives structured clone — not as the
-                        // rule object (see the catch above).
-                        // 2026-11-29: the round also belongs to the chain's
-                        // element. If the user has moved to another album, this
-                        // continuation must die here: re-entering resolve() for
-                        // the OLD target would reset the NEW chain's accumulator
-                        // (its first page would vanish from the album).
-                        if (!PVI.chainOwns(trg)) return;
-                        PVI.res_owner = d.params.rule.id;
-                    }
-                if (Array.isArray(d.m))
-                    if (d.m.length) {
-                        if (Array.isArray(d.m[0])) {
-                            d.m.forEach(function (el) {
-                                if (Array.isArray(el[0]) && el[0].length === 1) el[0] = el[0][0];
-                            });
-                            if (d.m.length > 1) {
-                                // 2026-11-29: the album is keyed by the LINK
-                                // that started the chain, not by the page the
-                                // last {loop} round fetched. A fetched URL can
-                                // be shared (redirects, query-only pagination),
-                                // and then two galleries landed in one stack
-                                // slot: the later hover replayed the earlier
-                                // gallery in full. resolve() stores the chain's
-                                // start URL on the element and replays by the
-                                // same key, so both places now agree.
-                                const albumKey = trg.IMGS_album_src || d.params.url;
-                                if (cfg.hz.debugRules) {
-                                    console.log("[Imagus album]", {
-                                        rule: d.params.rule.id,
-                                        key: albumKey,
-                                        fetched: d.params.url,
-                                        replay: !!PVI.stack[albumKey],
-                                        items: d.m.length - 1,
-                                        first: d.m[1] && d.m[1][0],
-                                        el: trg === PVI.TRG ? "current" : "background",
-                                    });
-                                }
-                                trg.IMGS_album = albumKey;
-                                if (PVI.stack[albumKey]) {
-                                    d.m = PVI.stack[albumKey];
-                                    d.m = d.m[d.m[0]];
-                                } else {
-                                    PVI.createCAP();
-                                    d.idx = Math.max(1, Math.min(d.idx, d.m.length)) || 1;
-                                    d.m.unshift(d.idx);
-                                    PVI.stack[albumKey] = d.m;
-                                    d.m = d.m[d.idx];
-                                    d.idx += "";
-                                }
-                            } else d.m = d.m[0];
-                        }
-                        if (cfg.hz.capText && d.m[0]) {
-                            if (d.m[1]) PVI.prepareCaption(trg, d.m[1]);
-                            else if (/* cfg.hz.capLinkText && */ trg.IMGS_caption) d.m[1] = trg.IMGS_caption;
-                        } else if (d.m[0] && d.m[1]) {
-                            PVI.prepareCaption(trg, d.m[1]);
-                        }
-                        if (d.m[3]) {
-                            trg.IMGS_filename = d.m[3];
-                        }
-                        d.m = d.m[0];
-                    } else d.m = null;
-                else if (typeof d.m !== "object" && typeof d.m !== "string") d.m = false;
-                if (d.m) {
-                    if (
-                        !d.noloop &&
-                        !trg.IMGS_album &&
-                        typeof d.m === "string" &&
-                        (d.loop || (rule.loop && rule.loop & (d.params.rule.loop_param === "img" ? 2 : 1)))
-                    ) {
-                        d.m = PVI.find({ href: d.m, IMGS_TRG: trg });
-                        if (d.m === null || d.m === 1) return d.m;
-                        else if (d.m === false) {
-                            if (!d.return_url) PVI.show("R_res");
-                            return d.m;
-                        }
-                    }
-                    if (d.return_url) return d.m;
-                    if (trg === PVI.TRG)
-                        if (trg.IMGS_album) PVI.album(d.idx || "1");
-                        else PVI.set(d.m);
-                    else {
-                        if (cfg.hz.preload > 1 || PVI.preloading) PVI._preload(d.m);
-                        trg.IMGS_c_resolved = d.m;
-                    }
-                } else if (d.return_url) {
-                    delete PVI.TRG.IMGS_c_resolved;
-                    return d.m;
-                } else if (trg === PVI.TRG) {
-                    if (trg.IMGS_fallback_zoom) {
-                        PVI.set(trg.IMGS_fallback_zoom);
-                        delete trg.IMGS_fallback_zoom;
-                        return;
-                    }
-                    if (d.m === false) {
-                        PVI.m_over({ relatedTarget: trg });
-                        trg.IMGS_c = true;
-                        delete trg.IMGS_c_resolved;
-                    } else PVI.show("R_res");
-                } else if (trg.nodeType === 1) {
-                    // A background answer that found nothing still has to leave
-                    // a definitive marker: the mass-download walk reads its
-                    // element's state and cannot tell "answered: nothing" from
-                    // "no answer" without it, so it burned the full
-                    // da.resolutionTimeout on every such item.
-                    trg.IMGS_c_resolved = null;
-                }
-
+                return PVI.mdFinishResolved(d, trg, rule, false);
             } else if (d.cmd === "ignore_element") {
                 let url = PVI.find(PVI.TRG || PVI.contextEvent.target, PVI.contextEvent.clientX, PVI.contextEvent.clientY, true);
                 if (!url) {

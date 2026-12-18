@@ -10,9 +10,16 @@ var cachedSieveRes = [],
 var sieveRev = 0;
 
 // === MASS DOWNLOAD ===
+importScripts('../lib/acorn.min.js', 'async_transform.js');
 importScripts('../mass-download/service-init.js', '../mass-download/service-core.js', '../mass-download/md-dnr.js');
 
 const platform = navigator.userAgent.includes('Firefox') ? "firefox" : "chrome";
+
+var asyncRequest = "";
+var asyncRequestReady = fetch(chrome.runtime.getURL("content/async_request.js"))
+    .then(r => r.text())
+    .then(text => { asyncRequest = text; return text; })
+    .catch(error => { console.error("Failed to load async_request.js", error); return ""; });
 
 // Background -> USER_SCRIPT transport. Chrome normally uses runtime.onMessage;
 // the private port is the fallback when the user-script world has no
@@ -1008,6 +1015,16 @@ function handleMessage(message, sender, sendResponse) {
                 .then(r => r.text())
                 .then(text => sendResponse(text))
                 .catch(() => {});   // Audit N-23: no unhandled rejection on 404/network error
+            return true;
+
+        case "transform_to_async":
+            Promise.resolve(asyncRequest || asyncRequestReady).then(function (requestCode) {
+                if (!requestCode) throw new Error("Async request code not loaded");
+                const code = transformToAsync(msg.code);
+                sendResponse({ code: requestCode + code });
+            }).catch(function (error) {
+                sendResponse({ error: error.message });
+            });
             return true;
 
         case "open":

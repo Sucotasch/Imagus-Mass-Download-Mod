@@ -8,6 +8,9 @@ const files = [
   'src-mv3-overlay/mass-download/service-core.js',
   // content-block.js is REFERENCE only, not runtime JS — skip syntax check (contains fragments requiring markers)
   'src-mv3-overlay/content/content.js',
+  'src-mv3-overlay/content/main_world.js',
+  'src-mv3-overlay/content/async_request.js',
+  'src-mv3-overlay/background/async_transform.js',
   'src-mv3-overlay/common/app.js',
   'src-mv3-overlay/options/options.js',
   'src-mv3-overlay/options/options-init.js',

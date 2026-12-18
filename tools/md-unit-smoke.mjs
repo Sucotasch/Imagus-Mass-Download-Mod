@@ -488,11 +488,13 @@ return { mdDnrRequestFor: mdDnrRequestFor, mdRuleIdForHost: mdRuleIdForHost, hos
         const ffManifest = JSON.parse(readFileSync(
             join(repoRoot, 'src-mv3-overlay-firefox/manifest.json'), 'utf8'));
         const ffBg = ffManifest.background?.scripts || [];
-        assert.ok(ffBg.length === 4, 'FF Fix 1: background.scripts lists 4 files');
-        assert.equal(ffBg[0], 'mass-download/service-init.js', 'FF Fix 1: init module first');
-        assert.equal(ffBg[1], 'mass-download/service-core.js', 'FF Fix 1: core module second');
-        assert.equal(ffBg[2], 'mass-download/md-dnr.js', 'FF Fix 1: dnr module third');
-        assert.equal(ffBg[3], 'background/service.js', 'FF Fix 1: service.js runs after the modules');
+        assert.ok(ffBg.length === 6, 'FF Fix 1: background.scripts lists 6 files');
+        assert.equal(ffBg[0], 'lib/acorn.min.js', 'FF Fix 1: acorn loads first for async transform');
+        assert.equal(ffBg[1], 'background/async_transform.js', 'FF Fix 1: async transform loads before service.js');
+        assert.equal(ffBg[2], 'mass-download/service-init.js', 'FF Fix 1: init module first of mass modules');
+        assert.equal(ffBg[3], 'mass-download/service-core.js', 'FF Fix 1: core module second');
+        assert.equal(ffBg[4], 'mass-download/md-dnr.js', 'FF Fix 1: dnr module third');
+        assert.equal(ffBg[5], 'background/service.js', 'FF Fix 1: service.js runs after the modules');
         const ffServiceSrc = readFileSync(
             join(repoRoot, 'src-mv3-overlay-firefox/background/service.js'), 'utf8');
         assert.ok(!/^\s*importScripts\s*\(/m.test(ffServiceSrc),
@@ -5711,5 +5713,63 @@ console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, sync
             `MAIN-WORLD: ${tree} — duplicate injection keeps one listener`);
     }
     console.log('md-unit-smoke: MAIN-world bridge reads page variables safely (both trees)');
+
+// A2 async rule transform: the bundled sync-XHR rules must all transform and
+// compile with the shipped acorn/async_transform; the content path must await
+// rule.res and fall back on transform errors.
+{
+    const fsMod = await import('node:fs');
+    const acornSrc = readNorm('src-mv3-overlay', 'lib/acorn.min.js');
+    assert.strictEqual(acornSrc, readNorm('src-mv3-overlay-firefox', 'lib/acorn.min.js'),
+        'A2: acorn is mirrored in both trees');
+    const tfSrc = readNorm('src-mv3-overlay', 'background/async_transform.js');
+    assert.strictEqual(tfSrc, readNorm('src-mv3-overlay-firefox', 'background/async_transform.js'),
+        'A2: async_transform.js is mirrored in both trees');
+    const acorn = {};
+    new Function('exports', 'module', 'define', acornSrc)(acorn, { exports: acorn }, undefined);
+    const transformToAsync = new Function('acorn', `${tfSrc}\nreturn transformToAsync;`)(acorn);
+    const sieve = JSON.parse(fsMod.readFileSync(join(repoRoot, 'src-mv3-overlay/data/sieve.json'), 'utf8'));
+    let xhrRules = 0, transformed = 0;
+    for (const [name, rule] of Object.entries(sieve)) {
+        if (!rule || typeof rule !== 'object' || typeof rule.res !== 'string' || !rule.res.startsWith(':')) continue;
+        const code = rule.res.slice(1);
+        if (!/\bXMLHttpRequest\b[\s\S]+\.open\(.+,.+,/.test(code)) continue;
+        xhrRules++;
+        const out = transformToAsync(code);
+        assert.notStrictEqual(out, code, `A2: ${name} must be transformed`);
+        new Function('return async function($){' + out + '}');
+        transformed++;
+    }
+    assert.strictEqual(xhrRules, transformed, 'A2: every bundled sync-XHR rule is transformed and compiles');
+    assert.ok(xhrRules >= 80, `A2: expected the full sync-XHR corpus (got ${xhrRules})`);
+
+    for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+        const svc = readNorm(tree, 'background/service.js');
+        const content = readNorm(tree, 'content/content.js');
+        const defaults = JSON.parse(readNorm(tree, 'data/defaults.json'));
+        const opts = readNorm(tree, 'options/options.html');
+        const locales = JSON.parse(readNorm(tree, '_locales/en/messages.json'));
+        assert.ok(/case "transform_to_async":/.test(svc) && /asyncRequestReady/.test(svc),
+            `A2: ${tree} — worker answers transform_to_async after loading async_request.js`);
+        assert.ok(/function transformToAsync\(code\)/.test(content)
+            && /AsyncFunction\("\$", debug \+ code\)/.test(content)
+            && /await fn\.call\(PVI, d\.params\)/.test(content),
+            `A2: ${tree} — content transforms and awaits async rules`);
+        assert.ok(/if \(PVI\.CNT && PVI\.CNT\.filename && trg\) \{\s*trg\.IMGS_filename = PVI\.CNT\.filename;/.test(content),
+            `A2: ${tree} — resolved filename is remembered on the element`);
+        assert.strictEqual(defaults.hz.asyncRules, true, `A2: ${tree} — asyncRules defaults on`);
+        assert.ok(/id="hz_asyncRules"/.test(opts), `A2: ${tree} — asyncRules option exists`);
+        assert.ok(locales.ASYNC_RULES?.message, `A2: ${tree} — ASYNC_RULES locale key exists`);
+    }
+    assert.ok(/importScripts\('\.\.\/lib\/acorn\.min\.js', 'async_transform\.js'\)/.test(readNorm('src-mv3-overlay', 'background/service.js')),
+        'A2: Chrome worker imports acorn + async_transform');
+    const ffManifest = JSON.parse(readNorm('src-mv3-overlay-firefox', 'manifest.json'));
+    const ffScripts = ffManifest.background?.scripts || [];
+    assert.ok(ffScripts.indexOf('lib/acorn.min.js') > -1
+        && ffScripts.indexOf('lib/acorn.min.js') < ffScripts.indexOf('background/async_transform.js')
+        && ffScripts.indexOf('background/async_transform.js') < ffScripts.indexOf('background/service.js'),
+        'A2: Firefox background scripts load acorn + async_transform before service.js');
+    console.log(`md-unit-smoke: async rule transform corpus (${transformed}/${xhrRules}) and wiring hold`);
+}
 }
 

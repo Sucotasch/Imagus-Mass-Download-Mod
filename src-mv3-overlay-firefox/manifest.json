@@ -44,6 +44,8 @@
 
 	"background": {
 		"scripts": [
+			"lib/acorn.min.js",
+			"background/async_transform.js",
 			"mass-download/service-init.js",
 			"mass-download/service-core.js",
 			"mass-download/md-dnr.js",
