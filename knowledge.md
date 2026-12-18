@@ -2296,3 +2296,29 @@ guard and title conditions. Chrome lab:
   the title (PASS); zero page exceptions;
 - `a2-probe.mjs` and `a1-scan-probe.mjs` still pass (non-blocking async
   resolve, canceled hover, mass scan start/stop).
+
+## 2026-12-18 — A4: defaults, options, locales and docs
+
+- `defaults.json` (both trees): only the actually used new key `hz.asyncRules`
+  (`true`, upstream default) was added; our `LDRdelay` / `LDRbgOpacity` /
+  `LDRanimate` stay; no `displayMessages` / `useAnimations` because the 12.14
+  UI package is not taken.
+- Options: `hz_asyncRules` row matches upstream (after `hz_debugRules`), the
+  generic Options load/save handles it; all 14 locale files carry the upstream
+  `ASYNC_RULES` string (checked byte-for-byte against `v2026.12.14` messages).
+  Chrome lab `a4-options-probe.mjs`: checkbox exists, loads `true`, shows the
+  ru label, toggling + Save writes `asyncRules=false` to worker prefs; restored.
+- No upstream version-specific migrations (`2026.10.31`/`2026.11.29`) were
+  copied: the new key is picked up by `updatePrefs`, and no existing default
+  changed.
+- Rejected/deferred in this pass (recorded in the port plan): keybindings
+  editor/registry and the 12.14 UI package; wholesale `sieve.json` replacement
+  (would drop e-hentai and our hardening); `4cbf312` (post-tag master fix, no
+  lab repro); `ba49726`/`667e13f` videojs/HLS; `a8efa69` middle click;
+  upstream grants/reinit/duplicate-registration/defaults-migration commits
+  already covered by our GRANTS-1/2, `sieveRev`, ensure and safe backports.
+- Full product gates: 23/23 PASS (`verify-*`, `md-unit-smoke`,
+  `md-marker-check`, `md-ff-delta`, `_chk_defaults`). Chrome lab probes PASS:
+  `a1-iframe-probe`, `a1-scan-probe`, `port-fix-probe`, `a2-probe`,
+  `a3-probe`, `a4-options-probe`. Firefox was checked by the static gates and
+  tree-delta checks only; no live Firefox run in this pass.

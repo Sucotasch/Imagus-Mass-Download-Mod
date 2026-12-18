@@ -1,7 +1,7 @@
 # План: порт upstream v2026.12.14 двумя слоями (2026-12-18)
 
 **Ветка:** `port-upstream-v2026.12.14`, создана от релиза `v2026.12.18.1` (`a161b1e`).
-**Статус:** план; код порта ещё не менялся.
+**Статус:** A1–A4 выполнены на ветке (A3: `4cbf312` отложен без lab-репро; Firefox проверен статическими гейтами, живой FF-прогон не делался).
 
 ## 0. Фактическая база
 
@@ -81,7 +81,7 @@
 | `88df4d0` + `6e6f7b8` find logic (media elements/source retrieval) | PORT после адаптации | не ломает наш generic/mass find; lab на synth/colorsuper/pixiv/reddit |
 | `53b8217` + `9bd70b2` popup cancel during resolving | PORT вместе с A2 | тест: медленный resolve + уход/сброс не открывает попап |
 | `7d84c80` filename memo | PORT вместе с A2 | тест: filename из `res` переживает async/смену фокуса; наш `mdWithExtension` не затронут |
-| `4cbf312` album popup while frozen (master) | PORT только после lab-репро | наш `m_over` отличается (generic close, нет cursor hints); нужен отдельный сценарий, иначе отложить |
+| `4cbf312` album popup while frozen (master) | PORT только после lab-репро | наш `m_over` отличается (generic close, нет cursor hints); нужен отдельный сценарий, иначе отложить; lab-репро не получено — отложено |
 | `331d5bc` title attribute | проверить lab | не ломает подавление нативного tooltip; иначе отложить |
 | `a2045cd` video controls (#187) | не портить сейчас | баг 12.14; на нашей базе не воспроизведён; проверить, если появится |
 | `ba49726`/`667e13f` videojs | отложить | #141 не закрывает, меняет выбор качества; нужен отдельный тест HLS/DASH |
