@@ -3173,7 +3173,46 @@ return _mdTabSafeToClose;`)();
         assert.ok(/updateDownloadProgress\(task\.url, 'completed', 100,/.test(helper),
             `DUP: ${tree} — the adopted row must go through updateDownloadProgress (single funnel: row AND ledger)`);
         assert.ok(/downloadStats\.downloaded\+\+/.test(helper) && /sendToProgressTab\(\{ cmd: 'updateStats'/.test(helper),
-            `DUP: ${tree} — and the run counters must count it`);
+            `DUP: ${tree} - and the run counters must count it`);
+        // COMPLETED-ID (2026-12-18, real LeafRake log): one Chrome download id is
+        // one written file. Restored candidate rows (same item, .jpg/.jpeg/.png)
+        // all found the same written entry and were each marked completed, so 71
+        // files showed as 74 completions. The id owner is tracked in the snapshot,
+        // and both adopt paths (plus the snapshot in-flight adopt) must consult it.
+        const initSrc = readNorm(tree, 'mass-download/service-init.js');
+        const prefilterHelper = cutFnSource(core, 'mdAdoptRestoredBeforeFilter');
+        assert.ok(/var mdCompletedDownloadIds = new Map\(\);/.test(initSrc),
+            `COMPLETED-ID: ${tree} - the completed downloadId map must be declared`);
+        assert.ok(/mdCompletedDownloadIds\.clear\(\);/.test(cutFnSource(core, 'mdResetOutcomes')),
+            `COMPLETED-ID: ${tree} - a new session must clear the completed downloadId map`);
+        assert.ok(/completedIds: Array\.from\(mdCompletedDownloadIds\.entries\(\)\),/.test(cutFnSource(core, 'mdBuildSnapshot')),
+            `COMPLETED-ID: ${tree} - the snapshot must carry completed download ids across restarts`);
+        const applyDedup = cutFnSource(core, 'mdApplySnapshot');
+        assert.ok(/mdCompletedDownloadIds\.clear\(\);/.test(applyDedup)
+            && /Array\.isArray\(snap\.completedIds\)/.test(applyDedup)
+            && /mdCompletedDownloadIds\.set\(row\.downloadId, row\.url\)/.test(applyDedup),
+            `COMPLETED-ID: ${tree} - restore must seed completed ids from the snapshot and completed rows`);
+        assert.ok(/status === 'completed' && downloadId != null/.test(cutFnSource(core, 'updateDownloadProgress'))
+            && /mdCompletedDownloadIds\.set\(downloadId, url\)/.test(cutFnSource(core, 'updateDownloadProgress')),
+            `COMPLETED-ID: ${tree} - every completed transition must record its downloadId`);
+        assert.ok(/const owner = mdCompletedIdOwner\(found\.id\)/.test(helper)
+            && /owner !== task\.url\) mdSupersedeAttempt\(task\.url, 'same download already recorded', task\)/.test(helper),
+            `COMPLETED-ID: ${tree} - download-stage adopt must not count a second row for one download id`);
+        assert.ok(/const owner = mdCompletedIdOwner\(found\.id\)/.test(prefilterHelper)
+            && /mdSupersedeAttempt\(task\.url, 'same download already recorded', task\)/.test(prefilterHelper),
+            `COMPLETED-ID: ${tree} - prefilter adopt must not count a second row for one download id`);
+        assert.ok(/const owner = mdCompletedIdOwner\(item\.downloadId\)/.test(applyDedup),
+            `COMPLETED-ID: ${tree} - snapshot in-flight adopt must dedup by download id too`);
+        const completedOwner = new Function(
+            `var mdCompletedDownloadIds = new Map([[7, 'https://x.test/a.png']]);\n`
+            + cutFnSource(core, 'mdCompletedIdOwner')
+            + '\nreturn mdCompletedIdOwner;')();
+        assert.strictEqual(completedOwner(7), 'https://x.test/a.png',
+            `COMPLETED-ID: ${tree} - a completed id reports its owning row URL`);
+        assert.strictEqual(completedOwner(8), null,
+            `COMPLETED-ID: ${tree} - an unseen id is free to adopt`);
+        assert.strictEqual(completedOwner(null), null,
+            `COMPLETED-ID: ${tree} - a download without an id cannot be matched`);
         // A task parked for the answer must leave the queue, and the queue must be
         // resumed exactly once — otherwise the item is either downloaded anyway or
         // stuck forever.
@@ -3219,8 +3258,11 @@ return _mdTabSafeToClose;`)();
         const rowsAt = applySrc.indexOf('const nonTerminal');
         assert.ok(keysAt > 0 && rowsAt > keysAt,
             `F-19: ${tree} — the queue keys must be collected before the rows are triaged`);
-        assert.ok(/if \(mdRowAlreadyQueued\(task, queuedSnapshotKeys\)\) \{\s*\n\s*dedupedRows\+\+;\s*\n\s*\} else \{\s*\n\s*requeue\.push\(task\);/.test(applySrc),
+        assert.ok(/if \(mdRowAlreadyQueued\(task, queuedSnapshotKeys\)\) \{\s*\n\s*dedupedRows\+\+;\s*\n\s*\} else if \(!pushRequeue\(task\)\) \{\s*\n\s*dedupedRows\+\+;/.test(applySrc),
             `F-19: ${tree} — a row already carried by a snapshot queue must not be re-queued`);
+        assert.ok(/const pushRequeue = function \(t\) \{/.test(applySrc)
+            && /if \(t\) pushRequeue\(t\);/.test(applySrc),
+            `F-19: ${tree} — duplicate snapshot queue entries must collapse through the same key`);
         assert.ok(/requeue\.forEach\(function \(t\) \{ filterQueue\.push\(t\); \}\);/.test(applySrc),
             `F-19: ${tree} — both snapshot queues must still be put back unchanged`);
         assert.ok(/dedupedRows: dedupedRows,/.test(applySrc),
@@ -4142,6 +4184,7 @@ let downloadStats = { found: 9, prefiltered: 8, skipped: 7, downloaded: 4 };
 const MD_OUTCOME_KEYS = ['completed', 'failed', 'skipped', 'canceled'];
 let mdSessionOutcomes = { completed: 1, failed: 1, skipped: 0, canceled: 2 };
 let mdOutcomeByUrl = new Map([['done', 'completed'], ['bad', 'failed'], ['old', 'canceled']]);
+let mdCompletedDownloadIds = new Map([[11, 'done'], [12, 'live']]);
 let downloadInitiatorTabId = 4;
 const calls = [];
 function mdFlushSession() { calls.push('flush'); }
@@ -4160,6 +4203,7 @@ return {
         rows: Object.keys(downloadProgress), stats: downloadStats,
         outcomes: Object.assign({}, mdSessionOutcomes),
         ledger: Array.from(mdOutcomeByUrl.entries()),
+        completedIds: Array.from(mdCompletedDownloadIds.entries()),
         initiator: downloadInitiatorTabId, calls
     })
 };`)();
@@ -4171,7 +4215,9 @@ return {
         assert.strictEqual(st.outcomes.completed, 0, `CLEAR-COMPLETED: ${clearTree} — completed ledger bucket clears`);
         assert.strictEqual(st.outcomes.failed, 1, `CLEAR-COMPLETED: ${clearTree} — failed bucket stays`);
         assert.deepStrictEqual(st.ledger, [['bad', 'failed'], ['old', 'canceled']],
-            `CLEAR-COMPLETED: ${clearTree} — only completed outcomes leave the ledger`);
+            `CLEAR-COMPLETED: ${clearTree} - only completed outcomes leave the ledger`);
+        assert.deepStrictEqual(st.completedIds, [[12, 'live']],
+            `CLEAR-COMPLETED: ${clearTree} - completed download ids follow their cleared rows`);
         assert.strictEqual(st.sessionId, 7, `CLEAR-COMPLETED: ${clearTree} — session identity untouched`);
         assert.strictEqual(st.scanInProgress, true, `CLEAR-COMPLETED: ${clearTree} — running session untouched`);
         assert.strictEqual(st.mdPaused, true, `CLEAR-COMPLETED: ${clearTree} — pause untouched`);
@@ -4189,7 +4235,8 @@ return {
             `CLEAR-ALL: ${clearTree} — stats reset`);
         assert.deepStrictEqual(st.outcomes, { completed: 0, failed: 0, skipped: 0, canceled: 0 },
             `CLEAR-ALL: ${clearTree} — outcome buckets reset`);
-        assert.deepStrictEqual(st.ledger, [], `CLEAR-ALL: ${clearTree} — outcome ledger clears`);
+        assert.deepStrictEqual(st.ledger, [], `CLEAR-ALL: ${clearTree} - outcome ledger clears`);
+        assert.deepStrictEqual(st.completedIds, [], `CLEAR-ALL: ${clearTree} - completed download ids clear`);
         assert.strictEqual(st.sessionId, 7, `CLEAR-ALL: ${clearTree} — session identity untouched`);
         assert.strictEqual(st.scanInProgress, true, `CLEAR-ALL: ${clearTree} — running session untouched`);
         assert.strictEqual(st.contentScanDone, false, `CLEAR-ALL: ${clearTree} — scan phase untouched`);
@@ -5896,8 +5943,19 @@ console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, sync
             `EVENTS: ${tree} - the timeline prints offset, wall clock, source, kind and detail`);
         assert.ok(lines.some(l => l.includes('+1.500s') && l.includes('[page] walk_timeout')),
             `EVENTS: ${tree} - page events use the same origin offset`);
+        const fallbackLines = linesFn([
+            [1000, 'sw', 'session_open', 'tab=1'],
+            [2500, 'sw', 'session_drained', 'completed=1']
+        ], 0);
+        assert.ok(fallbackLines.some(l => l.includes('+0.000s') && l.includes('session_open'))
+            && fallbackLines.some(l => l.includes('+1.500s') && l.includes('session_drained')),
+            `EVENTS: ${tree} - without sessionStart the first event anchors the offsets`);
         assert.ok(/mdEventLines\(data\.events, eventOrigin\)/.test(tab),
             `EVENTS: ${tree} - formatLog must print the timeline`);
+        assert.ok(/fmtTs\(data\.sessionStart \|\| firstEventTs\)/.test(tab),
+            `EVENTS: ${tree} - a post-drain Saved Log derives Session start from the first event`);
+        assert.ok(/if \(resp\.phase === 'none'\)/.test(cutFnBalanced(tab, 'mdPhaseTick')),
+            `EVENTS: ${tree} - a fresh no-session worker must not zero the progress tiles`);
         assert.ok(/function mdLogEvent\(kind, detail, src\)/.test(core)
             && /function mdEventSnapshot\(\)/.test(core)
             && /mdEventSnapshot\(\)/.test(sw),

@@ -79,12 +79,16 @@ for (const tree of ["src-mv3-overlay", "src-mv3-overlay-firefox"]) {
 			refreshCalls: 0,
 			matcherCalls: 0,
 			updates: [],
+			superseded: [],
 			statPushes: 0,
 			infoLog: []
 		};
 		sandbox.console = { info: (m) => sandbox.infoLog.push(m), warn() {} };
 		sandbox.mdWorkerLabel = () => "T";
 		sandbox.mdLogEvent = () => {};
+		sandbox.mdCompletedDownloadIds = opts.completedIds || new Map();
+		sandbox.mdCompletedIdOwner = (id) => (id == null ? null : (sandbox.mdCompletedDownloadIds.has(id) ? sandbox.mdCompletedDownloadIds.get(id) : null));
+		sandbox.mdSupersedeAttempt = (url, reason, task) => { sandbox.superseded.push({ url, reason, task }); };
 		sandbox.mdIsRestoredTask = () => opts.restored !== false;
 		sandbox.mdBasename = (p) => String(p || "").split(/[\\/]/).pop();
 		sandbox.mdWrittenIndexRefresh = async () => {
@@ -184,6 +188,31 @@ for (const tree of ["src-mv3-overlay", "src-mv3-overlay-firefox"]) {
 
 		const ended = make({ found: { state: "complete", exists: true }, onRefresh: (s) => { s.scanInProgress = false; } });
 		assert.strictEqual(await ended.fn(mkTask()), false, `${tree}: F-18 — an ended session must not be written`);
+	}
+	// 6b) the same Chrome download id already completed another candidate row
+	//     of this item -> do not count it twice; supersede the duplicate row.
+	{
+		const found = {
+			id: 12, state: "complete", exists: true, name: "a3fca776.png",
+			filename: "/downloads/a3fca776.png", mime: "image/png", fileSize: 1234
+		};
+		const other = "https://wimg.rule34.xxx/images/927/a3fca7767381cf38456591ae7761ff81.jpeg";
+		const dup = make({ found, completedIds: new Map([[12, other]]) });
+		const task = mkTask({ url: "https://wimg.rule34.xxx/images/927/a3fca7767381cf38456591ae7761ff81.jpg" });
+		assert.strictEqual(await dup.fn(task), true,
+			`${tree}: COMPLETED-ID - a duplicate candidate row is handled without filtering`);
+		assert.strictEqual(dup.sandbox.updates.length, 0,
+			`${tree}: COMPLETED-ID - it must not be counted as a second completion`);
+		assert.strictEqual(dup.sandbox.downloadStats.downloaded, 0,
+			`${tree}: COMPLETED-ID - downloaded counter stays at one file`);
+		assert.strictEqual(dup.sandbox.superseded.length, 1,
+			`${tree}: COMPLETED-ID - the duplicate row is marked superseded`);
+		// The exact same URL already completed: just drop the duplicate task, leave the row.
+		const same = make({ found, completedIds: new Map([[12, task.url]]) });
+		assert.strictEqual(await same.fn(mkTask({ url: task.url })), true,
+			`${tree}: COMPLETED-ID - a re-adopted completed URL is dropped`);
+		assert.strictEqual(same.sandbox.updates.length, 0, `${tree}: COMPLETED-ID - no second row write`);
+		assert.strictEqual(same.sandbox.superseded.length, 0, `${tree}: COMPLETED-ID - completed row is not superseded`);
 	}
 	// 7) a task built by an older generation is not adopted into this one.
 	{

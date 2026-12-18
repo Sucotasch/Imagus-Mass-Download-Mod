@@ -210,6 +210,14 @@ function mdResetOutcomes() {
     mdLastWalkStatus = ''; // #18-1: a new session starts with a clean line
     MD_OUTCOME_KEYS.forEach(function (k) { mdSessionOutcomes[k] = 0; });
     mdOutcomeByUrl.clear();
+    mdCompletedDownloadIds.clear();
+}
+
+// Which URL already owns this Chrome download id, if any. Pure lookup so the
+// restore/adopt paths and the smoke harness agree on the duplicate rule.
+function mdCompletedIdOwner(id) {
+    if (id == null) return null;
+    return mdCompletedDownloadIds.has(id) ? mdCompletedDownloadIds.get(id) : null;
 }
 
 // The live ledger as plain numbers (one shape, used by the compact payload and
@@ -1591,6 +1599,25 @@ function mdRowAlreadyQueued(task, queuedKeys) {
     return !!key && queuedKeys.has(key);
 }
 
+// F-10c follow-up (2026-12-18): a row whose Chrome record vanished is re-queued
+// by mdRequeueRestoredTask. If the same restored unit is already in one of the
+// live queues, pushing it again creates two concurrent candidate chains for one
+// item (the 2026-12-18 LeafRake log: one file completed under 3 URLs, ledger
+// inflated, duplicated filter passes). Keep the existing task; it is the one
+// that will update the row.
+function mdLiveQueueHasTask(task) {
+    if (!task || typeof task.url !== 'string' || !task.url) return false;
+    const key = mdRequeueKey(task.url, task.source || 'recovered', task._order);
+    if (!key) return false;
+    for (const q of [filterQueue, downloadQueue]) {
+        for (const t of q) {
+            if (!t || typeof t.url !== 'string' || !t.url) continue;
+            if (mdRequeueKey(t.url, t.source || 'recovered', t._order) === key) return true;
+        }
+    }
+    return false;
+}
+
 // --- Page liveness (D-9, 2026-09-12) --------------------------------------
 // A session can also end up silent WITHOUT dying: the page is closed, navigated
 // away or frozen, so contentScanDone never arrives while the queues and the
@@ -1849,6 +1876,7 @@ function mdBuildSnapshot() {
         },
         processedUrls: Array.from(globalProcessedUrls).slice(-MD_SNAPSHOT_MAX_KEYS),
         processedHashes: Array.from(globalProcessedMediaHashes).slice(-MD_SNAPSHOT_MAX_KEYS),
+        completedIds: Array.from(mdCompletedDownloadIds.entries()),
         filterQueue: filterQueue.slice(0, MD_SNAPSHOT_MAX_TASKS).map(mdSnapshotTask).filter(Boolean),
         downloadQueue: downloadQueue.slice(0, MD_SNAPSHOT_MAX_TASKS).map(mdSnapshotTask).filter(Boolean),
         truncated: {
@@ -1949,6 +1977,10 @@ function mdFlushSession() {
 // record. That is what keeps a re-queue from ever writing a '(1)' copy.
 function mdRequeueRestoredTask(task) {
     if (!task || !scanInProgress || userCanceled) return false;
+    if (mdLiveQueueHasTask(task)) {
+        mdLogEvent('requeue_lost_dedup', 'url=' + task.url);
+        return true;
+    }
     mdLogEvent('requeue_lost', 'url=' + task.url);
     const again = mdTaskFromSnapshot(mdSnapshotTask(task));
     if (!again) return false;
@@ -1975,11 +2007,20 @@ function mdApplySnapshot(snap) {
             + (Number(truncated.held) || 0)
         : 0;
     const requeue = [];
+    const requeueSeen = new Set();
     const adopt = [];
     const seenIds = new Set();
     let restoredRows = 0;
     let droppedVolatile = 0;
     let dedupedRows = 0;
+    const pushRequeue = function (t) {
+        if (!t) return false;
+        const key = mdRequeueKey(t.url, t.source || 'recovered', t._order);
+        if (key && requeueSeen.has(key)) return false;
+        if (key) requeueSeen.add(key);
+        requeue.push(t);
+        return true;
+    };
     // F-19 (2026-10-23): the row table and the two queue snapshots describe the
     // SAME work. A task waiting in downloadQueue still has its non-terminal row
     // (status 'scanning' is set at filter pickup and mdInsertDownload does not
@@ -2026,6 +2067,10 @@ function mdApplySnapshot(snap) {
         canceled: mdOutcomeCount(oc.canceled)
     };
     mdOutcomeByUrl.clear();
+    mdCompletedDownloadIds.clear();
+    (Array.isArray(snap.completedIds) ? snap.completedIds : []).forEach(function (pair) {
+        if (Array.isArray(pair) && pair[0] != null && pair[1]) mdCompletedDownloadIds.set(pair[0], pair[1]);
+    });
     downloadInitiatorTabId = snap.initiatorTab != null ? snap.initiatorTab : null;
     if (snap.hostModes && typeof snap.hostModes === 'object') {
         refererHostModes = Object.create(null);
@@ -2122,10 +2167,13 @@ function mdApplySnapshot(snap) {
             } else if (task) {
                 if (mdRowAlreadyQueued(task, queuedSnapshotKeys)) {
                     dedupedRows++;
-                } else {
-                    requeue.push(task);
+                } else if (!pushRequeue(task)) {
+                    dedupedRows++;
                 }
             }
+        }
+        if (status === 'completed' && row.downloadId != null) {
+            mdCompletedDownloadIds.set(row.downloadId, row.url);
         }
         downloadProgress[row.url] = {
             url: row.url,
@@ -2153,11 +2201,11 @@ function mdApplySnapshot(snap) {
 
     (Array.isArray(snap.filterQueue) ? snap.filterQueue : []).forEach(function (s) {
         const t = mdTaskFromSnapshot(s);
-        if (t) requeue.push(t);
+        if (t) pushRequeue(t);
     });
     (Array.isArray(snap.downloadQueue) ? snap.downloadQueue : []).forEach(function (s) {
         const t = mdTaskFromSnapshot(s);
-        if (t) requeue.push(t);
+        if (t) pushRequeue(t);
     });
 
     // The re-queued tasks go back through the FILTER phase (uniform path: the
@@ -2197,6 +2245,13 @@ function mdApplySnapshot(snap) {
                 return;
             }
             if (found.state === 'complete') {
+                const owner = mdCompletedIdOwner(item.downloadId);
+                if (owner !== null) {
+                    mdLogEvent('history_dedup', 'url=' + item.task.url + ' id=' + item.downloadId + ' by=' + owner);
+                    if (owner !== item.task.url) mdSupersedeAttempt(item.task.url, 'same download already recorded', item.task);
+                    releaseDownloadSlot(item.task);
+                    return;
+                }
                 // Chrome finished this download while the previous worker was dead.
                 // If the server answered with an HTML page (login / Cloudflare /
                 // error), the .htm on disk is not the item: clean it up and let the
@@ -2523,11 +2578,21 @@ function releaseDownloadSlot(task) {
 // stats) and the persisted snapshot; the running session, queues, pause flag,
 // held albums and active downloads belong to Pause/Resume and Cancel.
 function handleClearCompleted() {
+    const clearedCompleted = new Set();
     for (let url in downloadProgress) {
-        if (downloadProgress[url].status === 'completed') delete downloadProgress[url];
+        if (downloadProgress[url].status === 'completed') {
+            clearedCompleted.add(url);
+            delete downloadProgress[url];
+        }
     }
     mdOutcomeByUrl.forEach(function (status, url) {
-        if (status === 'completed') mdOutcomeByUrl.delete(url);
+        if (status === 'completed') {
+            clearedCompleted.add(url);
+            mdOutcomeByUrl.delete(url);
+        }
+    });
+    mdCompletedDownloadIds.forEach(function (url, id) {
+        if (clearedCompleted.has(url)) mdCompletedDownloadIds.delete(id);
     });
     mdSessionOutcomes.completed = 0;
     downloadStats.downloaded = 0;
@@ -2540,6 +2605,7 @@ function handleClearAll() {
     downloadStats = { found: 0, prefiltered: 0, skipped: 0, downloaded: 0 };
     MD_OUTCOME_KEYS.forEach(function (k) { mdSessionOutcomes[k] = 0; });
     mdOutcomeByUrl.clear();
+    mdCompletedDownloadIds.clear();
     mdFlushSession();
     sendToProgressTab({ cmd: 'updateStats', stats: downloadStats });
 }
@@ -3009,6 +3075,9 @@ function updateDownloadProgress(url, status, progress, error, downloadId, task) 
     mdLastProgressAt = Date.now();
     // Outcome ledger: one call per transition, before the row is replaced.
     mdNoteOutcome(url, status);
+    if (status === 'completed' && downloadId != null) {
+        mdCompletedDownloadIds.set(downloadId, url);
+    }
     // P2: rows that die in the filter phase never reach
     // processDownloadQueue, so task.filename was never derived and the
     // progress tab / Save Log showed a raw URL basename ('index.php' for
@@ -3911,6 +3980,14 @@ function mdAdoptIfAlreadyDownloaded(task) {
                     return;
                 }
             } else if (found.exists) {
+                const owner = mdCompletedIdOwner(found.id);
+                if (owner !== null) {
+                    mdLogEvent('history_dedup', 'url=' + task.url + ' id=' + found.id + ' by=' + owner);
+                    const queuedDup = downloadQueue.indexOf(task);
+                    if (queuedDup >= 0) downloadQueue.splice(queuedDup, 1);
+                    if (owner !== task.url) mdSupersedeAttempt(task.url, 'same download already recorded', task);
+                    return;
+                }
                 if (found.mime) task.contentType = found.mime;
                 if (found.fileSize) task.fileSize = found.fileSize;
                 // Telemetry: this row was answered by Chrome's history, not by a
@@ -3982,6 +4059,12 @@ async function mdAdoptRestoredBeforeFilter(task) {
     if (!index || task._session !== sessionId || !scanInProgress || userCanceled) return false;
     const found = mdFindAlreadyWritten(task, index);
     if (!found || found.state !== 'complete' || !found.exists) return false;
+    const owner = mdCompletedIdOwner(found.id);
+    if (owner !== null) {
+        mdLogEvent('history_dedup_prefilter', 'url=' + task.url + ' id=' + found.id + ' by=' + owner);
+        if (owner !== task.url) mdSupersedeAttempt(task.url, 'same download already recorded', task);
+        return true;
+    }
     if (found.mime) task.contentType = found.mime;
     if (found.fileSize) task.fileSize = found.fileSize;
     // Same telemetry as the download-stage adoption (they are the same answer; a

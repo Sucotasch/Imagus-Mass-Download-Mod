@@ -76,6 +76,10 @@ var MD_OUTCOME_KEYS = ['completed', 'failed', 'skipped', 'canceled'];
 var mdSessionOutcomes = {};
 MD_OUTCOME_KEYS.forEach(function (k) { mdSessionOutcomes[k] = 0; });
 var mdOutcomeByUrl = new Map(); // url -> last terminal status, for bucket moves
+// downloadId -> url that completed it (session-scoped, persisted in the snapshot).
+// A restored candidate chain can hold several rows for one item; adopting the same
+// Chrome download for each of them must not count one file as several completions.
+var mdCompletedDownloadIds = new Map();
 var downloadProgressTabId = null;
 var downloadInitiatorTabId = null;
 

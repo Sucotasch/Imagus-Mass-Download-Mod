@@ -690,6 +690,15 @@
         if (document.hidden) return;
         chrome.runtime.sendMessage({ cmd: 'getDownloadStatus', compact: true }, function (resp) {
             if (chrome.runtime.lastError || !resp || !resp.phase) return;
+            // A fresh worker after the session drained answers phase 'none' with
+            // zeroed counters. The rows on this page are push-driven and still
+            // show the finished run; overwriting the tiles with those zeros is
+            // the "0 Downloaded while rows are visible" bug. Keep the last known
+            // totals; only clear the transient phase line.
+            if (resp.phase === 'none') {
+                if (mdPhaseLineEl) mdPhaseLineEl.textContent = '';
+                return;
+            }
             const out = resp.outcomes || {};
             const pd = resp.pending || {};
             if (statsDownloadedEl) statsDownloadedEl.textContent = Number(out.completed) || 0;
@@ -1060,7 +1069,13 @@
     // chrome) so the smoke harness can execute it.
     function mdEventLines(events, origin) {
         if (!Array.isArray(events) || !events.length) return [];
-        const base = Number(origin) || 0;
+        let base = Number(origin) || 0;
+        if (!base) {
+            for (let i = 0; i < events.length; i++) {
+                const t = Number(events[i] && events[i][0]);
+                if (t) { base = t; break; }
+            }
+        }
         const lines = ['', 'Event timeline (' + events.length + ' events; UTC wall clock, +offset from session start):'];
         for (let i = 0; i < events.length; i++) {
             const e = events[i];
@@ -1214,11 +1229,18 @@
         const items = data.log || [];
         const stats = data.stats || {};
         const settings = data.settings || {};
+        let firstEventTs = 0;
+        if (Array.isArray(data.events)) {
+            for (let i = 0; i < data.events.length; i++) {
+                const t = Number(data.events[i] && data.events[i][0]);
+                if (t) { firstEventTs = t; break; }
+            }
+        }
         const lines = [];
         lines.push('Imagus Mass Download Log');
         lines.push('Version: ' + (data.version || '?'));
         lines.push('Saved: ' + fmtTs(Date.now()));
-        lines.push('Session start: ' + fmtTs(data.sessionStart));
+        lines.push('Session start: ' + fmtTs(data.sessionStart || firstEventTs));
         lines.push('Worker: ' + (data.worker && data.worker.start
             ? fmtTs(data.worker.start) + ' (gen ' + (data.worker.gen || '?') + ')' : '-'));
         lines.push(...mdWorkerStartLines(data.worker));
@@ -1255,7 +1277,7 @@
             for (let i = 0; i < inflightLines.length; i++) lines.push('  ' + inflightLines[i]);
         }
         const eventOrigin = (data.worker && data.worker.recovered && data.worker.recovered.sessionStart)
-            || data.sessionStart || 0;
+            || data.sessionStart || firstEventTs || 0;
         lines.push(...mdEventLines(data.events, eventOrigin));
         if (opts && opts.stateLost) {
             lines.push('');

@@ -2411,3 +2411,40 @@ Added a chronological event log from mass-download start through final drain:
 - chunks are written to `chrome.storage.session` (`mdEvChunk:*`) every 150 ms / 250 events so worker deaths do not wipe the timeline; `getDownloadLog` merges them asynchronously; `options/download-progress.js` prints `Event timeline (N events; UTC wall clock, +offset from session start)` with millisecond timestamps and `[sw]`/`[page]` source.
 
 Live lab (`event-log-probe.mjs`, local page): content walk emitted start/collect/prefilter/walk/scan events; a direct 3-file worker session emitted 36 events including filter/download timing and Save Log rendered the timeline to the downloaded log file. All 23 product gates pass.
+
+## 2026-12-18 - LeafRake log regressions: progress zero, Saved Log offsets, duplicate completions
+
+Analysed the user's real log `log/imagus-mass-download-log-2026-12-18T17-20-34.txt`
+(4302 events, 9 worker generations, 6 abrupt deaths, 74 completed rows / 71 unique
+download ids, 2 failed rows). Four fixes, mirrored in both trees:
+
+1. **Progress tiles zeroed after a fresh worker**: `mdPhaseTick` ignored
+   `phase === 'none'` responses from a post-drain worker, leaving the rows visible
+   with 0 Downloaded/Failed. It now clears only the transient phase line.
+2. **Saved Log offsets / Session start**: `formatLog` and `mdEventLines` fall back
+   to the first event timestamp when `sessionStart` is null after a restart, so the
+   timeline anchors at +0.000s instead of `Session start: -` / all-zero offsets.
+3. **Duplicate restored tasks**: `mdLiveQueueHasTask` skips re-queueing a restored
+   task already waiting in the live filter/download queue; `mdApplySnapshot` collapses
+   duplicate snapshot queue entries through one key before requeueing.
+4. **One download id counted several times**: the log's c29506d item had .png/.jpeg/.jpg
+   rows all completed under Chrome id 116898 (and 699f5d was completed twice), giving
+   74 completions for 71 files. Added a session/snapshot `mdCompletedDownloadIds` map
+   (id -> owning URL); both history-adopt paths and the snapshot in-flight adopt now
+   skip an id already claimed by a completed row and supersede a duplicate candidate
+   row instead of incrementing the ledger.
+
+Tests: all 23 product gates pass, including new executed dedup cases in
+`verify-restore-prefilter.mjs` and `md-unit-smoke.mjs`.
+
+Lab (cft-md profile, SmartProxy + Tampermonkey/Pagetual, LeafRake = 42 + 33 posts):
+- default `maxConcurrentDownloads=3`: 6 stalled browser downloads -> F-17 capped to
+  1 slot; after 422s only 15 files / 57 still queued. This is the known rule34 host
+  stall at concurrency 3, not the progress/dedup fix.
+- `maxConcurrentDownloads=1`: gen 1 (no worker deaths), 76 completed rows / 76
+  unique URLs (no duplicate completions), 73/75 judged posts delivered in ~450s.
+  The two missing posts are 16887597 (a .gif excluded by the user's
+  `excludedExtensions`) and one post whose .png browser download stalled for 60s;
+  the stalled post differs between runs (15738677 in one run, 18575136 in the next),
+  and its .png/sample .jpg load normally on direct browser navigation, so this is a
+  transient CDN stall, not lost content from the extension logic.

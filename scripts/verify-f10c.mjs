@@ -44,11 +44,13 @@ for (const tree of ["src-mv3-overlay", "src-mv3-overlay-firefox"]) {
 
 	// Executed contract: the helper itself, with stubs for everything it touches.
 	const world = new Function(
-		"scanInProgress", "userCanceled", "mdPageOrder", "mdRecoveredInfo", "filterQueue",
+		"scanInProgress", "userCanceled", "mdPageOrder", "mdRecoveredInfo", "filterQueue", "downloadQueue",
 		"globalProcessedUrls", "globalProcessedMediaHashes", "mdRestoredKeys", "sessionId",
 		"mdWorkerLabel", "processFilterQueue", "console", "fileKey", "mediaHashKey",
 		[
 			"function mdLogEvent() {}",
+			cutFn(core, "mdRequeueKey"),
+			cutFn(core, "mdLiveQueueHasTask"),
 			cutFn(core, "mdSnapshotTask"),
 			cutFn(core, "mdTaskFromSnapshot"),
 			cutFn(core, "mdRestoredKey"),
@@ -66,6 +68,7 @@ for (const tree of ["src-mv3-overlay", "src-mv3-overlay-firefox"]) {
 			mdPageOrder: 0,
 			mdRecoveredInfo: { adopted: 0, requeuedLost: 0 },
 			filterQueue: [],
+			downloadQueue: [],
 			globalProcessedUrls: new Set(),
 			globalProcessedMediaHashes: new Set(),
 			mdRestoredKeys: new Set(),
@@ -78,7 +81,7 @@ for (const tree of ["src-mv3-overlay", "src-mv3-overlay-firefox"]) {
 		state.processFilterQueue = () => { state.started++; };
 		const fn = world(
 			state.scanInProgress, state.userCanceled, state.mdPageOrder, state.mdRecoveredInfo,
-			state.filterQueue, state.globalProcessedUrls, state.globalProcessedMediaHashes,
+			state.filterQueue, state.downloadQueue, state.globalProcessedUrls, state.globalProcessedMediaHashes,
 			state.mdRestoredKeys, state.sessionId, state.mdWorkerLabel, state.processFilterQueue,
 			state.console, state.fileKey, state.mediaHashKey
 		);
@@ -120,6 +123,24 @@ for (const tree of ["src-mv3-overlay", "src-mv3-overlay-firefox"]) {
 	assert.strictEqual(canceled.state.filterQueue.length, 0, `${tree}: F-10c — nothing may be queued after a stop`);
 	const stopped = mkWorld({ scanInProgress: false });
 	assert.strictEqual(stopped.fn(oldTask), false, `${tree}: F-10c — no session, no re-queue`);
+
+	// Same unit already waiting in a live queue: keep that task, do not create a
+	// second candidate chain for one item (the LeafRake duplicate-completion bug).
+	const queued = mkWorld();
+	queued.state.downloadQueue.push({ url, source: "group", _order: 0 });
+	assert.strictEqual(queued.fn(oldTask), true,
+		`${tree}: F-10c — a row with a live equivalent is still considered recovered`);
+	assert.strictEqual(queued.state.filterQueue.length, 0,
+		`${tree}: F-10c — no duplicate task may be pushed when the same unit is already queued`);
+	assert.strictEqual(queued.state.started, 0,
+		`${tree}: F-10c — no second queue drain may be started for a duplicate`);
+	// Same URL, different order/source is a different item and must still be queued.
+	const distinct = mkWorld();
+	distinct.state.filterQueue.push({ url, source: "element", _order: 9 });
+	assert.strictEqual(distinct.fn(oldTask), true,
+		`${tree}: F-10c — a different item with the same URL must still be recovered`);
+	assert.strictEqual(distinct.state.filterQueue.length, 2,
+		`${tree}: F-10c — dedup must not drop a distinct order/source`);
 }
 
 console.log("verify-f10c: OK (erased history record is re-queued, not reported as lost)");
