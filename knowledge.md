@@ -2414,7 +2414,9 @@ variants, with a local override only for the two remote-rule defects:
   track, synced on play/playing/pause/ended/seeking/timeupdate/ratechange/
   volumechange. If Chrome rejects unmuted autoplay, the audio falls back muted
   and the player mute state is set true (user unmute resumes audio on the
-  gesture).
+  gesture). The audio track is attached before `PLAYER.src` and only
+  `NotAllowedError` triggers the muted fallback; load/abort errors are retried
+  by media events, so the first hover already starts with sound.
 
 Chrome lab: hover a YouTube title resolves the 4-item album; item `2 / 4`
 plays 1920×1080 video with the hidden AUDIO element playing (audioBytes > 0,

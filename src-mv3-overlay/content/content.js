@@ -2346,13 +2346,13 @@
                 PVI.onVideojsReady = null;
                 PVI.CNT = PVI.VIDEOJS;
                 PVI.VIDEOJS.IMGS_src = src;
+                PVI.setAudioTrack(audioSrc || null);
                 PVI.PLAYER.src({
                     src: src.split('#')[0],
                     type: /(#mp4|\.(f4v|mka|mp4)($|\?))/i.test(src) ? 'video/mp4' :
                         /(#mp3|\.(wav))$/i.test(src) ? 'audio/mp3' :
                         undefined
                 });
-                PVI.setAudioTrack(audioSrc || null);
             };
 
             if (PVI.VIDEOJS) {
@@ -2571,13 +2571,16 @@
                 return;
             }
             const url = src.split("#")[0];
-            if (a.src !== url) a.src = url;
+            if (a.src !== url || a.readyState === 0) {
+                a.src = url;
+                try { a.load(); } catch (_) { }
+            }
             if (PVI.PLAYER) {
                 a.muted = PVI.PLAYER.muted();
                 a.volume = PVI.PLAYER.volume();
                 a.playbackRate = PVI.PLAYER.playbackRate();
+                if (!PVI.PLAYER.paused()) PVI.playAudioTrack();
             }
-            try { a.load(); } catch (_) { }
         },
 
         playAudioTrack: function () {
@@ -2588,9 +2591,10 @@
                 if (Math.abs(a.currentTime - t) > 0.25) a.currentTime = t || 0;
             } catch (_) { }
             const p = a.play();
-            if (p && typeof p.catch === "function") p.catch(() => {
-                // Chrome rejects unmuted autoplay without a gesture; keep the video playing silently.
-                if (!a.muted) {
+            if (p && typeof p.catch === "function") p.catch((err) => {
+                // Only an autoplay-policy refusal needs the muted fallback; load/abort
+                // errors are retried by loadedmetadata/play/playing events.
+                if (err && err.name === "NotAllowedError" && !a.muted) {
                     a.muted = true;
                     const q = a.play();
                     if (q && typeof q.catch === "function") q.catch(() => { });
