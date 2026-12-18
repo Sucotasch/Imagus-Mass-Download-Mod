@@ -2411,8 +2411,10 @@ variants, with a local override only for the two remote-rule defects:
   containing an audio-only URL (`[?&]mime=audio(?:%2F|/)`), that URL is split
   out instead of becoming a TAB variant. The video-only URL plays in the
   video.js player, and a hidden `<audio>` element in the popup plays the audio
-  track, synced on play/playing/pause/ended/seeking/timeupdate/ratechange/
-  volumechange. If Chrome rejects unmuted autoplay, the audio falls back muted
+  track, synced on play/playing/pause/ended/seeking/seeked/ratechange/
+  volumechange (no per-timeupdate seeking, so a buffering audio track cannot
+  be yanked silent mid-playback). If Chrome rejects unmuted autoplay, the audio
+  falls back muted
   and the player mute state is set true (user unmute resumes audio on the
   gesture). The audio track is attached before `PLAYER.src` and only
   `NotAllowedError` triggers the muted fallback; load/abort errors are retried

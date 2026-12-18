@@ -5893,7 +5893,8 @@ console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, sync
             && content.includes('PVI.setAudioTrack(audioSrc || null)')
             && content.includes('/[?&]mime=audio(?:%2F|\\/)/i.test(u)')
             && content.includes('PVI.PLAYER.on("play", PVI.playAudioTrack)')
-            && content.includes('PVI.PLAYER.on("timeupdate", PVI.syncAudioTime)'),
+            && content.includes('PVI.PLAYER.on("seeking", PVI.syncAudioTime)')
+            && !content.includes('PVI.PLAYER.on("timeupdate", PVI.syncAudioTime)'),
             `YT-AUDIO: ${tree} - content.js splits and syncs the audio-only track`);
     }
     console.log('md-unit-smoke: YouTube adaptive audio language/default selection + sync hold');

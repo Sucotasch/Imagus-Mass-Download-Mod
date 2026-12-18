@@ -2516,7 +2516,6 @@
                 PVI.PLAYER.on("ended", () => PVI.AUD?.pause());
                 PVI.PLAYER.on("seeking", PVI.syncAudioTime);
                 PVI.PLAYER.on("seeked", PVI.syncAudioTime);
-                PVI.PLAYER.on("timeupdate", PVI.syncAudioTime);
                 PVI.PLAYER.on("ratechange", () => {
                     if (PVI.AUD) PVI.AUD.playbackRate = PVI.PLAYER.playbackRate();
                 });
@@ -2540,9 +2539,9 @@
             a.preload = "auto";
             a.style.display = "none";
             a.addEventListener("loadedmetadata", () => {
-                if (PVI.PLAYER && PVI.audioSrc && !PVI.PLAYER.paused()) {
+                if (PVI.PLAYER && PVI.audioSrc && !PVI.PLAYER.paused() && a.paused) {
                     try { a.currentTime = PVI.PLAYER.currentTime() || 0; } catch (_) { }
-                    if (a.paused) PVI.playAudioTrack();
+                    PVI.playAudioTrack();
                 }
             });
             a.addEventListener("ended", () => {
@@ -2586,10 +2585,6 @@
         playAudioTrack: function () {
             const a = PVI.AUD;
             if (!a || !PVI.audioSrc || !PVI.PLAYER || PVI.PLAYER.paused()) return;
-            try {
-                const t = PVI.PLAYER.currentTime();
-                if (Math.abs(a.currentTime - t) > 0.25) a.currentTime = t || 0;
-            } catch (_) { }
             const p = a.play();
             if (p && typeof p.catch === "function") p.catch((err) => {
                 // Only an autoplay-policy refusal needs the muted fallback; load/abort
