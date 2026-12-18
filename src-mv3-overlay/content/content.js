@@ -3488,6 +3488,7 @@
             if (!PVI.TRG || !PVI.TRG.IMGS_album) return;
             var album = PVI.stack[PVI.TRG.IMGS_album];
             if (!album || album.length < 2) return;
+            if (!PVI.CAP) PVI.createCAP(); // album counter needs CAP even with both caption options off (#179)
             if (!PVI.fullZm && PVI.timers.no_anim_in_album) {
                 clearInterval(PVI.timers.no_anim_in_album);
                 PVI.timers.no_anim_in_album = null;
@@ -4970,7 +4971,7 @@
             if (!PVI.HVR) return;
             clearTimeout(PVI.timers.hvr_hide);
             if (!visible){
-                if (PVI.HVR?.style.opacity !== "0" && (!target || target === PVI.TRG || PVI.ROOT.contains(target))) {
+                if (PVI.HVR?.style.opacity !== "0" && (!target || !PVI.TRG || target === PVI.TRG || PVI.ROOT.contains(target))) {
                     PVI.timers.hvr_hide = setTimeout(() => PVI.HVR.style.opacity = "0", 0);
                 }
                 win.removeEventListener("scrollend", PVI.updateHVR, { passive: true });

@@ -10,6 +10,7 @@ const files = [
   'src-mv3-overlay/content/content.js',
   'src-mv3-overlay/common/app.js',
   'src-mv3-overlay/options/options.js',
+  'src-mv3-overlay/options/options-init.js',
   'src-mv3-overlay/options/download-progress.js',
   'src-mv3-overlay/options/popup.js',
   // Chrome runtime files loaded outside the manifest entry points:

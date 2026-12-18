@@ -5479,3 +5479,98 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
 }
 console.log('md-unit-smoke: held album images stay parked until confirmed (album volume gate)');
 
+// ===========================================================================
+// 2026-12-18 - safe upstream backports on the current architecture:
+// #179 album CAP crash, #190 synchronous custom themes, hvr-hide fix (#412c6a4)
+// and #182 filename sanitization. Locks execute the copied logic where it is
+// pure and pin the wiring otherwise.
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const content = readNorm(tree, 'content/content.js');
+    const sw = readNorm(tree, 'background/service.js');
+    const core = readNorm(tree, 'mass-download/service-core.js');
+    const optJs = readNorm(tree, 'options/options.js');
+    const optHtml = readNorm(tree, 'options/options.html');
+    const optInit = readNorm(tree, 'options/options-init.js');
+
+    // #179: album() with both caption options off must create CAP instead of
+    // throwing on PVI.CAP.style (generic albums take this path too).
+    const albumCut = cutMethodFn(content, 'album').replace(/^\s*album:\s*/, '') + '\n        }';
+    const albumFn = new Function('PVI', 'cfg', `return (${albumCut});`);
+    const pvi = {
+        TRG: { IMGS_album: 'key' },
+        stack: { key: [1, ['u1', ''], ['u2', '']] },
+        timers: {},
+        fullZm: false,
+        CAP: null,
+        createCaps: 0,
+        gallery() {},
+        resetNode() {},
+        prepareCaption() {},
+        set() {},
+        _preload() {},
+        parseExtensionItem: (x) => x,
+        createCAP() {
+            pvi.createCaps++;
+            pvi.CAP = { style: {}, firstChild: { textContent: '' } };
+            pvi.CAP_TIME = { style: {} };
+        },
+    };
+    assert.doesNotThrow(() => albumFn(pvi, { hz: { pileCycle: false, preload: 0 } })('1'),
+        `SAFE-179: ${tree} - album() must not throw when both caption options are off`);
+    assert.strictEqual(pvi.createCaps, 1, `SAFE-179: ${tree} - album() creates CAP on demand`);
+    assert.strictEqual(pvi.CAP.firstChild.textContent, '1 / 2',
+        `SAFE-179: ${tree} - the album counter still renders with captions off`);
+
+    // 412c6a4: the hover mark must hide even when PVI.TRG is already null.
+    assert.ok(/PVI\.HVR\?\.style\.opacity !== "0" && \(!target \|\| !PVI\.TRG \|\| target === PVI\.TRG \|\| PVI\.ROOT\.contains\(target\)\)/.test(content),
+        `SAFE-HVR: ${tree} - showHVR(false, target) must not stick when TRG is null`);
+
+    // #190: options-init injects the cached custom CSS before first paint;
+    // applyCustomCssOptions keeps localStorage in sync; reset clears it.
+    assert.strictEqual((optHtml.match(/options-init\.js/g) || []).length, 1,
+        `SAFE-THEME: ${tree} - options-init.js is loaded exactly once`);
+    assert.ok(optHtml.indexOf('options-init.js') < optHtml.indexOf('../common/app.js'),
+        `SAFE-THEME: ${tree} - options-init.js runs before app/options scripts`);
+    const runInit = (stored) => {
+        const appended = [];
+        const fakeDocument = {
+            createElement(tag) { return { tag, id: '', textContent: '' }; },
+            documentElement: { appendChild(el) { appended.push(el); } },
+        };
+        const fakeStorage = { getItem(key) { return key === 'customCssOptions' ? stored : null; } };
+        new Function('localStorage', 'document', optInit)(fakeStorage, fakeDocument);
+        return appended;
+    };
+    const themed = runInit('body { color: red }');
+    assert.strictEqual(themed.length, 1, `SAFE-THEME: ${tree} - cached CSS is appended synchronously`);
+    assert.strictEqual(themed[0].id, 'customCssOptions_style', `SAFE-THEME: ${tree} - style keeps its id`);
+    assert.strictEqual(themed[0].textContent, 'body { color: red }', `SAFE-THEME: ${tree} - cached CSS is used`);
+    assert.strictEqual(runInit(null).length, 0, `SAFE-THEME: ${tree} - empty cache appends nothing`);
+    assert.ok(/localStorage\.setItem\("customCssOptions", css\)/.test(optJs)
+        && /localStorage\.removeItem\("customCssOptions"\)/.test(optJs)
+        && /document\.documentElement\.appendChild\(styleEl\)/.test(optJs),
+        `SAFE-THEME: ${tree} - applyCustomCssOptions syncs the cache and root style element`);
+    assert.ok(/prefs-reset[\s\S]{0,400}localStorage\.removeItem\("customCssOptions"\)/.test(optJs),
+        `SAFE-THEME: ${tree} - preference reset clears the cached custom CSS`);
+
+    // #182: browser download validation rejects invisible format chars,
+    // C1/line separators, leading dots/spaces/tildes, and trailing tilde.
+    const sanitize = new Function(`${cutFnFrom(sw, 'sanitizeFilename')}\nreturn sanitizeFilename;`)();
+    assert.strictEqual(sanitize('a\u200Db'), 'ab', `SAFE-FILENAME: ${tree} - zero-width joiner removed`);
+    assert.strictEqual(sanitize('a\u0085b'), 'a_b', `SAFE-FILENAME: ${tree} - C1 control replaced`);
+    assert.strictEqual(sanitize('a\u2028b'), 'a_b', `SAFE-FILENAME: ${tree} - line separator replaced`);
+    assert.strictEqual(sanitize('a\u00A0b'), 'a b', `SAFE-FILENAME: ${tree} - non-ASCII space normalized`);
+    assert.strictEqual(sanitize('  .hidden.  '), 'hidden_', `SAFE-FILENAME: ${tree} - leading trim and trailing replacement`);
+    assert.strictEqual(sanitize('~tilde~'), 'tilde_', `SAFE-FILENAME: ${tree} - leading/trailing tilde handled`);
+    assert.strictEqual(sanitize('CON'), '_CON', `SAFE-FILENAME: ${tree} - reserved names still prefixed`);
+    assert.strictEqual(sanitize('con.txt'), '_con.txt', `SAFE-FILENAME: ${tree} - reserved name with extension still prefixed`);
+    assert.strictEqual(sanitize(''), '', `SAFE-FILENAME: ${tree} - empty name stays empty`);
+    assert.strictEqual(sanitize('x'.repeat(300)).length, 255, `SAFE-FILENAME: ${tree} - component length still capped`);
+    assert.ok(/if \(filename\) \{\s*\n\s*filename = sanitizeFilename\(filename\);\s*\n\s*if \(filename && dir\) filename = `\$\{dir\}\/\$\{filename\}`;\s*\n\s*\}/.test(sw),
+        `SAFE-FILENAME: ${tree} - single save sanitizes before prefixing and never emits a bare dir/`);
+    assert.ok(/const safeBaseName = baseName \? sanitizeFilename\(baseName\) : baseName;\s*\n\s*const dlFilename = dir && safeBaseName \? dir \+ '\/' \+ safeBaseName : safeBaseName;/.test(core)
+        && /filename: dlFilename \|\| undefined,/.test(core),
+        `SAFE-FILENAME: ${tree} - mass save sanitizes its base name and never emits a bare dir/`);
+}
+console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, synchronous themes, filename sanitization) hold');
+

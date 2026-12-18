@@ -4044,7 +4044,8 @@ function processDownloadQueue() {
             linkDomain: task.linkDomain || mdHostDomain(task.elementInfo && (task.elementInfo.src || task.elementInfo.href) || ''),
             fileDomain: task.fileDomain || mdHostDomain(task.url)
         });
-        const dlFilename = dir && baseName ? dir + '/' + sanitizeFilename(baseName) : baseName;
+        const safeBaseName = baseName ? sanitizeFilename(baseName) : baseName;
+        const dlFilename = dir && safeBaseName ? dir + '/' + safeBaseName : safeBaseName;
 
         // Referer-retried payloads: a Blob on Firefox (event page can
         // materialize it — guarded), or a content-created object URL on
@@ -4087,7 +4088,7 @@ function processDownloadQueue() {
 
         chrome.downloads.download({
             url: dlUrl,
-            filename: dlFilename,
+            filename: dlFilename || undefined,
             conflictAction: "uniquify",
             ...(platform === "firefox" ? { incognito: task.isPrivate === true } : {}),
             ...(mdDnrReq ? { headers: [{ name: "Referer", value: mdDnrReq.referer }] } : {})

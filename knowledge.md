@@ -2138,3 +2138,42 @@ alarm and `keepAlive` removal are unchanged. Locks in `md-unit-smoke`
 register, changed update, stale-only unregister, missing API warning) and
 lab probe `.unlazy/port-fix-probe.mjs` (healthy 1 ms no writes; reload
 restores both scripts; slow-page load with ensure has no exception).
+
+## 2026-12-18 — safe upstream backports on the 11.14-based line (v2026.12.18.1)
+
+After upstream `v2026.12.14` was reviewed, only self-contained bugfixes that do
+not require the unported 11.29/12.14 architecture were taken into the current
+overlay trees:
+
+- **Album CAP null (#179):** `PVI.album()` now creates the caption element on
+  demand when both `capText` and `capWH` are off. The generic-album hover path
+  calls `PVI.create()` (which only creates CAP when a caption option is on) and
+  then `album()`, so the old unguarded `PVI.CAP.style` threw and the popup never
+  opened. The counter still renders with captions off. Executed lock in
+  `md-unit-smoke`; live synth probe with both options off: 6-item JSON gallery
+  shown, zero page exceptions.
+- **Hover mark hide (`412c6a4`):** `showHVR(false, target)` now also hides when
+  `PVI.TRG` is already null, instead of leaving the mark stuck on the page.
+- **Synchronous custom themes (#190, `e88d1ec`):** added `options-init.js` in
+  both trees (loaded once in `<head>` before the app/options scripts) to inject
+  the cached `customCssOptions` before first paint; `applyCustomCssOptions()`
+  now syncs that localStorage cache and appends to `documentElement`; a
+  preferences reset removes the cache. Live options probe: cache written on
+  first load, style present on `HTML` after reload, computed body background
+  matches.
+- **Download filename validation (#182):** `sanitizeFilename()` now strips
+  Unicode format chars (Cf), replaces Cc/Zl/Zp with `_`, normalizes Zs to a
+  plain space, trims leading whitespace/dots/tildes and explicitly replaces
+  trailing dots/spaces/tildes, while keeping the Windows reserved-name prefix
+  and 255-char cap. Single and mass download paths sanitize before prefixing a
+  directory and pass `undefined` instead of an empty/`dir/` name. Executed
+  filename locks in `md-unit-smoke`.
+
+Deliberately NOT taken into this line (deferred to the new port branch):
+async rule transform/acorn (`#64`), iframe/port messaging and `PVI.setState`
+(U-4), keybindings/`main_world.js`, fullscreen/cursor hints/toolbar/preview UI,
+`4cbf312` album-popup-while-frozen (our `m_over` differs and needs its own lab
+gate), `331d5bc` title-attribute behavior, and the 11.29 UI rewrite. `#183`
+duplicate-extension behavior is already covered by our broader
+`mdWithExtension()` and its existing tests.
+

@@ -1251,8 +1251,17 @@ async function deinitTabs() {
 }
 
 function sanitizeFilename(filename) {
-    // Replace invalid chars (\ / : * ? " < > |) + control chars
-    let s = filename.replace(/[\\/:*?"<>|\r\n\x00-\x1f]/g, "_");
+    // Remove invisible format chars, replace invalid chars and control/line
+    // separators, and normalize non-ASCII spaces (browser download validation
+    // rejects names their own sanitizers would change).
+    let s = filename
+        .replace(/\p{Cf}/gu, "")
+        .replace(/[\\/:*?"<>|\p{Cc}\p{Zl}\p{Zp}]/gu, "_")
+        .replace(/\p{Zs}/gu, " ");
+    // Leading whitespace/dots/tildes are rejected; trailing dots/spaces are
+    // silently stripped by Windows and trailing tilde is rejected by Firefox.
+    // Replace the trailing run explicitly instead of letting it vanish.
+    s = s.replace(/^[\s.~]+/gu, "").replace(/[. ~]+$/gu, "_");
     // Windows reserved names (CON, PRN, AUX, NUL, COM1-9, LPT1-9) — any
     // extension after the reserved name is ignored by the OS, and a bare
     // reserved name without extension causes a download error. Rename by
@@ -1260,9 +1269,6 @@ function sanitizeFilename(filename) {
     if (/^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?$/i.test(s)) {
         s = '_' + s;
     }
-    // Trailing dots and spaces are silently stripped by Windows (NTFS), which
-    // can lead to collisions or hidden files. Replace them explicitly.
-    s = s.replace(/[. ]+$/, '_');
     // NTFS max component length: 255 code points. Trim before that.
     if (s.length > 255) s = s.slice(0, 255);
     return s;
@@ -1401,10 +1407,9 @@ async function download(msg, tab, sendResponse) {
         const named = mdWithExtension(base, ext);
         if (named && named !== base && !(!filename && generic.test(stem))) filename = named;
     }
-    if (filename && dir) {
-        filename = `${dir}/${sanitizeFilename(filename)}`;
-    } else if (filename) {
+    if (filename) {
         filename = sanitizeFilename(filename);
+        if (filename && dir) filename = `${dir}/${filename}`;
     }
 
     // Audit U-02: keep the object URL so it can be revoked once the download

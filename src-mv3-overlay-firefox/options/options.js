@@ -565,13 +565,20 @@ function onValueChange (e) {
 }
 
 function applyCustomCssOptions() {
+    const css = cfg?.hz?.customCssOptions || "";
+    if (css) {
+        localStorage.setItem("customCssOptions", css);
+    } else {
+        localStorage.removeItem("customCssOptions");
+    }
+
     var styleEl = document.getElementById("customCssOptions_style");
     if (!styleEl) {
         styleEl = document.createElement("style");
         styleEl.id = "customCssOptions_style";
-        document.head.appendChild(styleEl);
+        document.documentElement.appendChild(styleEl);
     }
-    styleEl.textContent = cfg?.hz?.customCssOptions || "";
+    styleEl.textContent = css;
 }
 
 function updateSavedValues() {
@@ -896,6 +903,7 @@ window.addEventListener(
                         return;
                     }
                     await chrome.storage.local.clear();
+                    localStorage.removeItem("customCssOptions");
                     await chrome.storage.local.set({ open_settings: true })
                     chrome.runtime.reload();
                     break;
