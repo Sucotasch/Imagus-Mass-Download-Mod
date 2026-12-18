@@ -319,8 +319,6 @@ async function updateSieve(local, retryCount = 0, useMirror = false, force = fal
             }
             newSieve = merged;
         }
-        const repairedSieve = await mdRepairYoutubeSieve(newSieve);
-        if (repairedSieve) newSieve = repairedSieve;
         const saveErr = await updatePrefs({ sieve: newSieve });
         if (saveErr) return { error: "Sieve could not be saved: " + (saveErr.message || saveErr) };
         await cfg.set({ sieveUpdateLast: Date.now() });
@@ -652,54 +650,6 @@ function mdPrefArray(prefs, storedPrefs, defaults, key) {
     return Array.isArray(value) ? value : defaults[key];
 }
 
-
-// The default remote sieve's YOUTUBE rule plays adaptive video-only + audio-only
-// tracks and picks the first audio format, which can be the wrong language and
-// shows the "YouTube's made MP4 video with audio difficult to access" warning.
-// Keep the bundled adaptive rule as a local _YOUTUBE override: it picks the
-// audio track matching the browser language (falling back to the default track)
-// at the best bitrate, uses the video title as caption, and keeps the same
-// video/HLS/embed variants. Disable the remote YOUTUBE rule so the override is
-// stable across updates; replace stale generated overrides from earlier fixes
-// while leaving a user's own _YOUTUBE alone.
-async function mdRepairYoutubeSieve(sieve) {
-    if (!sieve || typeof sieve !== "object" || Array.isArray(sieve)) return null;
-    const yt = sieve.YOUTUBE;
-    if (!yt || typeof yt !== "object" || typeof yt.res !== "string") return null;
-    if (!yt.res.includes("YouTube's made MP4 video with audio difficult to access")) return null;
-    let local;
-    try {
-        local = await (await fetch("/data/sieve.json")).json();
-    } catch (_) {
-        return null;
-    }
-    const bundledRule = local && local["YOUTUBE-h-q-p"];
-    if (!bundledRule || typeof bundledRule !== "object") return null;
-    const current = sieve._YOUTUBE;
-    const sameRule = current && typeof current === "object"
-        && current.link === bundledRule.link
-        && current.url === bundledRule.url
-        && current.res === bundledRule.res;
-    const staleRule = current && typeof current === "object"
-        && current.link === bundledRule.link
-        && current.url === bundledRule.url
-        && typeof current.res === "string"
-        && (current.res.includes("parseDecsig")
-            || current.res.includes("adaptiveFormats")
-            || current.res.includes("clientName: 'ANDROID'")
-            || current.res.includes("clientName: 'VISIONOS'")
-            || current.res.includes('type="iframe"'));
-    if (current && !sameRule && !staleRule) return null;
-    if (sameRule && yt.off === 1) return null;
-    const repaired = {};
-    repaired._YOUTUBE = JSON.parse(JSON.stringify(bundledRule));
-    for (const key in sieve) {
-        if (key === "_YOUTUBE") continue;
-        repaired[key] = key === "YOUTUBE" ? Object.assign({}, sieve[key], { off: 1 }) : sieve[key];
-    }
-    return repaired;
-}
-
 async function updatePrefs(prefs, callback) {
     prefs = prefs || {};
     let saveError = null;
@@ -780,8 +730,6 @@ async function updatePrefs(prefs, callback) {
         // window.
         if (prefs.sieve) {
             changes.sieve = typeof prefs.sieve === "string" ? JSON.parse(prefs.sieve) : prefs.sieve;
-            const repairedSieve = await mdRepairYoutubeSieve(changes.sieve);
-            if (repairedSieve) changes.sieve = repairedSieve;
             cacheSieve(changes.sieve);
             mdBumpSieveRev();
         } else if (prevSieve) {
@@ -799,13 +747,7 @@ async function updatePrefs(prefs, callback) {
         if (!data?.sieve) {
             await updateSieve(false);
         } else {
-            let storedSieve = data.sieve;
-            const repairedSieve = await mdRepairYoutubeSieve(storedSieve);
-            if (repairedSieve) {
-                storedSieve = repairedSieve;
-                await cfg.set({ sieve: repairedSieve });
-            }
-            cacheSieve(storedSieve);
+            cacheSieve(data.sieve);
             mdBumpSieveRev();
         }
     }
