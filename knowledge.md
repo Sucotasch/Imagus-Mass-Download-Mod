@@ -2381,7 +2381,7 @@ Lab `youtube-repair-probe.mjs`: PASS (`_YOUTUBE` first, `YOUTUBE.off=1`, other
 rules preserved); unit smoke executes the helper (both trees) and locks wiring.
 All 23 product gates pass.
 
-## 2026-12-18 — YouTube: adaptive video + synced audio track (final)
+## 2026-12-18 — YouTube: adaptive video + language-aware synced audio
 
 The earlier YouTube fixes were reverted after live system-browser reports:
 - the old bundled WEB/decsig rule broke on YouTube's ES6 `base.js`
@@ -2389,36 +2389,38 @@ The earlier YouTube fixes were reverted after live system-browser reports:
 - the ANDROID muxed 360p + iframe embed attempt was a regression: ANDROID
   returns no muxed `formats` for some videos, and the YouTube embed iframe
   shows "Видео недоступно" (error 152-4) here, so the album lost its video
-  variants and fell back to the broken iframe. The HLS video.js VHS item also
-  stayed at `readyState 0` (manifest/playlists fetched, media never appended).
+  variants and fell back to the broken iframe. HLS video.js VHS also stayed at
+  `readyState 0` (manifest/playlists fetched, media never appended).
 
-Final approach keeps the remote adaptive rule (normal resolutions and all
-album variants restored):
-- `mdRestoreYoutubeSieve` (both service trees) migrates away the generated
-  `_YOUTUBE` overrides from the earlier fixes: removes `_YOUTUBE` and clears
-  `YOUTUBE.off`, while leaving a user's own `_YOUTUBE` alone. Runs for
+Final approach keeps the adaptive rule with normal resolutions and all album
+variants, with a local override only for the two remote-rule defects:
+- `mdRepairYoutubeSieve` (both service trees) injects the bundled
+  `YOUTUBE-h-q-p` rule as `_YOUTUBE` (first) and disables remote `YOUTUBE`
+  (`off: 1`); it also replaces stale generated `_YOUTUBE` overrides from the
+  earlier fixes (parseDecsig / ANDROID / VISIONOS / iframe / old adaptive
+  copy) while leaving a user's own `_YOUTUBE` alone. Runs for
   `updatePrefs({sieve})`, stored-sieve boot, and `updateSieve` saves.
-- Bundled `YOUTUBE-h-q-p` in both `data/sieve.json` trees is synced to the
-  remote adaptive rule's `url`/`res` so the offline fallback works too.
+- Bundled `YOUTUBE-h-q-p` in both `data/sieve.json` trees is the remote
+  adaptive rule with two fixes: `pickAudioTrack` chooses audio formats whose
+  `audioTrack.id`/`displayName` matches `navigator.language` (e.g. `ru`),
+  falling back to `audioTrack.audioIsDefault` then the first track, and picks
+  the highest-bitrate format in that track; the warning caption
+  "YouTube's made MP4 video with audio difficult to access..." is replaced by
+  the video title (both in `prepResult` comments sidebar and the native item).
 - `content/content.js` (both trees): when a rule returns an array source
   containing an audio-only URL (`[?&]mime=audio(?:%2F|/)`), that URL is split
   out instead of becoming a TAB variant. The video-only URL plays in the
   video.js player, and a hidden `<audio>` element in the popup plays the audio
   track, synced on play/playing/pause/ended/seeking/timeupdate/ratechange/
   volumechange. If Chrome rejects unmuted autoplay, the audio falls back muted
-  and the player's mute state is set true (user unmute resumes audio on the
-  gesture). This is how the remote rule's `['#video-only', 'audio-only']`
-  native item now gets sound.
+  and the player mute state is set true (user unmute resumes audio on the
+  gesture).
 
-Chrome lab after an extension reload: stored sieve has no `_YOUTUBE`,
-remote `YOUTUBE` is enabled (res 16190), and hovering a YouTube search result
-title (the remote rule ignores thumbnails by default) resolves the 4-item
-album; Right arrow opens item `2 / 4` at 1920×1080, with the hidden AUDIO
-element playing (audioBytes > 0, drift ~0.23 s) and no rule errors. Unit smoke
-locks the migration and the audio-track split; all product gates pass.
+Chrome lab: hover a YouTube title resolves the 4-item album; item `2 / 4`
+plays 1920×1080 video with the hidden AUDIO element playing (audioBytes > 0,
+drift ~0.23 s), no warning caption. Unit smoke executes `pickAudioTrack`
+(ru-RU selects Russian, unknown language selects the default track) and the
+repair migration; all product gates pass.
 
-Instagram note: on the same lab profile the popup video sometimes starts muted
-because Chrome rejects unmuted `play()` without user activation/MEI and
-video.js `autoplay: "any"` falls back to muted playback. The video.js options
-in this tree are identical to the release build; check the dev extension's
-own media-volume option (separate extension storage) if it is always silent.
+Instagram: the dev extension now starts popup videos with sound on the same
+system browser; no code change was needed for that report.

@@ -5823,50 +5823,71 @@ console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, sync
     }
     console.log('md-unit-smoke: A3 find logic, cancel guard and title retention hold (both trees)');
 }
-// YouTube adaptive audio track: the remote sieve returns [video-only, audio-only]
-// for the native item; content.js splits the audio-only URL out and syncs a hidden
-// audio element with the video-only player. The temporary _YOUTUBE override from
-// the earlier fix is migrated away (remote YOUTUBE re-enabled). Executed + static
+// YouTube adaptive audio: the remote sieve rule is overridden by the bundled
+// adaptive rule (local _YOUTUBE) which picks the audio track matching the
+// browser language (fallback: default track) at the best bitrate and uses the
+// video title instead of the old warning. content.js splits the audio-only URL
+// and syncs a hidden audio element with the video-only player. Executed + static
 // locks, both trees.
 {
     const fsMod = await import('node:fs');
     for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         const treeBundled = JSON.parse(fsMod.readFileSync(join(repoRoot, tree, 'data/sieve.json'), 'utf8'));
         const bundledRule = treeBundled['YOUTUBE-h-q-p'];
-        assert.ok(bundledRule.res.includes('adaptiveFormats')
+        assert.ok(bundledRule.res.includes('pickAudioTrack')
+            && bundledRule.res.includes('audioIsDefault')
+            && bundledRule.res.includes('navigator.language')
             && bundledRule.res.includes('hlsManifestUrl')
-            && bundledRule.res.includes("YouTube's made MP4 video with audio difficult to access"),
-            `YT-AUDIO: ${tree} - bundled YouTube fallback stays the adaptive video+audio rule`);
+            && !bundledRule.res.includes("YouTube's made MP4"),
+            `YT-AUDIO: ${tree} - bundled YouTube rule selects audio by language/default and drops the warning`);
+        const start = bundledRule.res.indexOf('function pickAudioTrack');
+        const end = bundledRule.res.indexOf('\nfL = pickAudioTrack', start);
+        assert.ok(start >= 0 && end > start, `YT-AUDIO: ${tree} - pickAudioTrack present`);
+        const pickSrc = bundledRule.res.slice(start, end);
+        const makePick = (lang) => new Function('navigator', `${pickSrc}\nreturn pickAudioTrack;`)({ language: lang });
+        const tracks = [
+            { mimeType: 'audio/mp4', bitrate: 50, url: 'ar-low', audioTrack: { id: 'ar.3', displayName: 'Arabic', audioIsDefault: false } },
+            { mimeType: 'audio/mp4', bitrate: 130, url: 'ru-med', audioTrack: { id: 'ru.3', displayName: 'Russian', audioIsDefault: false } },
+            { mimeType: 'audio/mp4', bitrate: 131, url: 'en-med', audioTrack: { id: 'en.4', displayName: 'English original', audioIsDefault: true } },
+            { mimeType: 'video/mp4', bitrate: 999, url: 'video', height: 1080 },
+        ];
+        assert.strictEqual(makePick('ru-RU')(tracks), 'ru-med', `YT-AUDIO: ${tree} - browser language picks the Russian track`);
+        assert.strictEqual(makePick('de-DE')(tracks), 'en-med', `YT-AUDIO: ${tree} - missing language falls back to the default audio track`);
         const svc = readNorm(tree, 'background/service.js');
-        const fnText = cutFnBalanced(svc, 'mdRestoreYoutubeSieve');
-        const restore = new Function(`${fnText}\nreturn mdRestoreYoutubeSieve;`)();
+        const fnText = cutFnBalanced(svc, 'mdRepairYoutubeSieve');
+        const make = (local = treeBundled, fail = false) => new Function('fetch', `async ${fnText}\nreturn mdRepairYoutubeSieve;`)(async () => {
+            if (fail) throw new Error('network');
+            return { json: async () => local };
+        });
         const marker = "YouTube's made MP4 video with audio difficult to access";
-        const brokenYt = { link: '^youtube', res: `:\n// ${marker}. Press TAB to switch to the video's audio\nreturn ''` };
-        const generatedOld = {
-            _YOUTUBE: { link: '^youtube', url: ':', res: ":\nconst client_ver = '2.20211221.00.00'\nconst parseDecsig = () => {}" },
-            YOUTUBE: Object.assign({}, brokenYt, { off: 1 }),
+        const broken = {
             OTHER: { link: 'other' },
+            YOUTUBE: { link: '^youtube', res: `:\n// ${marker}. Press TAB to switch to the video's audio\nreturn ''` },
         };
-        const restored = restore(generatedOld);
-        assert.ok(restored && restored._YOUTUBE === undefined && restored.YOUTUBE && restored.YOUTUBE.off === undefined,
-            `YT-AUDIO: ${tree} - generated old _YOUTUBE is removed and remote YOUTUBE re-enabled`);
-        assert.strictEqual(restored.OTHER.link, 'other', `YT-AUDIO: ${tree} - other rules are preserved`);
-        assert.strictEqual(generatedOld.YOUTUBE.off, 1, `YT-AUDIO: ${tree} - input sieve is not mutated`);
-        const generatedMuxed = {
-            _YOUTUBE: { link: '^youtube', url: ':', res: ":\nconst c = \"clientName: 'ANDROID'\"; const f = 'type=\"iframe\"'" },
-            YOUTUBE: Object.assign({}, brokenYt, { off: 1 }),
+        const out = await make()(broken);
+        assert.ok(out && out._YOUTUBE && out._YOUTUBE.res === bundledRule.res,
+            `YT-AUDIO: ${tree} - remote YOUTUBE gets the bundled language-aware rule as _YOUTUBE`);
+        assert.strictEqual(Object.keys(out)[0], '_YOUTUBE', `YT-AUDIO: ${tree} - override sorts first`);
+        assert.strictEqual(out.YOUTUBE.off, 1, `YT-AUDIO: ${tree} - remote YOUTUBE is disabled`);
+        assert.strictEqual(out.OTHER.link, 'other', `YT-AUDIO: ${tree} - other rules are preserved`);
+        assert.strictEqual(broken.YOUTUBE.off, undefined, `YT-AUDIO: ${tree} - input sieve is not mutated`);
+        const stale = {
+            _YOUTUBE: { link: bundledRule.link, url: bundledRule.url, res: ":\nconst parseDecsig = () => {}; // adaptiveFormats" },
+            YOUTUBE: Object.assign({}, broken.YOUTUBE, { off: 1 }),
         };
-        const restored2 = restore(generatedMuxed);
-        assert.ok(restored2 && restored2._YOUTUBE === undefined && restored2.YOUTUBE.off === undefined,
-            `YT-AUDIO: ${tree} - generated muxed/iframe _YOUTUBE is removed too`);
-        assert.strictEqual(restore({ _YOUTUBE: { link: 'x', res: ':return 1' }, YOUTUBE: brokenYt }), null,
+        const fixed = await make()(stale);
+        assert.ok(fixed && fixed._YOUTUBE && fixed._YOUTUBE.res === bundledRule.res,
+            `YT-AUDIO: ${tree} - stale generated _YOUTUBE is replaced with the new bundled rule`);
+        assert.strictEqual(await make()({ _YOUTUBE: bundledRule, YOUTUBE: Object.assign({}, broken.YOUTUBE, { off: 1 }) }), null,
+            `YT-AUDIO: ${tree} - already repaired sieve is a no-op`);
+        assert.strictEqual(await make()({ YOUTUBE: broken.YOUTUBE, _YOUTUBE: { link: 'x' } }), null,
             `YT-AUDIO: ${tree} - a user's own _YOUTUBE override is kept`);
-        assert.strictEqual(restore({ YOUTUBE: brokenYt }), null,
-            `YT-AUDIO: ${tree} - sieve without _YOUTUBE is a no-op`);
-        assert.ok(/const repairedSieve = await mdRestoreYoutubeSieve\(changes\.sieve\);/.test(svc)
-            && /const repairedSieve = await mdRestoreYoutubeSieve\(storedSieve\);/.test(svc)
-            && /const repairedSieve = await mdRestoreYoutubeSieve\(newSieve\);/.test(svc),
-            `YT-AUDIO: ${tree} - restore runs for saved/updated, stored boot and updateSieve`);
+        assert.strictEqual(await make(treeBundled, true)(broken), null,
+            `YT-AUDIO: ${tree} - fetch failure is a no-op`);
+        assert.ok(/const repairedSieve = await mdRepairYoutubeSieve\(changes\.sieve\);/.test(svc)
+            && /const repairedSieve = await mdRepairYoutubeSieve\(storedSieve\);/.test(svc)
+            && /const repairedSieve = await mdRepairYoutubeSieve\(newSieve\);/.test(svc),
+            `YT-AUDIO: ${tree} - repair runs for saved/updated, stored boot and updateSieve`);
         const content = readNorm(tree, 'content/content.js');
         assert.ok(content.includes('openVideojs: async function(src, audioSrc)')
             && content.includes('PVI.setAudioTrack(audioSrc || null)')
@@ -5874,11 +5895,6 @@ console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, sync
             && content.includes('PVI.PLAYER.on("play", PVI.playAudioTrack)')
             && content.includes('PVI.PLAYER.on("timeupdate", PVI.syncAudioTime)'),
             `YT-AUDIO: ${tree} - content.js splits and syncs the audio-only track`);
-        const sampleAudio = 'https://rr1---sn-x.googlevideo.com/videoplayback?expire=1&mime=audio%2Fmp4&itag=140';
-        const sampleVideo = 'https://rr1---sn-x.googlevideo.com/videoplayback?expire=1&mime=video%2Fmp4&itag=136';
-        const audioRgx = /[?&]mime=audio(?:%2F|\/)/i;
-        assert.ok(audioRgx.test(sampleAudio) && !audioRgx.test(sampleVideo),
-            `YT-AUDIO: ${tree} - audio-only URL detection matches mime=audio only`);
     }
-    console.log('md-unit-smoke: YouTube adaptive audio sync + stale override restore hold');
+    console.log('md-unit-smoke: YouTube adaptive audio language/default selection + sync hold');
 }
