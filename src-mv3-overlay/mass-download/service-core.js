@@ -141,12 +141,16 @@ function mdSessionSummary() {
     // Fields spelled out rather than spread from mdOutcomeCounts(): the smoke
     // harness cuts single functions out of the source and executes them, so a
     // summary that only works with its neighbour in scope would not be testable.
+    // Elapsed is the RUN's wall-clock start, not this worker's: mdApplySnapshot
+    // re-keys sessionStartTime so the progress tab does not call restored rows
+    // "lost", but the banner total must still include time before a restart.
+    const start = mdSessionOriginMs();
     return {
         completed: mdSessionOutcomes.completed,
         failed: mdSessionOutcomes.failed,
         skipped: mdSessionOutcomes.skipped,
         canceled: mdSessionOutcomes.canceled,
-        elapsedSec: sessionStartTime ? Math.max(0, Math.round((Date.now() - sessionStartTime) / 1000)) : null,
+        elapsedSec: start ? Math.max(0, Math.round((Date.now() - start) / 1000)) : null,
         userCanceled: !!userCanceled
     };
 }

@@ -2506,6 +2506,26 @@ console.log('md-unit-smoke: dedup contract (fileKey == _normalizeUrlKey) holds i
             `STATUS: ${tree} — counters and the running file ride in the compact answer`);
         assert.ok(/payload\.summary = mdSessionSummary\(\);/.test(gds),
             `STATUS: ${tree} — terminal phases must carry the real totals`);
+        // The summary's elapsed time is the RUN's wall-clock start, not the
+        // recovering worker's: mdApplySnapshot re-keys sessionStartTime on every
+        // restart (the progress tab needs that), so using it would silently drop
+        // all pre-restart time from the banner total. Execute the real functions.
+        const summaryFn = new Function(
+            'mdSessionOutcomes', 'mdRunOrigin', 'mdRecoveredInfo', 'sessionStartTime', 'userCanceled', 'Date',
+            `${cutFnFrom(core, 'mdSessionOriginMs')}\n${cutFnFrom(core, 'mdSessionSummary')}\nreturn mdSessionSummary;`
+        );
+        const restoredSummary = summaryFn(
+            { completed: 1, failed: 0, skipped: 0, canceled: 0 },
+            1000, { sessionStart: 1000 }, 5000, false, { now: () => 61000 }
+        )();
+        assert.strictEqual(restoredSummary.elapsedSec, 60,
+            `STATUS: ${tree} — elapsedSec must use the run origin after a restart, not the re-keyed worker start`);
+        const freshSummary = summaryFn(
+            { completed: 0, failed: 0, skipped: 0, canceled: 0 },
+            0, null, 5000, false, { now: () => 61000 }
+        )();
+        assert.strictEqual(freshSummary.elapsedSec, 56,
+            `STATUS: ${tree} — a fresh session still measures elapsed from its own start`);
         // Comments are stripped first: the explanation next to the guard names the
         // function on purpose, and a lock that trips on its own documentation is
         // noise, not protection.

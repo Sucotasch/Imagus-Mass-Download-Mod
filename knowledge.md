@@ -2381,3 +2381,24 @@ updateSieve): drops only generated `_YOUTUBE` copies (parseDecsig/ANDROID/
 VISIONOS/iframe/adaptiveFormats/pickAudioTrack) and clears `YOUTUBE.off === 1`
 while keeping a user's own `_YOUTUBE`. Lab: stored sieve cleaned, remote
 `YOUTUBE` active, caption warning returned; all 23 product gates pass.
+
+## 2026-12-18 - unfocused worker restart: no auto-pause; banner elapsed reset (fixed)
+
+Code has no focus/visibility pause: `mdPaused` changes only on explicit
+Pause/Resume, Cancel, Stop or snapshot restore; the keepalive alarm is
+visibility-independent. Lab proof (`alarm-restore-probe.mjs`, window minimized,
+worker killed with only the 30 s alarm left): alarm woke the worker at ~30 s,
+restored the snapshot, downloaded the queued item while still minimized
+(`workerStarts` length 2, `completed: 1`). What does depend on visibility is the
+content-side DOM walk/status poll (browser timer throttling) and the held-album
+countdown (cancelled by design while hidden), which can make it look like work
+resumed on focus.
+
+The reported banner total was wrong after any restart: `mdApplySnapshot` re-keys
+`sessionStartTime` to the recovering worker so the progress tab does not call
+restored rows lost, and `mdSessionSummary().elapsedSec` used that field. The
+original run start already survives in `mdRunOrigin`/`mdSessionOriginMs()`, so
+`mdSessionSummary` now measures elapsed from `mdSessionOriginMs()` in both
+trees. Lab: synthetic run origin 700 s old, re-keyed worker start 70 s old ->
+summary `elapsedSec: 700`. `md-unit-smoke` executes fresh/restored cases; all 23
+product gates pass.
