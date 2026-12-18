@@ -2340,7 +2340,7 @@
             }, 2000);
         },
 
-        openVideojs: async function(src) {
+        openVideojs: async function(src, audioSrc) {
             // if called multiple times while Videojs still loading then only the newest `src` will be opened
             PVI.onVideojsReady = () => {
                 PVI.onVideojsReady = null;
@@ -2352,6 +2352,7 @@
                         /(#mp3|\.(wav))$/i.test(src) ? 'audio/mp3' :
                         undefined
                 });
+                PVI.setAudioTrack(audioSrc || null);
             };
 
             if (PVI.VIDEOJS) {
@@ -2509,9 +2510,103 @@
 
                 PVI.PLAYER.volume(cfg.hz.mediaVolume / 100);
 
+                PVI.PLAYER.on("play", PVI.playAudioTrack);
+                PVI.PLAYER.on("playing", PVI.playAudioTrack);
+                PVI.PLAYER.on("pause", () => PVI.AUD?.pause());
+                PVI.PLAYER.on("ended", () => PVI.AUD?.pause());
+                PVI.PLAYER.on("seeking", PVI.syncAudioTime);
+                PVI.PLAYER.on("seeked", PVI.syncAudioTime);
+                PVI.PLAYER.on("timeupdate", PVI.syncAudioTime);
+                PVI.PLAYER.on("ratechange", () => {
+                    if (PVI.AUD) PVI.AUD.playbackRate = PVI.PLAYER.playbackRate();
+                });
+                PVI.PLAYER.on("volumechange", () => {
+                    const a = PVI.AUD;
+                    if (!a || !PVI.audioSrc) return;
+                    a.volume = PVI.PLAYER.volume();
+                    a.muted = PVI.PLAYER.muted();
+                    if (!a.muted && a.paused && !PVI.PLAYER.paused()) PVI.playAudioTrack();
+                });
+
                 PVI.videojsLoading = false;
                 PVI.onVideojsReady?.();
             });
+        },
+
+        _audioEl: function () {
+            if (PVI.AUD) return PVI.AUD;
+            if (!PVI.DIV) return null;
+            const a = doc.createElement("audio");
+            a.preload = "auto";
+            a.style.display = "none";
+            a.addEventListener("loadedmetadata", () => {
+                if (PVI.PLAYER && PVI.audioSrc && !PVI.PLAYER.paused()) {
+                    try { a.currentTime = PVI.PLAYER.currentTime() || 0; } catch (_) { }
+                    if (a.paused) PVI.playAudioTrack();
+                }
+            });
+            a.addEventListener("ended", () => {
+                if (PVI.PLAYER && PVI.audioSrc && !PVI.PLAYER.paused()) {
+                    try { a.currentTime = PVI.PLAYER.currentTime() || 0; } catch (_) { }
+                    PVI.playAudioTrack();
+                }
+            });
+            PVI.DIV.appendChild(a);
+            PVI.AUD = a;
+            return a;
+        },
+
+        setAudioTrack: function (src) {
+            if (!src && !PVI.AUD) {
+                PVI.audioSrc = null;
+                return;
+            }
+            const a = PVI._audioEl();
+            if (!a) return;
+            PVI.audioSrc = src || null;
+            a.pause();
+            if (!src) {
+                a.removeAttribute("src");
+                try { a.load(); } catch (_) { }
+                return;
+            }
+            const url = src.split("#")[0];
+            if (a.src !== url) a.src = url;
+            if (PVI.PLAYER) {
+                a.muted = PVI.PLAYER.muted();
+                a.volume = PVI.PLAYER.volume();
+                a.playbackRate = PVI.PLAYER.playbackRate();
+            }
+            try { a.load(); } catch (_) { }
+        },
+
+        playAudioTrack: function () {
+            const a = PVI.AUD;
+            if (!a || !PVI.audioSrc || !PVI.PLAYER || PVI.PLAYER.paused()) return;
+            try {
+                const t = PVI.PLAYER.currentTime();
+                if (Math.abs(a.currentTime - t) > 0.25) a.currentTime = t || 0;
+            } catch (_) { }
+            const p = a.play();
+            if (p && typeof p.catch === "function") p.catch(() => {
+                // Chrome rejects unmuted autoplay without a gesture; keep the video playing silently.
+                if (!a.muted) {
+                    a.muted = true;
+                    const q = a.play();
+                    if (q && typeof q.catch === "function") q.catch(() => { });
+                    if (PVI.PLAYER && !PVI.PLAYER.muted()) PVI.PLAYER.muted(true);
+                }
+            });
+        },
+
+        syncAudioTime: function () {
+            const a = PVI.AUD;
+            if (!a || !PVI.audioSrc || !PVI.PLAYER || PVI.PLAYER.paused()) return;
+            if (a.seeking) return;
+            const t = PVI.PLAYER.currentTime();
+            if (Math.abs(a.currentTime - t) > 0.25) {
+                try { a.currentTime = t || 0; } catch (_) { }
+            }
         },
 
         setPlayerSize: function(width, height) {
@@ -3631,7 +3726,7 @@
         },
 
         set: function (src) {
-            var i, src_left, src_HD;
+            var i, src_left, src_HD, audioSrc = null;
             if (!src) return;
             // Guard (upstream hardening): the iframe path assigns TRG = PVI.HLP,
             // which is null when create() could not build the overlay — without
@@ -3665,8 +3760,13 @@
                 src_HD = [];
                 for (i = 0; i < src.length; ++i) {
                     if (!src[i]) continue;
-                    if (src[i][0] === "#") src_HD.push(PVI.httpPrepend(src[i].slice(1)));
-                    else src_left.push(PVI.httpPrepend(src[i]));
+                    var u = src[i][0] === "#" ? PVI.httpPrepend(src[i].slice(1)) : PVI.httpPrepend(src[i]);
+                    if (/[?&]mime=audio(?:%2F|\/)/i.test(u)) {
+                        if (!audioSrc) audioSrc = u;
+                        continue;
+                    }
+                    if (src[i][0] === "#") src_HD.push(u);
+                    else src_left.push(u);
                 }
                 if (!src_left.length) src_left = src_HD;
                 else if (src_HD.length) {
@@ -3688,10 +3788,11 @@
             }
             if (isVideoUrl(src)) {
                 PVI.show("load");
-                PVI.openVideojs(src);
+                PVI.openVideojs(src, audioSrc);
                 return;
             }
             PVI.PLAYER?.pause();
+            PVI.setAudioTrack(null);
             PVI.onVideojsReady = null;
             if (PVI.CNT !== PVI.IMG) {
                 PVI.CNT = PVI.IMG;
@@ -4019,6 +4120,7 @@
             if (PVI.CNT === PVI.IMG) PVI.CNT.removeAttribute("src");
             PVI.TBAR.style.display = "";
             PVI.PLAYER?.pause();
+            PVI.AUD?.pause();
             if (PVI.VIDEOJS) PVI.VIDEOJS.IMGS_src = undefined;
             if (PVI.anim.left || PVI.anim.top) PVI.DIV.style.left = PVI.DIV.style.top = "auto";
             if (PVI.anim.opacity) PVI.DIV.style.opacity = "0";
@@ -5916,7 +6018,8 @@
                 PVI.setState(0, true);
                 if (PVI.ROOT) {
                     doc.documentElement.removeChild(PVI.ROOT);
-                    PVI.ROOT = PVI.BOX = PVI.DIV = PVI.MSG = PVI.HVR = PVI.CNT = PVI.VID = PVI.VIDEOJS = PVI.IMG = PVI.CAP = PVI.TRG = PVI.interlacer = null;
+                    PVI.ROOT = PVI.BOX = PVI.DIV = PVI.MSG = PVI.HVR = PVI.CNT = PVI.VID = PVI.VIDEOJS = PVI.IMG = PVI.CAP = PVI.TRG = PVI.interlacer = PVI.AUD = null;
+                    PVI.audioSrc = null;
                 }
                 PVI.lastScrollTRG = null;
             } else {

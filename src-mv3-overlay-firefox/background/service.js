@@ -329,7 +329,7 @@ async function updateSieve(local, retryCount = 0, useMirror = false, force = fal
             }
             newSieve = merged;
         }
-        const repairedSieve = await mdRepairYoutubeSieve(newSieve);
+        const repairedSieve = await mdRestoreYoutubeSieve(newSieve);
         if (repairedSieve) newSieve = repairedSieve;
         const saveErr = await updatePrefs({ sieve: newSieve });
         if (saveErr) return { error: "Sieve could not be saved: " + (saveErr.message || saveErr) };
@@ -663,49 +663,32 @@ function mdPrefArray(prefs, storedPrefs, defaults, key) {
 }
 
 
-// The default remote sieve (kuzn123/Imagus-Sieve-RuBoard) switched its YOUTUBE
-// rule to separate YouTube adaptive streams: the normal variant is video-only
-// and the # variant is audio-only, so the default selection is silent and TAB
-// gives audio without video. Keep the bundled rule (ANDROID muxed 360p +
-// iframe embed) as a local override; local _ rules survive remote updates
-// (updateSieve merges them first), and disabling the remote YOUTUBE rule makes
-// the repair stable across later updates. Replace the stale _YOUTUBE copy from
-// the first repair, whose old WEB/decsig path broke when YouTube's player
-// moved to the ES6 base.js, while leaving a user's own _YOUTUBE alone.
-async function mdRepairYoutubeSieve(sieve) {
+// Undo the temporary YouTube local override from the previous fixes. The
+// default remote sieve rule is the adaptive video+audio pair now used by the
+// player (content.js syncs the audio-only track with the video-only track), so
+// drop a generated _YOUTUBE override and re-enable the remote YOUTUBE rule.
+// A user's own _YOUTUBE override is left alone.
+function mdRestoreYoutubeSieve(sieve) {
     if (!sieve || typeof sieve !== "object" || Array.isArray(sieve)) return null;
-    const yt = sieve.YOUTUBE;
-    if (!yt || typeof yt !== "object" || typeof yt.res !== "string") return null;
-    if (!yt.res.includes("YouTube's made MP4 video with audio difficult to access")) return null;
-    let local;
-    try {
-        local = await (await fetch("/data/sieve.json")).json();
-    } catch (_) {
-        return null;
-    }
-    const bundledRule = local && local["YOUTUBE-h-q-p"];
-    if (!bundledRule || typeof bundledRule !== "object") return null;
     const current = sieve._YOUTUBE;
-    const sameRule = current && typeof current === "object"
-        && current.link === bundledRule.link
-        && current.url === bundledRule.url
-        && current.res === bundledRule.res;
-    const staleRule = current && typeof current === "object"
-        && current.link === bundledRule.link
-        && current.url === bundledRule.url
-        && typeof current.res === "string"
-        && (current.res.includes("parseDecsig")
-            || current.res.includes("clientName: 'ANDROID'")
-            || current.res.includes("clientName: 'VISIONOS'"));
-    if (current && !sameRule && !staleRule) return null;
-    if (sameRule && yt.off === 1) return null;
-    const repaired = {};
-    repaired._YOUTUBE = JSON.parse(JSON.stringify(bundledRule));
+    if (!current || typeof current !== "object" || typeof current.res !== "string") return null;
+    const generated = current.res.includes("parseDecsig")
+        || current.res.includes("clientName: 'ANDROID'")
+        || current.res.includes("clientName: 'VISIONOS'")
+        || current.res.includes('type="iframe"');
+    if (!generated) return null;
+    const restored = {};
     for (const key in sieve) {
         if (key === "_YOUTUBE") continue;
-        repaired[key] = key === "YOUTUBE" ? Object.assign({}, sieve[key], { off: 1 }) : sieve[key];
+        if (key === "YOUTUBE" && sieve[key] && sieve[key].off === 1) {
+            const yt = Object.assign({}, sieve[key]);
+            delete yt.off;
+            restored[key] = yt;
+        } else {
+            restored[key] = sieve[key];
+        }
     }
-    return repaired;
+    return restored;
 }
 
 async function updatePrefs(prefs, callback) {
@@ -788,7 +771,7 @@ async function updatePrefs(prefs, callback) {
         // window.
         if (prefs.sieve) {
             changes.sieve = typeof prefs.sieve === "string" ? JSON.parse(prefs.sieve) : prefs.sieve;
-            const repairedSieve = await mdRepairYoutubeSieve(changes.sieve);
+            const repairedSieve = await mdRestoreYoutubeSieve(changes.sieve);
             if (repairedSieve) changes.sieve = repairedSieve;
             cacheSieve(changes.sieve);
             mdBumpSieveRev();
@@ -808,7 +791,7 @@ async function updatePrefs(prefs, callback) {
             await updateSieve(false);
         } else {
             let storedSieve = data.sieve;
-            const repairedSieve = await mdRepairYoutubeSieve(storedSieve);
+            const repairedSieve = await mdRestoreYoutubeSieve(storedSieve);
             if (repairedSieve) {
                 storedSieve = repairedSieve;
                 await cfg.set({ sieve: repairedSieve });

@@ -2381,44 +2381,44 @@ Lab `youtube-repair-probe.mjs`: PASS (`_YOUTUBE` first, `YOUTUBE.off=1`, other
 rules preserved); unit smoke executes the helper (both trees) and locks wiring.
 All 23 product gates pass.
 
-## 2026-12-18 — YouTube rule repair follow-up (ES6 base.js / decsig, iframe)
+## 2026-12-18 — YouTube: adaptive video + synced audio track (final)
 
-Follow-up after the first repair: copying the bundled old `YOUTUBE-h-q-p` rule
-still failed in the system browser with an endless loader spinner (user saw
-red/white spinner, no video). Reproduced in the Chrome lab: YouTube's current
-ES6 player `base.js` makes the old `parseDecsig` throw `decsig is not a
-function`; the rule error leaves `R_js` loader visible. The old VISIONOS HLS
-path also returned no playable media in the popup (video.js VHS fetched the
-manifest/playlists but the `<video>` stayed `readyState 0`).
+The earlier YouTube fixes were reverted after live system-browser reports:
+- the old bundled WEB/decsig rule broke on YouTube's ES6 `base.js`
+  (`parseDecsig`/`decsig is not a function`), leaving the loader spinner;
+- the ANDROID muxed 360p + iframe embed attempt was a regression: ANDROID
+  returns no muxed `formats` for some videos, and the YouTube embed iframe
+  shows "Видео недоступно" (error 152-4) here, so the album lost its video
+  variants and fell back to the broken iframe. The HLS video.js VHS item also
+  stayed at `readyState 0` (manifest/playlists fetched, media never appended).
 
-Updated bundled `YOUTUBE-h-q-p` in both `data/sieve.json` trees:
-- WEB client still supplies metadata/playability/thumbnail/sidebar/dislikes.
-- Native item now uses the ANDROID client's muxed `formats` (itag 18, 360p
-  `video/mp4` with `mp4a` audio, direct `url`, no `signatureCipher`/decsig).
-- HD/fallback item is the YouTube embed iframe, using a placeholder SVG URL
-  plus `type="iframe"` so album selection renders it (`parseExtensionItem`
-  only unwraps `type="videojs"` items; the old empty-URL videojs embed item
-  was never rendered from an album). Removed the VISIONOS HLS fetch/item and
-  the watch-page `meta referrer=no-referrer` mutation that breaks embeds.
-- `nt()` leaves URLs without `n`/unthrottle untouched and no longer logs the
-  ES6 `parseunthrottle` parse error on every hover.
-- `mdRepairYoutubeSieve` now replaces stale generated `_YOUTUBE` overrides
-  (old `parseDecsig` rule or intermediate ANDROID/VISIONOS builds) with the
-  current bundled rule while keeping a user's own `_YOUTUBE` and disabling
-  remote `YOUTUBE` (`off: 1`).
+Final approach keeps the remote adaptive rule (normal resolutions and all
+album variants restored):
+- `mdRestoreYoutubeSieve` (both service trees) migrates away the generated
+  `_YOUTUBE` overrides from the earlier fixes: removes `_YOUTUBE` and clears
+  `YOUTUBE.off`, while leaving a user's own `_YOUTUBE` alone. Runs for
+  `updatePrefs({sieve})`, stored-sieve boot, and `updateSieve` saves.
+- Bundled `YOUTUBE-h-q-p` in both `data/sieve.json` trees is synced to the
+  remote adaptive rule's `url`/`res` so the offline fallback works too.
+- `content/content.js` (both trees): when a rule returns an array source
+  containing an audio-only URL (`[?&]mime=audio(?:%2F|/)`), that URL is split
+  out instead of becoming a TAB variant. The video-only URL plays in the
+  video.js player, and a hidden `<audio>` element in the popup plays the audio
+  track, synced on play/playing/pause/ended/seeking/timeupdate/ratechange/
+  volumechange. If Chrome rejects unmuted autoplay, the audio falls back muted
+  and the player's mute state is set true (user unmute resumes audio on the
+  gesture). This is how the remote rule's `['#video-only', 'audio-only']`
+  native item now gets sound.
 
-Chrome lab (muted test profile, single tab closed after): hover a YouTube
-search result resolves a 3-item album (`1 / 3` thumbnail + sidebar); Right
-arrow opens item `2 / 3`, a 640×360 video playing with `audioBytes > 0` and no
-rule errors; item `3 / 3` creates the embed iframe (this lab profile's YouTube
-embed answers 152-4, so the native muxed item is the verified sound path).
-Unit smoke executes stale-rule replacement for both trees; all product gates
-pass.
+Chrome lab after an extension reload: stored sieve has no `_YOUTUBE`,
+remote `YOUTUBE` is enabled (res 16190), and hovering a YouTube search result
+title (the remote rule ignores thumbnails by default) resolves the 4-item
+album; Right arrow opens item `2 / 4` at 1920×1080, with the hidden AUDIO
+element playing (audioBytes > 0, drift ~0.23 s) and no rule errors. Unit smoke
+locks the migration and the audio-track split; all product gates pass.
 
-Instagram note from the same session: hovering an Instagram post link opens
-the popup video; when Chrome rejects unmuted `play()` (no user activation/MEI)
-video.js `autoplay: "any"` falls back to muted playback, and the player icon
-shows muted until the site gains autoplay permission/MEI. This is Chrome's
-autoplay policy, not the sieve: the player code already tries unmuted first
-and keeps `muted: false`; forcing `muted(false)` while playing muted pauses
-the video in Chrome. No code change made for that report.
+Instagram note: on the same lab profile the popup video sometimes starts muted
+because Chrome rejects unmuted `play()` without user activation/MEI and
+video.js `autoplay: "any"` falls back to muted playback. The video.js options
+in this tree are identical to the release build; check the dev extension's
+own media-volume option (separate extension storage) if it is always silent.
