@@ -5818,6 +5818,8 @@ console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, sync
             `A3: ${tree} - a canceled hover drops the resolved answer without touching scan/grid targets`);
         assert.ok(/if \(hoverCanceled\(\)\) return;\s*PVI\.node = trg;[\s\S]{0,160}var value = await fn\.call\(PVI, d\.params\);\s*if \(hoverCanceled\(\)\) return;/.test(content),
             `A3: ${tree} - async rules re-check cancellation after the await`);
+        assert.ok(/else if \(!\(e\.altKey \|\| e\.metaKey\) && \(PVI\.state > 2 \|\| PVI\.LDR_msg\) && !\(\(e\.ctrlKey \|\| e\.shiftKey\) && key === cfg\.keys\.downloadAll\)\)/.test(content),
+            `KEY: ${tree} - Ctrl/Shift+Q reaches the mass-scan hotkey while the popup is open`);
     }
     console.log('md-unit-smoke: A3 find logic, cancel guard and title retention hold (both trees)');
 }

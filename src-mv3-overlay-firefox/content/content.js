@@ -4222,7 +4222,7 @@
                     pv = false;
                 }
 
-            } else if (!(e.altKey || e.metaKey) && (PVI.state > 2 || PVI.LDR_msg)) {
+            } else if (!(e.altKey || e.metaKey) && (PVI.state > 2 || PVI.LDR_msg) && !((e.ctrlKey || e.shiftKey) && key === cfg.keys.downloadAll)) {
                 pv = !e.ctrlKey;
                 if (e.ctrlKey && !e.shiftKey && key === "S" || !e.ctrlKey && !e.shiftKey && key === cfg.keys.hz_save) {
                     if (!e.repeat) {

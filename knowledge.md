@@ -2322,3 +2322,41 @@ guard and title conditions. Chrome lab:
   `a1-iframe-probe`, `a1-scan-probe`, `port-fix-probe`, `a2-probe`,
   `a3-probe`, `a4-options-probe`. Firefox was checked by the static gates and
   tree-delta checks only; no live Firefox run in this pass.
+
+## 2026-12-18 — post-A4 lab findings (async scan, live sites, Firefox, Ctrl+Q fix)
+
+- **Bug found & fixed:** with the popup visible (`PVI.state > 2`), pressing `Ctrl+Q`
+  hit the `flipH` branch (`Q` is the default `keys.flipH`) before the outer
+  `downloadAll` branch, so it flipped the image instead of starting the mass
+  scan. The `state > 2` shortcut block now excludes `Ctrl/Shift + downloadAll`,
+  letting the existing mass-download hotkey branch handle it in every popup
+  state. Lab: `a2-async-scan-probe.mjs` hovers a card (popup open), presses
+  Ctrl+Q, and observes the scan complete 3 async-rule items; Chrome page timer
+  max gap 68 ms during 3 × 250 ms rule bodies.
+- **A2 async-rule mass scan (Chrome lab):** `a2-async-scan-probe.mjs` PASS —
+  local sync-XHR rule transformed async, 3 cards resolved (`/slow` ×3),
+  `phase=done`, `completed=3/failed=0`, 3 files in scratch dir, 0 exceptions.
+- **Live e-hentai (Chrome lab, signed-in profile):** `eh-album-probe.mjs`
+  PASS — rule 180 hardened (`hardened:true`), async transform ran
+  (`[Imagus res-src] ... hardened`), resolved albums 49/59 items, switching
+  A→B requested only B's 3 hath images (no A contamination).
+- **Live colorsuper find (Chrome lab):** `a3-find-live-probe.mjs` PASS — hover
+  on a product card produced `html > .imagus` host and a visible 544×726
+  popup (`display:block`, opacity 1); CDP `DOM.getDocument({pierce:true})`
+  used to inspect the closed shadow root; 0 page exceptions.
+- **Firefox live (skill probe `--browser firefox`, Firefox 157.0.1):**
+  - production tree / test copy with `userScripts` moved to required
+    permissions: `getManifest().permissions` omits `userScripts`,
+    `permissions.contains` false, `chrome/browser.userScripts` undefined;
+    content script never runs (inert, options page opens on install).
+  - test-only manifest `content_scripts` injection + test copy `onConnect`:
+    content runs (host true, title cleared, `/ff-item` fetched), and the FF
+    background transform path is live (`asyncRequestReady` loaded
+    `async_request.js` 2164 chars; `transformToAsync` changed the sample).
+    Rule compilation via `Function()` is blocked by CSP in the manifest
+    content-script world (even with page/extension `unsafe-eval`); real
+    USER_SCRIPT world uses `configureWorld({csp:..., messaging:true})`.
+  - feedback report appended to
+    `~/.ext-dev-loop/FEEDBACK-ext-dev-loop-2026-12-01.md` (Guest report #2,
+    2026-12-18) and `~/.ext-dev-loop/LOCAL.md` Firefox version corrected to
+    157.0.1. `feedback-sweep` correctly reports the new report as unanswered.
