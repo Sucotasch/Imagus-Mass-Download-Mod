@@ -1595,6 +1595,41 @@ function mdRegistrationAlreadyDone(error) {
     return text.includes('is already registered') || text.includes('Duplicate script ID');
 }
 
+const MD_USER_SCRIPTS = [
+    {
+        id: "app.js",
+        allFrames: true,
+        matches: ["<all_urls>"],
+        world: "USER_SCRIPT",
+        runAt: "document_start",
+        js: [{ file: "common/app.js" }],
+    },
+    {
+        id: "content.js",
+        allFrames: true,
+        matches: ["<all_urls>"],
+        world: "USER_SCRIPT",
+        runAt: "document_idle",
+        js: [{ file: "content/content.js" }],
+    },
+];
+
+function mdSameUserScript(have, want) {
+    if (!have || have.id !== want.id) return false;
+    if ((have.world || "USER_SCRIPT") !== want.world) return false;
+    if (!!have.allFrames !== !!want.allFrames) return false;
+    if (have.runAt !== want.runAt) return false;
+    const matches = Array.isArray(have.matches) ? have.matches : [];
+    if (matches.length !== want.matches.length) return false;
+    for (let i = 0; i < matches.length; i++) if (matches[i] !== want.matches[i]) return false;
+    const haveJs = Array.isArray(have.js) ? have.js : [];
+    if (haveJs.length !== want.js.length) return false;
+    for (let i = 0; i < haveJs.length; i++) {
+        if (!haveJs[i] || haveJs[i].file !== want.js[i].file) return false;
+    }
+    return true;
+}
+
 function registerContentScripts() {
     if (mdRegistrationPromise) return mdRegistrationPromise;
     mdRegistrationPromise = mdDoRegisterContentScripts()
@@ -1609,33 +1644,19 @@ async function mdDoRegisterContentScripts() {
     }
     try {
         await chrome.userScripts.configureWorld({ csp: "script-src 'self' 'unsafe-eval'", messaging: true });
-
-        // NOTE: the onUserScriptMessage listener is NOT registered here. A user
-        // script reaches the worker ONLY through that dedicated event (the
-        // userScripts docs: "they don't use onMessage"), and this function runs
-        // after an awaited chrome.storage.local.get — so registering it here
-        // left the worker deaf to its own page for the whole boot window and
-        // every downloadMass sent in it vanished without a trace. It is
-        // registered synchronously at the top level now, next to onMessage.
-        await chrome.userScripts.unregister();
-        await chrome.userScripts.register([
-            {
-                id: "app.js",
-                allFrames: true,
-                matches: ["<all_urls>"],
-                world: "USER_SCRIPT",
-                runAt: "document_start",
-                js: [{ file: "common/app.js" }],
-            },
-            {
-                id: "content.js",
-                allFrames: true,
-                matches: ["<all_urls>"],
-                runAt: "document_idle",
-                world: "USER_SCRIPT",
-                js: [{ file: "content/content.js" }],
-            },
-        ]);
+        const have = await chrome.userScripts.getScripts();
+        const byId = new Map(have.map((s) => [s.id, s]));
+        const missing = MD_USER_SCRIPTS.filter((s) => !byId.has(s.id));
+        const changed = MD_USER_SCRIPTS.filter((s) => byId.has(s.id) && !mdSameUserScript(byId.get(s.id), s));
+        const wanted = new Set(MD_USER_SCRIPTS.map((s) => s.id));
+        const extra = have.filter((s) => !wanted.has(s.id)).map((s) => s.id);
+        // Never unregister the desired scripts first: app.js (document_start)
+        // and content.js (document_idle) must stay registered while a page loads.
+        // An unregister/register window can skip app.js and then run content.js,
+        // which throws "Port is not defined" on the page's first mousemove.
+        if (changed.length) await chrome.userScripts.update(changed);
+        if (missing.length) await chrome.userScripts.register(missing);
+        if (extra.length) await chrome.userScripts.unregister({ ids: extra });
         mdUsRetryAt = 0;
         try { chrome.action.setTitle({ title: MD_ACTION_TITLE }); } catch {}
     } catch(error) {
@@ -1925,7 +1946,8 @@ chrome.tabs.onActivated.addListener(async function(info) {
 
 
 chrome.action.setTitle({ title: MD_ACTION_TITLE });
-prefsReady = updatePrefs(null, registerContentScripts);
+prefsReady = updatePrefs(null);
+registerContentScripts();
 chrome.runtime.onStartup.addListener(updatePrefs);
 // Diagnostic companion to the worker marker (mdRecordWorkerStart in
 // service-core.js): a browser start is the one event that clears

@@ -2966,6 +2966,68 @@ return _mdTabSafeToClose;`)();
             `US: ${tree} — the notice must name THIS platform's way to grant user scripts`);
         assert.ok(/open Details and enable/.test(helper),
             `US: ${tree} — and Chrome must keep its own wording`);
+
+        // Registration must be idempotent: a healthy boot only reads getScripts
+        // and never unregisters/re-registers (that window skipped app.js and
+        // broke content.js with "Port is not defined").
+        const defsStart = svc.indexOf('const MD_USER_SCRIPTS = [');
+        assert.ok(defsStart >= 0, `US: ${tree} — script definitions missing`);
+        const defsSrc = svc.slice(defsStart, svc.indexOf('\n];', defsStart) + 3);
+        assert.ok(/prefsReady = updatePrefs\(null\);\s*\nregisterContentScripts\(\);/.test(svc),
+            `US: ${tree} — boot registration must not wait for prefs and must run every worker boot via ensure`);
+        const runReg = async (have, noApi) => {
+            const calls = { configure: 0, get: 0, update: [], register: [], unregister: [] };
+            let warns = 0;
+            const api = noApi ? undefined : {
+                configureWorld: async () => { calls.configure++; },
+                getScripts: async () => { calls.get++; return JSON.parse(JSON.stringify(have)); },
+                update: async (list) => { calls.update.push(list.map((s) => s.id)); },
+                register: async (list) => { calls.register.push(list.map((s) => s.id)); },
+                unregister: async (filter) => { calls.unregister.push(filter); },
+            };
+            const fn = new Function('chrome', 'manifest', 'mdWarnUserScriptsMissing', `
+                let mdUsRetryAt = 123;
+                let optionsOpened = false;
+                const MD_ACTION_TITLE = 'T';
+                ${defsSrc}
+                ${cutFnSource(svc, 'mdSameUserScript')}
+                async ${cutFnSource(svc, 'mdDoRegisterContentScripts')}
+                return { run: mdDoRegisterContentScripts, defs: MD_USER_SCRIPTS, state: () => ({ mdUsRetryAt, optionsOpened }) };
+            `);
+            const ctx = fn(
+                { userScripts: api, action: { setTitle: () => {} }, runtime: { openOptionsPage: () => {} } },
+                { name: 'test', version: '1' },
+                () => { warns++; },
+            );
+            await ctx.run();
+            return { calls, warns, state: ctx.state(), defs: ctx.defs };
+        };
+        const empty = await runReg([]);
+        const defs = empty.defs;
+        assert.deepStrictEqual(empty.calls.register, [['app.js', 'content.js']],
+            `US: ${tree} — an empty registration registers both scripts in one call`);
+        assert.deepStrictEqual(empty.calls.unregister, [], `US: ${tree} — first registration must not unregister first`);
+        const healthy = await runReg(defs);
+        assert.strictEqual(healthy.calls.get, 1, `US: ${tree} — healthy boot must read getScripts`);
+        assert.deepStrictEqual(healthy.calls.update, [], `US: ${tree} — healthy boot must not update`);
+        assert.deepStrictEqual(healthy.calls.register, [], `US: ${tree} — healthy boot must not register`);
+        assert.deepStrictEqual(healthy.calls.unregister, [], `US: ${tree} — healthy boot must not unregister`);
+        const partial = await runReg([defs[0]]);
+        assert.deepStrictEqual(partial.calls.register, [['content.js']],
+            `US: ${tree} — a partial registration adds only the missing script`);
+        assert.deepStrictEqual(partial.calls.unregister, [], `US: ${tree} — partial repair must not unregister the existing app.js`);
+        const changed = await runReg([{ ...defs[0], runAt: 'document_idle' }, defs[1]]);
+        assert.deepStrictEqual(changed.calls.update, [['app.js']],
+            `US: ${tree} — a changed descriptor is updated in place, not dropped`);
+        assert.deepStrictEqual(changed.calls.register, [], `US: ${tree} — unchanged script must stay untouched`);
+        assert.deepStrictEqual(changed.calls.unregister, [], `US: ${tree} — changed descriptor must not unregister the script`);
+        const extra = await runReg([...defs, { id: 'legacy.js', js: [{ file: 'x.js' }] }]);
+        assert.deepStrictEqual(extra.calls.unregister, [{ ids: ['legacy.js'] }],
+            `US: ${tree} — only stale script ids are unregistered`);
+        assert.deepStrictEqual(extra.calls.register, [], `US: ${tree} — stale cleanup must not touch active scripts`);
+        const missingApi = await runReg([], true);
+        assert.strictEqual(missingApi.warns, 1, `US: ${tree} — missing API still goes through the visible warning`);
+        assert.strictEqual(missingApi.calls.get, 0, `US: ${tree} — missing API must not call getScripts`);
     }
     console.log('md-unit-smoke: sieve mirror + userScripts visibility locks hold in both trees');
 }

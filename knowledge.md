@@ -2112,3 +2112,29 @@ album to another generic candidate kept the old popup on screen for
 `hz.delay` + fetch. It now calls `PVI.reset()` immediately when the target
 anchor differs (a move inside the same card keeps it) and re-arms the pending
 generic timer that `reset()` cancelled. Locked in `md-unit-smoke`.
+
+## 2026-12-17 — `Port is not defined` after keepAlive removal (fixed)
+
+`ReferenceError: Port is not defined` at `content.js` `onInitMouseMove` was
+caused by the boot-time userScripts registration, exposed when F-07 removed
+the 25 s `getPlatformInfo` keepAlive (`9db9497`, v2026.12.08.1): every cold
+service-worker start then ran `updatePrefs(null, registerContentScripts)`,
+and `mdDoRegisterContentScripts` did `unregister()` before `register()`.
+If a page's `document_start` landed in that gap, `app.js` was skipped while
+`content.js` (`document_idle`) still ran without `Port`; the first mousemove
+threw and left `capturedMoveEvent` set, so the page stayed dead. Lab
+reproduction: unregister before `document_start` + register before
+`document_idle` gives the exact error at the same line; re-register after
+`document_start` does not.
+
+Fix: registration is now an idempotent ensure — `configureWorld`, then
+`getScripts`; existing exact descriptors need no write; missing scripts are
+registered, changed ones updated in place, and only stale ids unregistered.
+Boot calls `registerContentScripts()` directly instead of waiting for
+`updatePrefs`; `onInstalled`/self-heal/`loadScripts` keep calling it.
+No unregister-all on healthy boots, so the window is gone; mass session
+alarm and `keepAlive` removal are unchanged. Locks in `md-unit-smoke`
+(executed ensure cases: healthy no-op, empty one-call register, partial
+register, changed update, stale-only unregister, missing API warning) and
+lab probe `.unlazy/port-fix-probe.mjs` (healthy 1 ms no writes; reload
+restores both scripts; slow-page load with ensure has no exception).
