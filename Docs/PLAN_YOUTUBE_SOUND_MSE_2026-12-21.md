@@ -155,6 +155,17 @@ Implement §6 in this order:
 - Firefox 157 `<video>` playback: metadata 213.0895 s / 1280x720; plays; seek 120 s works; no media error (Firefox lacks `webkitAudioDecodedByteCount`, audio presence verified by ffprobe).
 - Remaining to optimize in product: batch fragments (e.g. ~1 s moof/mdat) instead of one fragment per sample; reduce/limit copies/memory for long 1080p; verify Firefox isolated-world bundle load; add `vendor/LICENSE-mp4box.txt` and byte-identical vendor files to both trees.
 
+### 6.8 A/V sync finding and proof (2026-12-22)
+
+- **Caught:** first prototype dropped input edit lists. The YouTube video init has `edts/elst` with `media_time = 512` at video timescale 12800 = **40 ms** (segment_duration 2726912 at input movie timescale 12800); audio had no edts. Without it, ffprobe showed output video first PTS 0.040 s vs audio 0.000 s (constant 40 ms offset vs source; not growing drift, but wrong alignment).
+- **Fix in prototype:** copy `edts` from each input track into the output trak (inserted between `tkhd` and `mdia`); rescale `elst.segment_duration` from input movie timescale to output movie timescale (2726912 -> 213040 at 1000), keep `media_time` unchanged (track media timescale). Audio/none handled generically.
+- **Proof after fix (ffprobe packet comparison, all packets):**
+  - video: 5326 source = 5326 output, 0 differing PTS/DTS/duration/size/flags, max PTS/DTS diff 0; first PTS 0.000000 / DTS -0.040000, last PTS 213.000000 / DTS 212.960000, identical to input.
+  - audio: 9177 source = 9177 output, 0 differing fields, max diff 0; first PTS/DTS 0.000000, last PTS/DTS 213.066304, identical to input.
+  - output format duration 213.089524 s; video track 213.04 s + audio track 213.0895 s (natural track-length tail ~49.5 ms, not drift).
+  - Chrome and Firefox playback/seek 120 s re-run on the edit-list-restored file: pass, no media errors.
+- **Product requirements from this finding:** copy edit lists for BOTH tracks (not hardcode video/512); preserve track timescales, CTS/DTS/composition offsets/B-frames and original start-time alignment; when batching fragments keep `tfdt = first sample dts - track.first_dts` and monotonic sequence numbers; test additional videos (audio edit list/priming, non-zero/negative start DTS, long 704 s) with the same full-packet source-vs-output PTS/DTS comparison before release. No runtime clock/live sync is involved in the remuxed file, so drift cannot accumulate if timestamps and edit lists are preserved; any mismatch is a constant offset/authoring bug and must be caught by these gates.
+
 ## 7. Risks / open items (tracked)
 - **YouTube client fragility:** VISIONOS may change/require PO tokens/login; own rule must fall back gracefully and be easy to update (versioned marker + tests). No dependence on base.js/parseunthrottle.
 - **Auto-dub policy:** recommended skip AI auto-dub in all tiers; ANDROID vs VISIONOS default-flag discrepancy supports this. Confirm owner preference if English auto-dub should win over Russian original on `LXYMa`/`kBGq` videos.

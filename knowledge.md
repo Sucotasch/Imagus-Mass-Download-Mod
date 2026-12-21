@@ -2668,3 +2668,15 @@ Recorded in `Docs/YOUTUBE_SOUND_RESEARCH_2026-12-21.md`; probes/logs:
   boxes, 1.7MB overhead) -> product should batch ~1s fragments and limit memory
   for long 1080p; Firefox isolated-world bundle load still to verify. No
   product code changed.
+- **A/V sync / edit-list finding (2026-12-22, `.unlazy/mp4box-test/`):**
+  first mux prototype dropped input `edts/elst` (video `media_time=512` at
+  timescale 12800 = 40 ms; input movie timescale 12800, segment_duration
+  2726912), producing video first PTS 0.040 s vs audio 0.000. Fixed by copying
+  each track's `edts` into output trak and rescaling `elst.segment_duration`
+  (2726912 -> 213040 at output movie timescale 1000), media_time unchanged.
+  Full ffprobe packet comparison after fix: video 5326=5326, audio 9177=9177,
+  0 diffs in PTS/DTS/duration/size/flags (max diff 0); first PTS both 0.000000,
+  video last PTS 213.000000, audio last PTS 213.066304, output format duration
+  213.089524. Chrome+Firefox playback/seek 120 s pass after fix. Product muxer
+  must copy edit lists for both tracks, preserve timescales/CTS/DTS/B-frames
+  and start alignment, and test audio-edit-list/long-video variants.
