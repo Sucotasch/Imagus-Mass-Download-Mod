@@ -2714,5 +2714,12 @@ local preview screenshot shows 720p video playing with controls and no JS
 errors; upstream non-YT probe 9/9; all 23 product gates + md-unit-smoke pass.
 Not live-verified: Firefox Save (BiDi cannot drive Ctrl+S/closed-shadow
 toolbar); long 1080p Save memory; batching fragments/per-sample moofs.
-Released as **v2026.12.22.1** (feature `adc989a`, release `6127208`, GitHub
-Release with Chrome/Firefox zips 62 files each; unit smoke + all gates green).
+Releases **v2026.12.22.1** and **v2026.12.22.2** were deleted (unrequested,
+and owner reported the build does not work in the system browser); tags
+deleted and version reverted to **v2026.12.21.1**. Do not re-release until
+validated in the actual installed/system browser, not only the lab profile.
+Unreleased hardening (`d6382fc`): batched remux fragments (video sync-aligned
+~1 s target/8 s cap, audio ~1 s), per-fragment Blob with sample view release;
+213 s dQw fixture 247 moof/mdat, full packet sync 0 diffs; live lab Save
+1080p cRouWtwX0f4 10,547,747 B and 720p-only LXYMa45krME 10,938,164 B with
+full packet compare 0 diffs.
