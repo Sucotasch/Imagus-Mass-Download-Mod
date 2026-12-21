@@ -2516,3 +2516,42 @@ took effect and persisted across a new temporary-addon run with the same profile
 `html > .imagus`, cleared the title and fetched `/pic1.png`, with no JS errors.
 That also answers the ext-dev-loop open question: a hand-granted userScripts
 permission survives the next temporary install in the same Firefox profile.
+
+## 2026-12-21 - independent audit remediation (post-v2026.12.21.1)
+
+Reviewed `Audit-2026-12-21.md` against `e9e647d`. Confirmed and fixed in both
+trees, with corrections to the audit's own suggestions:
+- Sieve save corruption (B1/B2): `options.js` now returns false when
+  `SieveUI.prepareRules()` returns null; background `updatePrefs` validates
+  `prefs.sieve` via pure `mdNormalizeSieveInput` before mutating cache/storage;
+  invalid saves (`"null"`, malformed JSON, arrays) return `Invalid sieve format`.
+- Regex `$` corruption (G2): new pure `mdResPatternFor` returns the original
+  pattern when no `$n` placeholder matches and preserves regex flags on
+  substitution.
+- Transport (C1): `mdFetchViaTab` uses request ids/pending map; content replies
+  by `sendResponse` on the runtime path or correlated `Port.send` message on the
+  Firefox/user-script port path; background verifies tab/frame. FF
+  `resumeGroupAnalysisAck` also gets `mdAck()`.
+- Resolve markers (E1/E2): `res:1` helper runs against `trg` (not live
+  `PVI.TRG`); scan `d.m === false` writes `IMGS_c_resolved = null`; background/
+  synthetic targets also get the null marker.
+- Retry (G7): `handleRetryDownload` clears persisted stop and arms keepalive.
+- History (G1), sieve body timeout (G3), `R_load` typo (G4), preload via
+  MutationObserver (G6), DNR active referer tracking/update serialization and
+  rearm read (G8), live Sieve search values (G10), FF `notifications` removal,
+  grants-cache guard (A2 residual), defaults cache/clone (F1), row-keyed
+  progress rendering (F2), non-enumerable async prototype helpers, and lexical
+  scope/XHR-receiver resolution in `async_transform.js`.
+Refuted/not changed as findings: C2 (already `mdSendToContent`), G5 (already
+guarded), G9 (both awaits already before reload), A1 (existing `prefsReady`
+waits). Details and corrections in `Audit-2026-12-21-verification.md`.
+
+Tests: 23/23 product gates pass; `md-unit-smoke` adds executed contracts for
+all fixes and both-tree static/UI locks. Chrome lab
+`.unlazy/audit-2026-12-21-live-probe.mjs` (port 9840, `cft-md`) passed invalid
+sieve rejection with unchanged storage/cache, `mdFetchViaTab` same-origin body +
+cross-origin refusal, `preload=3` dynamic link request after MutationObserver,
+and progress row cache (unchanged row node preserved, changed row patched);
+`upstream-2026-12-21-probe.mjs` passed on rerun. Firefox 157.0.1 hover check on
+the granted profile still produced `html > .imagus` (pre-existing probe's
+screenshot step still needs `-remote-allow-system-access`).

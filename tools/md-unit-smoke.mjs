@@ -451,9 +451,12 @@ return { mdDnrRequestFor: mdDnrRequestFor, mdRuleIdForHost: mdRuleIdForHost, hos
         assert.equal(unknown.length, 0,
             'Fix E-3: resourceTypes must be the cross-engine subset (offending: ' + unknown.join(', ') + ')');
         const ensureBody = cutFnFrom(dnrSrc, 'mdDnrEnsureRule');
-        assert.ok(/try\s*\{[\s\S]*updateSessionRules\(/.test(ensureBody),
+        assert.ok(/mdDnrApplyRule\(host, want\)/.test(ensureBody),
+            'Fix E-3: ensure queues the host and calls mdDnrApplyRule');
+        const applyBody = cutFnFrom(dnrSrc, 'mdDnrApplyRule');
+        assert.ok(/try\s*\{[\s\S]*updateSessionRules\(/.test(applyBody),
             'Fix E-3: updateSessionRules call wrapped in try (Firefox throws synchronously on a bad enum)');
-        assert.ok(/catch\s*\(/.test(ensureBody),
+        assert.ok(/catch\s*\(/.test(applyBody),
             'Fix E-3: synchronous DNR failure is caught, never thrown at the caller');
         assert.ok(/function mdDnrInstallFailed\(/.test(dnrSrc),
             'Fix E-3: install failures funnel through mdDnrInstallFailed (warn once per host)');
@@ -549,7 +552,7 @@ return { mdDnrRequestFor: mdDnrRequestFor, mdRuleIdForHost: mdRuleIdForHost, hos
             return srcText.slice(i, j < 0 ? i + 400 : j);
         };
         const ACKED = ['openDownloadProgress', 'registerProgressTab', 'downloadMass',
-            'resolveAndDownloadGroups', 'updateStatus', 'updateFilterStats',
+            'resolveAndDownloadGroups', 'resumeGroupAnalysisAck', 'updateStatus', 'updateFilterStats',
             'reportSkippedItem', 'stopScanning', 'clearCompletedDownloads',
             'clearAllDownloads', 'retryDownload', 'refererDownloadReady',
             'refererDownloadFailed'];
@@ -636,8 +639,8 @@ return { mdDnrRequestFor: mdDnrRequestFor, mdRuleIdForHost: mdRuleIdForHost, hos
             'offscreen tier: FF service-core.js must not reference the tier');
         assert.ok(/function mdDnrRuleActiveFor\(/.test(dnrSrc),
             'offscreen tier: md-dnr exposes the live-rule lookup');
-        assert.ok(/mdDnrActive\[req\.host\] === true/.test(dnrSrc),
-            'offscreen tier: the lookup reflects real install state');
+        assert.ok(/mdDnrActive\[req\.host\] === req\.referer/.test(dnrSrc),
+            'offscreen tier: the lookup reflects real install state and matches the task referer');
 
         // --- 2026-09-12 third-party review round: BT-01 / NF-2 / NF-7 / NF-8 ---
         // BT-01 (NF-1): the PVI.res owner guard must compare the rule ID. Object
@@ -6070,4 +6073,302 @@ console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, sync
             `UP-2026-12-21: ${tree} - Video.js control bar is excluded in mousedown and fzClickAct (${vjsGuards})`);
     }
     console.log('md-unit-smoke: upstream 2026-12-21 fixes lock (both trees)');
+}
+
+// Independent audit 2026-12-21 remediation (v2026.12.21.1 audit):
+// executed contracts for the fixed save/resolve/transport/retry/DNR/search/
+// defaults/async paths plus static UI/preload locks in both trees.
+{
+    const vm = await import('node:vm');
+    for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+        const sw = readNorm(tree, 'background/service.js');
+        const content = readNorm(tree, 'content/content.js');
+        const block = readNorm(tree, 'mass-download/content-block.js');
+        const core = readNorm(tree, 'mass-download/service-core.js');
+        const dnr = readNorm(tree, 'mass-download/md-dnr.js');
+        const opts = readNorm(tree, 'options/options.js');
+        const sieveUi = readNorm(tree, 'options/SieveUI.js');
+        const progress = readNorm(tree, 'options/download-progress.js');
+        const asyncReq = readNorm(tree, 'content/async_request.js');
+        const tfSrc = readNorm(tree, 'background/async_transform.js');
+        const manifest = JSON.parse(readNorm(tree, 'manifest.json'));
+
+        // B1/B2: invalid sieve save leaves storage/cache alone.
+        assert.ok(/editorSieve = SieveUI\.prepareRules\(\);\s*if \(editorSieve === null\) return false;/.test(opts),
+            `AUDIT-B1: ${tree} - options save must stop on prepareRules()===null`);
+        const normalize = new Function(`${cutFnFrom(sw, 'mdNormalizeSieveInput')}\nreturn mdNormalizeSieveInput;`)();
+        assert.deepStrictEqual(normalize({ a: { link: 'x' } }), { present: true, value: { a: { link: 'x' } } });
+        assert.strictEqual(normalize('null').error.message, 'Invalid sieve format');
+        assert.strictEqual(normalize('not json').error.message, 'Invalid sieve format');
+        assert.strictEqual(normalize([]).error.message, 'Invalid sieve format');
+        assert.strictEqual(normalize(null).present, false);
+        assert.ok(/const sieveInput = mdNormalizeSieveInput\(prefs\.sieve\);/.test(sw));
+        const updStart = sw.indexOf('async function updatePrefs');
+        assert.ok(sw.indexOf('mdNormalizeSieveInput(prefs.sieve)', updStart) < sw.indexOf('prefsMutex = prefsMutex.then', updStart),
+            `AUDIT-B1: ${tree} - validate before the mutex/cache swap`);
+        let cbErr = null;
+        const upd = new Function('manifest', 'mdNormalizeSieveInput',
+            `async ${cutFnFrom(sw, 'updatePrefs')}\nreturn updatePrefs;`)({ name: 'test' }, normalize);
+        const badSave = await upd({ sieve: 'null' }, e => { cbErr = e; });
+        assert.ok(badSave instanceof Error && /Invalid sieve/.test(badSave.message) && cbErr instanceof Error,
+            `AUDIT-B1: ${tree} - updatePrefs returns/callbacks an error for invalid sieve`);
+        assert.ok(/if \(!hasIncomingSieve && !cachedPrefs\.sieve\)/.test(sw),
+            `AUDIT-B1: ${tree} - fallback load checks the validated flag`);
+
+        // G2: literal $ anchors survive; $n substitution keeps flags.
+        const resPattern = new Function(`${cutFnFrom(sw, 'mdResPatternFor')}\nreturn mdResPatternFor;`)();
+        const anchor = /https:\/\/example\.com\/([^"']+\.jpg)$/;
+        assert.strictEqual(resPattern(anchor, ['a', 'b']), anchor,
+            `AUDIT-G2: ${tree} - a literal $ regex must be returned untouched`);
+        assert.ok(resPattern(anchor, ['a', 'b']).exec('https://example.com/a.jpg'),
+            `AUDIT-G2: ${tree} - anchor pattern still matches the body`);
+        const templ = new RegExp('href="([^"]+\\.jpg)\\?x=$1"', 'i');
+        const templOut = resPattern(templ, ['zero', 'foo']);
+        assert.ok(templOut instanceof RegExp && templOut.flags.includes('i') && templOut.test('HREF="img.jpg?x=foo"'),
+            `AUDIT-G2: ${tree} - $1 substitution keeps the original flags`);
+        assert.strictEqual(resPattern('a$1', ['zero', 'foo']), 'afoo',
+            `AUDIT-G2: ${tree} - string pattern substitution stays compatible`);
+
+        // C1: mdFetchViaTab origin guard + direct/port correlated reply.
+        const fetchTab = new Function(`
+let mdFetchPagePending = new Map();
+let mdFetchPageSeq = 0;
+const MD_FETCH_PAGE_ANSWER_MS = 100;
+let mdSendToContent = null;
+${cutFnFrom(sw, 'mdFetchViaTab')}
+return {
+    mdFetchViaTab,
+    pending: mdFetchPagePending,
+    setSend(fn) { mdSendToContent = fn; }
+};`)();
+        const sender = { tab: { id: 7, url: 'https://a.test/page' }, frameId: 0 };
+        let sends = 0;
+        fetchTab.setSend(() => { sends++; return Promise.resolve(null); });
+        assert.strictEqual(await fetchTab.mdFetchViaTab(sender, 'https://b.test/x', null), null,
+            `AUDIT-C1: ${tree} - cross-origin fallback refused before sending`);
+        assert.strictEqual(sends, 0, `AUDIT-C1: ${tree} - refused origin must not call content`);
+        fetchTab.setSend((tabId, msg, sendOpts) => {
+            sends++;
+            assert.strictEqual(tabId, 7);
+            assert.strictEqual(sendOpts.frameId, 0);
+            assert.ok(/^fp:/.test(msg.reqId));
+            return Promise.resolve({ ok: true, body: 'DIRECT' });
+        });
+        assert.strictEqual(await fetchTab.mdFetchViaTab(sender, 'https://a.test/direct', null), 'DIRECT',
+            `AUDIT-C1: ${tree} - direct runtime answer resolves`);
+        let sentMsg = null;
+        fetchTab.setSend((tabId, msg) => { sends++; sentMsg = msg; return Promise.resolve(); });
+        const portPromise = fetchTab.mdFetchViaTab(sender, 'https://a.test/port', 'a=1');
+        await Promise.resolve();
+        const pending = fetchTab.pending.get(sentMsg.reqId);
+        assert.ok(pending && pending.tabId === 7 && pending.frameId === 0,
+            `AUDIT-C1: ${tree} - port request registers a pending answer`);
+        pending.finish({ ok: true, body: 'PORT' });
+        assert.strictEqual(await portPromise, 'PORT',
+            `AUDIT-C1: ${tree} - correlated port answer resolves the request`);
+        assert.ok(sw.includes('msg.cmd === "mdFetchPageResult"') && /sender\.tab\.id === pending\.tabId/.test(sw),
+            `AUDIT-C1: ${tree} - background routes only tab/frame-matched replies`);
+        assert.ok(/else if \(d\.reqId != null\) \{\s*Port\.send\(\{ cmd: 'mdFetchPageResult', reqId: d\.reqId, result: r \}\);\s*\}/.test(content),
+            `AUDIT-C1: ${tree} - content replies by correlated message over the port path`);
+        assert.strictEqual(content.slice(content.indexOf("d.cmd === 'mdFetchPage'"), content.indexOf("// <<< MASS-DOWNLOAD-MESSAGES")).replace(/\r\n/g, '\n'),
+            block.slice(block.indexOf("d.cmd === 'mdFetchPage'"), block.indexOf("// <<< MASS-DOWNLOAD-MESSAGES")).replace(/\r\n/g, '\n'),
+            `AUDIT-C1: ${tree} - mdFetchPage branch mirrored in content-block.js`);
+
+        // E1/E2: background/synthetic failures terminate; scan false does not stall.
+        assert.ok(content.includes('if (!trg) return 1;') && !content.includes('if (!PVI.TRG) return 1;'),
+            `AUDIT-E1: ${tree} - res:1 execution must guard the resolved target, not live PVI.TRG`);
+        assert.ok(/if \(PVI\.downloadAllActive\) trg\.IMGS_c_resolved = null;\s*else delete trg\.IMGS_c_resolved;/.test(content),
+            `AUDIT-E2: ${tree} - scan false result leaves a null terminal marker`);
+        assert.ok(/} else if \(trg\) \{[\s\S]{0,400}trg\.IMGS_c_resolved = null;\s*\}/.test(content) && !/else if \(trg\.nodeType === 1\)/.test(content),
+            `AUDIT-E2: ${tree} - synthetic/background targets get the null terminal marker`);
+
+        // G1/G3/G4/G6/G10/small fixes.
+        const histBlock = sw.slice(sw.indexOf('case "history":'), sw.indexOf('case "options":'));
+        assert.ok(/if \(typeof sendResponse === "function"\) sendResponse\(\{\}\);\s*return;/.test(histBlock) && !/return true;/.test(histBlock),
+            `AUDIT-G1: ${tree} - history acks synchronously instead of holding the channel`);
+        const sieveFn = sw.slice(sw.indexOf('async function updateSieve'), sw.indexOf('function isSafeRegex'));
+        assert.ok(/let timeoutId = null;\s*try \{/.test(sieveFn) && /\} finally \{\s*if \(timeoutId\) clearTimeout\(timeoutId\);\s*\}/.test(sieveFn)
+            && !/const response = await fetch\(url[\s\S]{0,120}clearTimeout\(timeoutId\)/.test(sieveFn),
+            `AUDIT-G3: ${tree} - sieve abort timer covers response body reading`);
+        assert.ok(content.includes('PVI.show("R_load")') && !content.includes('PVI.show("Rload")'),
+            `AUDIT-G4: ${tree} - loader error palette key is R_load`);
+        assert.ok(!content.includes('DOMNodeInserted') && /PVI\._preloadObserver = new win\.MutationObserver/.test(content)
+            && /observe\(root, \{ childList: true, subtree: true \}\)/.test(content)
+            && /PVI\._preloadObserver\.disconnect\(\)/.test(content)
+            && /if \(PVI\.preloading\) PVI\.preload\(false\);/.test(content),
+            `AUDIT-G6: ${tree} - preload uses a disconnectable MutationObserver`);
+        assert.ok(!content.includes('return cfg.sieve[name] || {};') && /const rule = SieveUI\.ruleForSearch\(list\[i\], name\);/.test(sieveUi)
+            && !/const rule = cfg\.sieve\[name\] \|\| \{\};/.test(sieveUi),
+            `AUDIT-G10: ${tree} - sieve search reads the live row state`);
+        const rfStart = sieveUi.indexOf('ruleForSearch: function');
+        const rfEnd = sieveUi.indexOf('        search: function', rfStart);
+        const rfMethod = sieveUi.slice(rfStart, rfEnd).trim().replace(/,$/, '');
+        const liveRule = new Function('cfg', 'SieveUI', `return {${rfMethod}}.ruleForSearch;`)(
+            { sieve: { RuleA: { to: 'cfgTo', note: 'cfgNote' } } },
+            { sieve: { RuleA: { to: 'oldTo', note: 'oldNote' } } });
+        const fakeRow = {
+            rule: 'RuleA',
+            querySelectorAll() {
+                return [
+                    { dataset: { name: 'note' }, value: '  live note  ' },
+                    { dataset: { name: 'to' }, env: { editor: { getValue: () => 'liveTo\r\n' } } },
+                    { dataset: { name: 'url' }, value: 'liveUrl' }
+                ];
+            }
+        };
+        const live = liveRule(fakeRow, 'RuleA');
+        assert.strictEqual(live.note, 'live note');
+        assert.strictEqual(live.to, 'liveTo\n');
+        assert.strictEqual(live.url, 'liveUrl');
+        assert.ok(!(manifest.permissions || []).includes('notifications'),
+            `AUDIT-FF: ${tree} - unused notifications permission removed`);
+
+        // G7: explicit retry clears stop marker and arms keepalive.
+        const retry = new Function(`
+let scanInProgress = false, userCanceled = true, completionNotified = true, mdPageOrder = 0, sessionId = 3;
+let filterQueue = [];
+const calls = [];
+function mdLogEvent() {}
+function ensureAbsoluteUrl(u) { return u; }
+function mdClearStopped() { calls.push('clearStopped'); }
+function ensureSessionKeepalive() { calls.push('keepalive'); }
+function processFilterQueue() { calls.push('process'); }
+${cutFnFrom(core, 'handleRetryDownload')}
+handleRetryDownload({ url: 'https://x.test/a.jpg', referer: 'https://x.test/' }, { tab: { incognito: false } });
+return { calls, queue: filterQueue, scanInProgress, userCanceled, completionNotified, sessionId };
+`)();
+        assert.deepStrictEqual(retry.calls, ['clearStopped', 'keepalive', 'process'],
+            `AUDIT-G7: ${tree} - retry clears stop marker + arms keepalive before processing`);
+        assert.strictEqual(retry.scanInProgress, true);
+        assert.strictEqual(retry.queue.length, 1);
+        assert.strictEqual(retry.queue[0]._session, 3);
+
+        // G8: DNR follows task referer changes and serializes per host.
+        const hostsMatch = /var MD_DNR_MEDIA_HOSTS = (\{[\s\S]*?\});/.exec(dnr);
+        const typesMatch = /var MD_DNR_RESOURCE_TYPES = (\[[\s\S]*?\]);/.exec(dnr);
+        assert.ok(hostsMatch && typesMatch, `AUDIT-G8: ${tree} - DNR constants present`);
+        const dnrFns = ['mdDnrRuleReferer', 'mdDnrHostConfig', 'mdDnrRequestFor', 'mdRuleIdForHost', 'mdDnrBuildRule',
+            'mdDnrInstallFailed', 'mdDnrApplyRule', 'mdDnrEnsureRule', 'mdDnrRuleActiveFor', 'mdDnrRearm']
+            .map(n => cutFnFrom(dnr, n)).join('\n');
+        const updateCalls = [];
+        let liveRules = [];
+        const chromeStub = {
+            runtime: { getManifest: () => ({ name: 'test' }) },
+            declarativeNetRequest: {
+                updateSessionRules(opts) {
+                    updateCalls.push(opts);
+                    const ids = new Set(opts.removeRuleIds || []);
+                    liveRules = liveRules.filter(r => !ids.has(r.id)).concat(opts.addRules || []);
+                    return Promise.resolve();
+                },
+                getSessionRules() { return Promise.resolve(liveRules.slice()); }
+            }
+        };
+        const dnrMod = new Function('chrome', `
+var MD_DNR_MEDIA_HOSTS = ${hostsMatch[1]};
+var MD_DNR_RESOURCE_TYPES = ${typesMatch[1]};
+var mdDnrActive = Object.create(null);
+var mdDnrHostSync = Object.create(null);
+var mdDnrWarned = Object.create(null);
+${dnrFns}
+return { ensure: mdDnrEnsureRule, activeFor: mdDnrRuleActiveFor, rearm: mdDnrRearm, active: mdDnrActive, referer: mdDnrRuleReferer };`)(chromeStub);
+        const refA = 'https://www.pixiv.net/artworks/1';
+        const refB = 'https://www.pixiv.net/artworks/2';
+        assert.strictEqual(await dnrMod.ensure('https://i.pximg.net/a.png', refA), true);
+        assert.strictEqual(updateCalls.length, 1);
+        assert.strictEqual(dnrMod.referer(liveRules[0]), refA);
+        assert.ok(dnrMod.activeFor('https://i.pximg.net/a.png', refA),
+            `AUDIT-G8: ${tree} - active rule matches its task referer`);
+        assert.strictEqual(dnrMod.activeFor('https://i.pximg.net/a.png', refB), null,
+            `AUDIT-G8: ${tree} - another referer is not reported active`);
+        assert.strictEqual(await dnrMod.ensure('https://i.pximg.net/b.png', refB), true);
+        assert.strictEqual(updateCalls.length, 2,
+            `AUDIT-G8: ${tree} - a new page referer updates the host rule`);
+        assert.strictEqual(dnrMod.referer(liveRules[0]), refB);
+        assert.ok(dnrMod.activeFor('https://i.pximg.net/b.png', refB));
+        assert.strictEqual(dnrMod.activeFor('https://i.pximg.net/a.png', refA), null);
+        assert.strictEqual(await dnrMod.ensure('https://i.pximg.net/c.png', refB), true);
+        assert.strictEqual(updateCalls.length, 2,
+            `AUDIT-G8: ${tree} - same referer is a no-op`);
+        dnrMod.active['i.pximg.net'] = false;
+        dnrMod.rearm();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.strictEqual(dnrMod.active['i.pximg.net'], refB,
+            `AUDIT-G8: ${tree} - rearm reads the live rule's referer`);
+
+        // F1: defaults cached once and cloned per caller; failure invalidates cache.
+        let defFetches = 0;
+        const defObj = { da: { x: 1 } };
+        const getDefaults = new Function('fetch', `
+let mdDefaultsCache = null, mdDefaultsLoading = null;
+async ${cutFnFrom(sw, 'mdGetDefaults')}
+return mdGetDefaults;`)(async () => {
+            defFetches++;
+            return { ok: true, json: async () => defObj };
+        });
+        const d1 = await getDefaults();
+        d1.da.x = 99;
+        const d2 = await getDefaults();
+        assert.strictEqual(defFetches, 1, `AUDIT-F1: ${tree} - defaults fetched once per worker`);
+        assert.strictEqual(d2.da.x, 1, `AUDIT-F1: ${tree} - callers get their own defaults copy`);
+        let failDef = true, defTries = 0;
+        const getDefaultsFail = new Function('fetch', `
+let mdDefaultsCache = null, mdDefaultsLoading = null;
+async ${cutFnFrom(sw, 'mdGetDefaults')}
+return mdGetDefaults;`)(async () => {
+            defTries++;
+            if (failDef) return { ok: false, status: 503 };
+            return { ok: true, json: async () => ({ ok: 1 }) };
+        });
+        await assert.rejects(getDefaultsFail(), `AUDIT-F1: ${tree} - failed defaults fetch rejects`);
+        failDef = false;
+        assert.deepStrictEqual(await getDefaultsFail(), { ok: 1 });
+        assert.strictEqual(defTries, 2, `AUDIT-F1: ${tree} - failed fetch is retried next call`);
+        assert.ok(!/fetch\("\/data\/defaults\.json"\)/.test(sw.slice(sw.indexOf('async function updatePrefs'))));
+
+        // Async request helpers non-enumerable in an isolated realm.
+        const vmCtx = { window: { XMLHttpRequest: function () {} }, console };
+        vm.createContext(vmCtx);
+        vm.runInContext(asyncReq, vmCtx);
+        assert.strictEqual(vm.runInContext('Object.getOwnPropertyDescriptor(Array.prototype, "mapAsync").enumerable', vmCtx), false);
+        assert.strictEqual(vm.runInContext('Object.getOwnPropertyDescriptor(Array.prototype, "forEachAsync").enumerable', vmCtx), false);
+        assert.strictEqual(vm.runInContext('Object.keys([]).includes("mapAsync") || Object.keys([]).includes("forEachAsync")', vmCtx), false);
+        const mapped = await vm.runInContext('(async () => await [1, 2].mapAsync(async x => x * 2))()', vmCtx);
+        assert.deepStrictEqual(Array.from(mapped), [2, 4],
+            `AUDIT-A2: ${tree} - non-enumerable mapAsync still works`);
+
+        // Async transform: scope-aware helper calls and XHR-only send rewrite.
+        const acornMod = {};
+        new Function('exports', 'module', 'define', readNorm(tree, 'lib/acorn.min.js'))(acornMod, { exports: acornMod }, undefined);
+        const transform = new Function('acorn', `${tfSrc}\nreturn transformToAsync;`)(acornMod);
+        const sample = [
+            'const ws = { send(v) { return v + 1; } };',
+            'function local() { return ws.send(1); }',
+            'function helper() { const x = new XMLHttpRequest(); x.open("GET", "/", false); x.send(); return 1; }',
+            'function outer(helper) { return helper(); }',
+            'const r = helper();',
+            'const x = new XMLHttpRequest();',
+            'if (true) { const x = { send() { return 2; } }; x.send(); }',
+            'x.open("GET", "/x", false); x.send();'
+        ].join('\n');
+        const transformed = transform(sample);
+        assert.ok(transformed.includes('await x.send();'), `AUDIT-A2: ${tree} - XHR send is awaited`);
+        assert.ok(transformed.includes('ws.send(1)') && !transformed.includes('await ws.send'),
+            `AUDIT-A2: ${tree} - non-XHR send is left synchronous`);
+        assert.ok(/function outer\(helper\) \{\s*return helper\(\);/.test(transformed) && !/outer\(helper\)[^]*?await helper\(\)/.test(transformed.slice(transformed.indexOf('function outer'), transformed.indexOf('const r'))),
+            `AUDIT-A2: ${tree} - local parameter shadowing is not awaited`);
+        assert.ok(transformed.includes('async function helper') && transformed.includes('(await helper())'),
+            `AUDIT-A2: ${tree} - transformed helper call is awaited`);
+        assert.ok(/if \(true\) \{ const x = \{ send\(\) \{ return 2; \} \}; x\.send\(\); \}/.test(transformed),
+            `AUDIT-A2: ${tree} - block shadowed non-XHR send is untouched`);
+        new Function('$', `return async function(){ ${transformed} }`);
+
+        // F2: row keyed rendering replaces full-table innerHTML rewrites.
+        assert.ok(/const mdRenderedRows = new Map\(\)/.test(progress)
+            && /if \(!entry \|\| entry\.sig !== sig\)/.test(progress)
+            && /progressBody\.insertBefore\(entry\.row, at \|\| null\)/.test(progress)
+            && !/progressBody\.innerHTML = items\.map/.test(progress),
+            `AUDIT-F2: ${tree} - progress table updates rows by key`);
+    }
+    console.log('md-unit-smoke: audit 2026-12-21 remediation contracts hold (both trees)');
 }

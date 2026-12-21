@@ -704,6 +704,24 @@ var sieve_sec,
             editor.gotoLine(cur.row + 1, cur.column);
         },
 
+        ruleForSearch: function (row, name) {
+            const base = (row && row.rule && SieveUI.sieve && SieveUI.sieve[row.rule]) || cfg.sieve?.[name] || {};
+            const rule = Object.assign({}, base);
+            const params = row ? row.querySelectorAll("[data-name]") : [];
+            for (let j = 0; j < params.length; ++j) {
+                const el = params[j];
+                const key = el.dataset.name;
+                if (key === "note") {
+                    rule.note = (el.value || "").trim().replace(/\r\n?/g, "\n");
+                } else if (key === "link" || key === "url" || key === "res" || key === "img" || key === "to") {
+                    let value = el.env?.editor?.getValue?.();
+                    if (typeof value !== "string") value = el.value ?? "";
+                    rule[key] = value.replace(/\r\n?/g, "\n");
+                }
+            }
+            return rule;
+        },
+
         search: function () {
             try {
                 let str = SieveUI.search_f.value;
@@ -719,7 +737,7 @@ var sieve_sec,
                 while (i--) {
                     let name = list[i].querySelector(":scope > [data-action='rule']")?.textContent;
                     if (name) {
-                        const rule = cfg.sieve[name] || {};
+                        const rule = SieveUI.ruleForSearch(list[i], name);
                         let matched =
                             isTwoSpaceAdded ?
                                 what.test([name, rule.to, rule.url, rule.img, rule.link, rule.res, rule.note]

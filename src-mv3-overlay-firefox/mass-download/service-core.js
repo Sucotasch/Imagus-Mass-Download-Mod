@@ -2614,6 +2614,10 @@ function handleRetryDownload(msg, sender) {
     if (msg.url) {
         mdLogEvent('retry_download', 'url=' + ensureAbsoluteUrl(msg.url));
         if (!scanInProgress) scanInProgress = true;
+        // Explicit retry starts fresh work after a stop: clear the persisted
+        // stop marker and re-arm the alarm, or a quiet retry dies with the SW.
+        mdClearStopped();
+        ensureSessionKeepalive();
         // Audit N-21: a retry is explicit user activity — clear the cancel
         // flags so a natural "all downloads completed" can still be announced
         // when the retried work finishes.

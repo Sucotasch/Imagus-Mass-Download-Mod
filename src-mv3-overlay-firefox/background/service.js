@@ -247,9 +247,10 @@ async function updateSieve(local, retryCount = 0, useMirror = false, force = fal
     const url = sieveUrlFor(local, useMirror, sieveRepoUrl);
     if (!url) throw new Error("No sieve repository configured");
 
+    let timeoutId = null;
     try {
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 10000);
+        timeoutId = setTimeout(() => controller.abort(), 10000);
 
         const headers = {};
         if (!local && !useMirror && !force && hasLocalRules) {
@@ -260,7 +261,6 @@ async function updateSieve(local, retryCount = 0, useMirror = false, force = fal
         }
 
         const response = await fetch(url, { signal: controller.signal, headers });
-        clearTimeout(timeoutId);
 
         if (response.status === 304) {
             if (force) {
@@ -363,6 +363,8 @@ async function updateSieve(local, retryCount = 0, useMirror = false, force = fal
         }
 
         return { error: "Error. " + error.message + (isRateLimit ? " (HTTP 429 - GitHub rate limit; try again later or use the jsDelivr mirror)" : "") };
+    } finally {
+        if (timeoutId) clearTimeout(timeoutId);
     }
 }
 
@@ -637,6 +639,33 @@ function syncIgnoreElementMenu(enabled) {
 }
 
 let prefsMutex = Promise.resolve();
+let mdDefaultsCache = null;
+let mdDefaultsLoading = null;
+async function mdGetDefaults() {
+    if (!mdDefaultsCache) {
+        if (!mdDefaultsLoading) {
+            mdDefaultsLoading = fetch("/data/defaults.json")
+                .then(function (r) {
+                    if (!r || !r.ok) throw new Error("defaults.json HTTP " + (r && r.status));
+                    return r.json();
+                })
+                .then(function (data) {
+                    if (!data || typeof data !== "object" || Array.isArray(data)) {
+                        throw new Error("Invalid defaults.json");
+                    }
+                    mdDefaultsCache = data;
+                    return data;
+                })
+                .catch(function (e) {
+                    mdDefaultsLoading = null;
+                    throw e;
+                });
+        }
+        await mdDefaultsLoading;
+    }
+    // Callers merge and write these values: never hand out the shared cache.
+    return JSON.parse(JSON.stringify(mdDefaultsCache));
+}
 // Resolves when the boot-time updatePrefs() has cached the sieve. initTab and
 // the first resolve wait on it instead of answering with empty prefs (F-19) or
 // dereferencing an absent sieve (F-02).
@@ -690,9 +719,30 @@ function mdRestoreYoutubeSieve(sieve) {
     return restored;
 }
 
+function mdNormalizeSieveInput(value) {
+    if (!value) return { present: false, value: null };
+    try {
+        const parsed = typeof value === "string" ? JSON.parse(value) : value;
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+            throw new Error("Sieve format must be an object");
+        }
+        return { present: true, value: parsed };
+    } catch (e) {
+        return { error: new Error("Invalid sieve format"), detail: e };
+    }
+}
+
 async function updatePrefs(prefs, callback) {
     prefs = prefs || {};
     let saveError = null;
+    const sieveInput = mdNormalizeSieveInput(prefs.sieve);
+    if (sieveInput.error) {
+        console.warn(manifest.name + ": invalid sieve save rejected:", (sieveInput.detail && sieveInput.detail.message) || sieveInput.error);
+        if (typeof callback === "function") callback(sieveInput.error);
+        return sieveInput.error;
+    }
+    const hasIncomingSieve = sieveInput.present;
+    const parsedSieve = sieveInput.value;
     if (!sieveRev) {
         try { sieveRev = Number((await cfg.get("sieveRev")).sieveRev) || 0; } catch (_) { }
     }
@@ -702,7 +752,7 @@ async function updatePrefs(prefs, callback) {
     // change (A-01). updateSieve() stays OUTSIDE this queue — it calls
     // updatePrefs({sieve}) and would otherwise wait on itself.
     await (prefsMutex = prefsMutex.then(async () => {
-        let defaults = await (await fetch("/data/defaults.json")).json();
+        let defaults = await mdGetDefaults();
         let storedPrefs = await cfg.get(Object.keys(defaults));
         let newPrefs = {};
         let changes = {};
@@ -768,8 +818,8 @@ async function updatePrefs(prefs, callback) {
         // cacheSieve writes the compiled array onto cachedPrefs, so it has to
         // run after the swap; it used to run after an await, which is the F-02
         // window.
-        if (prefs.sieve) {
-            changes.sieve = typeof prefs.sieve === "string" ? JSON.parse(prefs.sieve) : prefs.sieve;
+        if (hasIncomingSieve) {
+            changes.sieve = parsedSieve;
             const restoredSieve = mdRestoreYoutubeSieve(changes.sieve);
             if (restoredSieve) changes.sieve = restoredSieve;
             cacheSieve(changes.sieve);
@@ -784,7 +834,7 @@ async function updatePrefs(prefs, callback) {
         console.error('updatePrefs storage error:', err);
     }));
 
-    if (!prefs.sieve && !cachedPrefs.sieve) {
+    if (!hasIncomingSieve && !cachedPrefs.sieve) {
         const data = await cfg.get("sieve");
         if (!data?.sieve) {
             await updateSieve(false);
@@ -872,6 +922,47 @@ function mdResolveBodySet(url, body) {
     mdResolveBodyCache.set(url, { ts: Date.now(), body, bytes });
     mdResolveBodyBytes += bytes;
 }
+function mdResPatternFor(pattern, params) {
+    if (pattern instanceof RegExp) {
+        const source = pattern.source;
+        if (!source.includes("$")) return pattern;
+        const count = params && typeof params.length === "number" ? params.length : 0;
+        if (!count) return pattern;
+        const group = RegExp("([^\\\\]?)\\$(" + Array.from({ length: count }, (_, i) => i).join("|") + ")", "g");
+        if (!group.test(source)) return pattern;
+        group.lastIndex = 0;
+        const replaced = source.replace(group, (match, pre, idx) => {
+            const index = Number(idx);
+            if (index < count && pre !== "\\") {
+                const val = params[index];
+                return pre + (val ? String(val).replace(/[/\\^$-.+*?|(){}[\]]/g, "\\$&") : "");
+            }
+            return match;
+        });
+        if (replaced === source) return pattern;
+        try { return new RegExp(replaced, pattern.flags); } catch (_) { return pattern; }
+    }
+    if (typeof pattern === "string" && pattern.includes("$") && params && params.length) {
+        const count = params.length;
+        const group = RegExp("([^\\\\]?)\\$(" + Array.from({ length: count }, (_, i) => i).join("|") + ")", "g");
+        if (!group.test(pattern)) return pattern;
+        group.lastIndex = 0;
+        return pattern.replace(group, (match, pre, idx) => {
+            const index = Number(idx);
+            if (index < count && pre !== "\\") {
+                const val = params[index];
+                return pre + (val ? String(val).replace(/[/\\^$-.+*?|(){}[\]]/g, "\\$&") : "");
+            }
+            return match;
+        });
+    }
+    return pattern;
+}
+
+var mdFetchPagePending = new Map();
+var mdFetchPageSeq = 0;
+var MD_FETCH_PAGE_ANSWER_MS = 16000;
+
 function mdFetchViaTab(sender, url, postData) {
     let target, page;
     try {
@@ -883,13 +974,41 @@ function mdFetchViaTab(sender, url, postData) {
     if (!sender || !sender.tab || sender.tab.id == null) return Promise.resolve(null);
     if (target.origin !== page.origin) return Promise.resolve(null);
     if (!/^https?:$/.test(target.protocol)) return Promise.resolve(null);
-    return mdSendToContent(sender.tab.id, {
-        cmd: "mdFetchPage",
-        url: target.href,
-        method: postData ? "POST" : "GET",
-        postData: postData || null,
-    }, { frameId: sender.frameId || 0 }).then((r) => (r && r.ok && typeof r.body === "string") ? r.body : null)
-        .catch(() => null);
+    const tabId = sender.tab.id;
+    const frameId = sender.frameId || 0;
+    const reqId = "fp:" + (++mdFetchPageSeq) + ":" + Date.now() + ":" + Math.random().toString(36).slice(2);
+    return new Promise(function (resolve) {
+        let settled = false;
+        let timer = null;
+        const finish = function (value) {
+            if (settled) return;
+            settled = true;
+            if (timer) clearTimeout(timer);
+            const pending = mdFetchPagePending.get(reqId);
+            if (pending && pending.finish === finish) mdFetchPagePending.delete(reqId);
+            resolve(value && value.ok && typeof value.body === "string" ? value.body : null);
+        };
+        timer = setTimeout(function () { finish(null); }, MD_FETCH_PAGE_ANSWER_MS);
+        mdFetchPagePending.set(reqId, { tabId: tabId, frameId: frameId, finish: finish });
+        let sending;
+        try {
+            sending = mdSendToContent(tabId, {
+                cmd: "mdFetchPage",
+                reqId: reqId,
+                url: target.href,
+                method: postData ? "POST" : "GET",
+                postData: postData || null,
+            }, { frameId: frameId });
+        } catch (_) {
+            finish(null);
+            return;
+        }
+        Promise.resolve(sending).then(function (r) {
+            // Chrome runtime.sendMessage answers directly; the user-script port
+            // path returns undefined here and resolves in handleMessage below.
+            if (r && typeof r === "object" && "ok" in r) finish(r);
+        }).catch(function () { finish(null); });
+    });
 }
 
 // --- Generic gallery cross-domain page fetch (opt-in, exp/generic-albums) ----
@@ -963,6 +1082,16 @@ function handleMessage(message, sender, sendResponse) {
     // branch worked around with ad-hoc "Silent Handover" handlers. A sync ack
     // keeps the channel clean without blanket `return true` (invariant I4).
     const mdAck = typeof sendResponse === "function" ? () => sendResponse({}) : () => {};
+
+    if (msg.cmd === "mdFetchPageResult") {
+        const pending = msg.reqId != null ? mdFetchPagePending.get(msg.reqId) : null;
+        if (pending && sender && sender.tab && sender.tab.id === pending.tabId
+            && (sender.frameId || 0) === pending.frameId) {
+            pending.finish(msg.result);
+        }
+        if (typeof sendResponse === "function") sendResponse({});
+        return;
+    }
 
     switch (msg.cmd) {
         case "hello": {
@@ -1047,17 +1176,20 @@ function handleMessage(message, sender, sendResponse) {
             mdDnrEnsureForTask(msg);
             download(msg, sender.tab, sendResponse);
             return true;
-        case "history":
-            if (chrome.extension?.inIncognitoContext || sender.tab?.incognito) break;
-            if (typeof msg.url !== "string" || !msg.url) break;
-            if (msg.manual) {
-                chrome.history.getVisits({ url: msg.url }, function (hv) {
-                    chrome.history[(hv.length ? "delete" : "add") + "Url"]({ url: msg.url });
-                });
-            } else {
-                chrome.history.addUrl({ url: msg.url });
+        case "history": {
+            if (!(chrome.extension?.inIncognitoContext || sender?.tab?.incognito)
+                && typeof msg.url === "string" && msg.url) {
+                if (msg.manual) {
+                    chrome.history.getVisits({ url: msg.url }, function (hv) {
+                        chrome.history[(hv.length ? "delete" : "add") + "Url"]({ url: msg.url });
+                    });
+                } else {
+                    chrome.history.addUrl({ url: msg.url });
+                }
             }
-            return true;
+            if (typeof sendResponse === "function") sendResponse({});
+            return;
+        }
         case "options":
             chrome.runtime.openOptionsPage();
             break;
@@ -1236,21 +1368,7 @@ function handleMessage(message, sender, sendResponse) {
 
                     let patterns = cachedSieveRes[data.params.rule.id];
                     patterns = Array.isArray(patterns) ? patterns : [patterns];
-                    patterns = patterns.map((pattern) => {
-                        const source = pattern.source || pattern;
-                        if (!source.includes("$")) return pattern;
-                        let group = data.params.length;
-                        group = Array.from({ length: group }, (_, i) => i).join("|");
-                        group = RegExp("([^\\\\]?)\\$(" + group + ")", "g");
-                        group = group.test(source)
-                            ? source.replace(group, (match, pre, idx) => {
-                                  return idx < data.params.length && pre !== "\\"
-                                      ? pre + (data.params[idx] ? data.params[idx].replace(/[/\\^$-.+*?|(){}[\]]/g, "\\$&") : "")
-                                      : match;
-                              })
-                            : group;
-                        return typeof pattern === "string" ? group : RegExp(group);
-                    });
+                    patterns = patterns.map((pattern) => mdResPatternFor(pattern, data.params));
 
                     let match = patterns[0].exec(body);
                     if (match) {
@@ -1311,6 +1429,7 @@ function handleMessage(message, sender, sendResponse) {
         // resume window without ending it as "no one home".
         case 'resumeGroupAnalysisAck':
             mdResumeAck();
+            mdAck();
             break;
         case 'updateStatus':
             handleUpdateStatus(msg);
@@ -1986,9 +2105,9 @@ let mdGrantCache = [];
 let mdGrantCacheReady = false;
 
 function mdCompileGrants(grants) {
+    if (!Array.isArray(grants)) return;
     mdGrantCache = [];
     mdGrantCacheReady = true;
-    if (!Array.isArray(grants)) return;
     for (const grant of grants) {
         if (!grant || typeof grant.op !== "string" || typeof grant.url !== "string") continue;
         if (grant.op === ";" || grant.op.length < 1 || grant.op.length > 2 || !grant.url) continue;

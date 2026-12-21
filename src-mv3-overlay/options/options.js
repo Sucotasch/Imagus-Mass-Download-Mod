@@ -372,6 +372,7 @@ var save = async function () {
     var editorSieve = null, editorJson = null;
     if (SieveUI.loaded) {
         editorSieve = SieveUI.prepareRules();
+        if (editorSieve === null) return false;
         editorJson = JSON.stringify(editorSieve);
         if (SieveUI._externalSieve && editorJson !== SieveUI._loadedJson &&
             !confirm(_("SIEVE_CONFLICT") || "Sieve was updated in another window. Overwrite it with the editor content?")) {

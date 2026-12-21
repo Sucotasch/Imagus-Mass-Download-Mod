@@ -1469,9 +1469,15 @@
             } else if (d.cmd === 'mdFetchPage') {
                 // The worker's bare fetch was challenged (see the helper): fetch
                 // the same URL here, with this page's cookies, and hand the body
-                // back for the SAME rule to parse.
+                // back for the SAME rule to parse. Over the user-script port
+                // there is no sendResponse argument, so answer by a correlated
+                // runtime message instead.
                 mdFetchPageFromPage(d).then(function (r) {
-                    try { sendResponse(r); } catch (e) { /* the asker is gone */ }
+                    if (typeof sendResponse === "function") {
+                        try { sendResponse(r); } catch (e) { /* the asker is gone */ }
+                    } else if (d.reqId != null) {
+                        Port.send({ cmd: 'mdFetchPageResult', reqId: d.reqId, result: r });
+                    }
                 });
                 return true;
             }

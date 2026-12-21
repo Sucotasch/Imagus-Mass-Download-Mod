@@ -3764,7 +3764,7 @@
                             PVI.stack[src] = [svg.naturalWidth, svg.naturalHeight];
                             PVI.IMG.src = src;
                             PVI.assign_src();
-                        } else PVI.show("Rload");
+                        } else PVI.show("R_load");
                         svg = null;
                     }
                 }, 100);
@@ -5386,30 +5386,29 @@
 
         preload: function (e) {
             if (PVI.preloading) {
-                if (!e || e.type !== "DOMNodeInserted") {
-                    if (e === false) {
-                        delete PVI.preloading;
-                        doc.body.removeEventListener("DOMNodeInserted", PVI.preload, true);
+                if (e === false) {
+                    delete PVI.preloading;
+                    if (PVI.timers.preload) {
+                        clearTimeout(PVI.timers.preload);
+                        delete PVI.timers.preload;
                     }
-                    return;
+                    if (PVI._preloadObserver) {
+                        PVI._preloadObserver.disconnect();
+                        PVI._preloadObserver = null;
+                    }
                 }
-            } else {
-                e = null;
-                PVI.preloading = [];
-                doc.body.addEventListener("DOMNodeInserted", PVI.preload, true);
-            }
-            var nodes = (e && e.target) || doc.body;
-            if (
-                !nodes ||
-                nodes.IMGS_ ||
-                nodes.nodeType !== 1 ||
-                !(nodes = nodes.querySelectorAll('img[src], :not(img)[style*="background-image"], a[href]')) ||
-                !nodes.length
-            )
                 return;
-            nodes = [].slice.call(nodes);
-            PVI.preloading = PVI.preloading ? PVI.preloading.concat(nodes) : PVI.preloading;
-            nodes = function () {
+            }
+            if (e) return;
+            PVI.preloading = [];
+            var selector = 'img[src], :not(img)[style*="background-image"], a[href]';
+            var collect = function (root, out) {
+                if (!root || root.IMGS_ || root.nodeType !== 1) return;
+                if (root.matches && root.matches(selector)) out.push(root);
+                var found = root.querySelectorAll(selector);
+                if (found) for (var i = 0; i < found.length; ++i) out.push(found[i]);
+            };
+            var nodes = function () {
                 var node, src;
                 var process_amount = 50;
                 var onImgError = function () {
@@ -5447,10 +5446,33 @@
                 if (PVI.preloading.length) PVI.timers.preload = setTimeout(nodes, 300);
                 else delete PVI.timers.preload;
             };
-            if (PVI.timers.preload) {
-                clearTimeout(PVI.timers.preload);
-                PVI.timers.preload = setTimeout(nodes, 300);
-            } else nodes();
+            var queue = function (added) {
+                if (!PVI.preloading || !added.length) return;
+                PVI.preloading = PVI.preloading.concat(added);
+                if (PVI.timers.preload) {
+                    clearTimeout(PVI.timers.preload);
+                    PVI.timers.preload = setTimeout(nodes, 300);
+                } else nodes();
+            };
+            if (typeof win.MutationObserver === "function") {
+                PVI._preloadObserver = new win.MutationObserver(function (records) {
+                    if (!PVI.preloading) return;
+                    var added = [];
+                    for (var i = 0; i < records.length; ++i) {
+                        var record = records[i];
+                        if (!record || record.type !== "childList" || !record.addedNodes) continue;
+                        for (var j = 0; j < record.addedNodes.length; ++j) {
+                            collect(record.addedNodes[j], added);
+                        }
+                    }
+                    queue(added);
+                });
+                var root = doc.body || doc.documentElement;
+                if (root) PVI._preloadObserver.observe(root, { childList: true, subtree: true });
+            }
+            var initial = [];
+            collect(doc.body, initial);
+            queue(initial);
         },
         toggle: function (disable) {
             if (PVI.state || disable === true) PVI.init(null, true);
@@ -5677,14 +5699,14 @@
                 if (d.m === false) {
                     PVI.m_over({ relatedTarget: trg });
                     trg.IMGS_c = true;
-                    delete trg.IMGS_c_resolved;
+                    if (PVI.downloadAllActive) trg.IMGS_c_resolved = null;
+                    else delete trg.IMGS_c_resolved;
                 } else PVI.show("R_res");
-            } else if (trg.nodeType === 1) {
-                // A background answer that found nothing still has to leave
-                // a definitive marker: the mass-download walk reads its
-                // element's state and cannot tell "answered: nothing" from
-                // "no answer" without it, so it burned the full
-                // da.resolutionTimeout on every such item.
+            } else if (trg) {
+                // A background/synthetic answer that found nothing still has to
+                // leave a definitive marker: the mass walk and Gallery Save read
+                // the element's state and cannot tell "answered: nothing" from
+                // "no answer" without it.
                 trg.IMGS_c_resolved = null;
             }
         },
@@ -5828,7 +5850,7 @@
                             runAsyncRule(rule.res);
                             return;
                         }
-                        if (!PVI.TRG) return 1;
+                        if (!trg) return 1;
                         PVI.node = trg;
                         PVI.res_chain_trg = trg;
                         d.m = rule.res.call(PVI, d.params);
@@ -6008,9 +6030,15 @@
             } else if (d.cmd === 'mdFetchPage') {
                 // The worker's bare fetch was challenged (see the helper): fetch
                 // the same URL here, with this page's cookies, and hand the body
-                // back for the SAME rule to parse.
+                // back for the SAME rule to parse. Over the user-script port
+                // there is no sendResponse argument, so answer by a correlated
+                // runtime message instead.
                 mdFetchPageFromPage(d).then(function (r) {
-                    try { sendResponse(r); } catch (e) { /* the asker is gone */ }
+                    if (typeof sendResponse === "function") {
+                        try { sendResponse(r); } catch (e) { /* the asker is gone */ }
+                    } else if (d.reqId != null) {
+                        Port.send({ cmd: 'mdFetchPageResult', reqId: d.reqId, result: r });
+                    }
                 });
                 return true;
             }
@@ -6033,6 +6061,7 @@
 
         init: function (e, deinit) {
             if (deinit) {
+                if (PVI.preloading) PVI.preload(false);
                 PVI.reset();
                 PVI.setState(0, true);
                 if (PVI.ROOT) {

@@ -857,26 +857,43 @@
         return 0;                                 // pending / scanning / downloading
     }
 
+    const mdRenderedRows = new Map();
+    let mdEmptyRendered = false;
     function renderTable() {
         const items = Object.values(downloadItems);
 
         if (items.length === 0) {
-            progressBody.innerHTML = `
+            mdRenderedRows.clear();
+            if (!mdEmptyRendered) {
+                progressBody.innerHTML = `
         <tr>
           <td colspan="6" class="empty-state">
             No downloads in progress. Start a download to see progress here.
           </td>
         </tr>
       `;
+                mdEmptyRendered = true;
+            }
             return;
         }
+        mdEmptyRendered = false;
 
         // Grouped by mdRowRank (2026-09-21), newest first inside each group.
         // Chronological-only order was the reason a burst of end-of-run failures
         // could hide every completed row.
         items.sort((a, b) => mdRowRank(a) - mdRowRank(b) || b.timestamp - a.timestamp);
 
-        progressBody.innerHTML = items.map(item => `
+        const keep = new Set();
+        for (let i = 0; i < items.length; ++i) {
+            const item = items[i];
+            const id = String(item.id);
+            keep.add(id);
+            const sig = JSON.stringify([item.id, item.fileName, item.url, item.fileType,
+                item.fileSize, item.status, item.error, item.progress, item.superseded]);
+            let entry = mdRenderedRows.get(id);
+            if (!entry || entry.sig !== sig) {
+                const holder = document.createElement("tbody");
+                holder.innerHTML = `
       <tr data-id="${escapeHtml(item.id)}">
         <td>
           <button type="button" class="thumbnail" data-id="${escapeHtml(item.id)}" title="Preview" aria-label="Preview ${escapeHtml(item.fileName)}">${getThumbnail(item)}</button>
@@ -901,7 +918,21 @@
           ${(item.status === 'failed' || item.status === 'canceled' || item.superseded) ? `<button class="retry-btn" data-id="${escapeHtml(item.id)}">Retry</button>` : ''}
         </td>
       </tr>
-    `).join('');
+    `;
+                entry = { sig: sig, row: holder.firstElementChild };
+                mdRenderedRows.set(id, entry);
+            }
+            const at = progressBody.children[i];
+            if (at !== entry.row) progressBody.insertBefore(entry.row, at || null);
+        }
+        for (const [id, entry] of Array.from(mdRenderedRows)) {
+            if (keep.has(id)) continue;
+            if (entry.row.parentNode === progressBody) progressBody.removeChild(entry.row);
+            mdRenderedRows.delete(id);
+        }
+        while (progressBody.children.length > items.length) {
+            progressBody.removeChild(progressBody.lastElementChild);
+        }
     }
 
     // Type icon only: the full-size image is decoded ONLY in the modal below.

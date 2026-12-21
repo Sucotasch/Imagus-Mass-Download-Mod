@@ -87,14 +87,25 @@ var MD_DNR_MEDIA_HOSTS = {
     'i-og.pximg.net': 'https://www.pixiv.net/'
 };
 
-// In-memory "rule is live" marks. Reset by every SW restart; never a
-// correctness gate — mdDnrEnsureRule overwrites the same rule id
-// idempotently, so a stale-miss here costs one redundant (harmless)
-// updateSessionRules call, nothing else.
+// In-memory state: host -> Referer value currently installed in its DNR rule.
+// Reset by every SW restart; never a correctness gate — mdDnrApplyRule
+// overwrites the same rule id idempotently, so a stale-miss here costs one
+// redundant (harmless) updateSessionRules call, nothing else.
 // BT-08: null-prototype — keyed by host, and '__proto__' is a valid host
-// that a plain {} silently fails to store (mdDnrActive['__proto__'] reads
-// Object.prototype => "rule already active" for a rule that was never added).
+// that a plain {} silently fails to store.
 var mdDnrActive = Object.create(null);
+var mdDnrHostSync = Object.create(null);
+
+function mdDnrRuleReferer(rule) {
+    if (!rule || !rule.action || !Array.isArray(rule.action.requestHeaders)) return "";
+    for (var i = 0; i < rule.action.requestHeaders.length; ++i) {
+        var h = rule.action.requestHeaders[i];
+        if (h && typeof h.header === "string" && h.header.toLowerCase() === "referer") {
+            return typeof h.value === "string" ? h.value : "";
+        }
+    }
+    return "";
+}
 
 function mdDnrHostConfig(host) {
     if (typeof host !== 'string') return null;
@@ -192,31 +203,47 @@ function mdDnrInstallFailed(host, e) {
 // caller), which used to escape mdDnrEnsureForTask → the filter task's
 // catch → a terminal "Filter error" row for every pixiv item (the whole
 // album lost in the filter phase).
-function mdDnrEnsureRule(url, referer) {
-    var req = mdDnrRequestFor(url, referer);
-    if (!req) return Promise.resolve(false);
-    if (mdDnrActive[req.host]) return Promise.resolve(true);
+function mdDnrApplyRule(host, referer) {
+    if (mdDnrActive[host] === referer) return Promise.resolve(true);
     if (!chrome.declarativeNetRequest || !chrome.declarativeNetRequest.updateSessionRules) {
         return Promise.resolve(false);
     }
-    var rule = mdDnrBuildRule(req.host, req.referer);
+    var rule = mdDnrBuildRule(host, referer);
     var pending;
     try {
         pending = chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [rule.id], addRules: [rule] });
     } catch (e) {
-        return mdDnrInstallFailed(req.host, e);
+        return mdDnrInstallFailed(host, e);
     }
     if (!pending || typeof pending.then !== 'function') return Promise.resolve(false);
     return pending
         .then(function () {
-            mdDnrActive[req.host] = true;
-            console.info(chrome.runtime.getManifest().name + ': DNR referer rule active for ' + req.host
-                + ' (Referer: ' + req.referer + ')');
+            mdDnrActive[host] = referer;
+            console.info(chrome.runtime.getManifest().name + ': DNR referer rule active for ' + host
+                + ' (Referer: ' + referer + ')');
             return true;
         })
         .catch(function (e) {
-            return mdDnrInstallFailed(req.host, e);
+            return mdDnrInstallFailed(host, e);
         });
+}
+
+function mdDnrEnsureRule(url, referer) {
+    var req = mdDnrRequestFor(url, referer);
+    if (!req) return Promise.resolve(false);
+    if (mdDnrActive[req.host] === req.referer) return Promise.resolve(true);
+    if (!chrome.declarativeNetRequest || !chrome.declarativeNetRequest.updateSessionRules) {
+        return Promise.resolve(false);
+    }
+    var host = req.host, want = req.referer;
+    var prev = mdDnrHostSync[host] || Promise.resolve();
+    var run = prev.then(function () {
+        return mdDnrApplyRule(host, want);
+    }, function () {
+        return mdDnrApplyRule(host, want);
+    });
+    mdDnrHostSync[host] = run.catch(function () {});
+    return run;
 }
 
 // "Is the rule actually LIVE for this URL?" — {host, referer} when the
@@ -230,7 +257,7 @@ function mdDnrEnsureRule(url, referer) {
 function mdDnrRuleActiveFor(url, referer) {
     var req = mdDnrRequestFor(url, referer);
     if (!req) return null;
-    return mdDnrActive[req.host] === true ? req : null;
+    return mdDnrActive[req.host] === req.referer ? req : null;
 }
 
 // Hook: ensure the rule before any privileged fetch/download of a
@@ -250,10 +277,11 @@ function mdDnrEnsureForTask(task) {
 function mdDnrRearm() {
     if (!chrome.declarativeNetRequest || !chrome.declarativeNetRequest.getSessionRules) return;
     chrome.declarativeNetRequest.getSessionRules().then(function (rules) {
-        var live = {};
-        (rules || []).forEach(function (r) { live[r.id] = true; });
+        var live = Object.create(null);
+        (rules || []).forEach(function (r) { if (r && r.id != null) live[r.id] = r; });
         Object.keys(MD_DNR_MEDIA_HOSTS).forEach(function (host) {
-            mdDnrActive[host] = !!live[mdRuleIdForHost(host)];
+            var rule = live[mdRuleIdForHost(host)];
+            mdDnrActive[host] = rule ? (mdDnrRuleReferer(rule) || false) : false;
         });
     }).catch(function () {});
 }
