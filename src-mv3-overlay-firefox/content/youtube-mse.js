@@ -436,6 +436,62 @@
         outTrak.edts = edts;
     }
 
+    // Short batches keep fragments seekable and small. Video batches start at
+    // a sync sample (target ~1 s, capped at 8 s); audio uses ~1 s batches.
+    function videoBatchEnd(samples, start) {
+        let t = start, dur = 0;
+        while (t < samples.length) {
+            dur += samples[t].duration / samples[t].timescale;
+            t++;
+            if (t >= samples.length) break;
+            if (dur >= 1 && samples[t].is_sync) break;
+            if (dur >= 8) break;
+        }
+        return t;
+    }
+    function audioBatchEnd(samples, start) {
+        let t = start, dur = 0;
+        while (t < samples.length) {
+            dur += samples[t].duration / samples[t].timescale;
+            t++;
+            if (dur >= 1) break;
+        }
+        return t;
+    }
+    function makeFragment(out, MP4Box, trackId, srcSamples, start, end) {
+        const trak = out.getTrackById(trackId);
+        if (trak.first_dts === undefined) trak.first_dts = srcSamples[start].dts;
+        const batch = [];
+        const payload = [];
+        let payloadSize = 0;
+        for (let i = start; i < end; i++) {
+            const s = srcSamples[i];
+            const data = s.data;
+            if (!data) throw new Error("missing remux sample data");
+            batch.push({
+                track_id: trackId, timescale: s.timescale, duration: s.duration,
+                cts: s.cts, dts: s.dts, is_sync: s.is_sync, size: data.byteLength
+            });
+            payload.push(data);
+            payloadSize += data.byteLength;
+        }
+        const moof = out.createMoof(batch);
+        moof.computeSize();
+        moof.trafs[0].truns[0].data_offset = moof.size + 8;
+        const mds = new MP4Box.DataStream();
+        mds.isofile = out;
+        moof.write(mds);
+        const moofBytes = new Uint8Array(mds.buffer, 0, mds.getPosition());
+        const mdatHeader = new Uint8Array(8);
+        new DataView(mdatHeader.buffer).setUint32(0, payloadSize + 8);
+        mdatHeader.set([0x6d, 0x64, 0x61, 0x74], 4); // "mdat"
+        // The Blob copies each payload once; drop our views so extracted input
+        // buffers can be collected while later fragments are built.
+        const frag = new Blob([moofBytes, mdatHeader, ...payload], { type: "video/mp4" });
+        for (let i = start; i < end; i++) srcSamples[i].data = null;
+        return frag;
+    }
+
     function muxWithMp4Box(MP4Box, v, a) {
         const out = MP4Box.createFile();
         out.init({ brands: ["isom", "iso6", "avc1", "mp41"], timescale: 1000, duration: 0 });
@@ -462,24 +518,24 @@
         // this the muxed file has a constant A/V offset vs the source.
         copyEditList(out, MP4Box, vTrackId, v.trak, v.info.timescale);
         copyEditList(out, MP4Box, aTrackId, a.trak, a.info.timescale);
+        // ftyp+moov are complete before any fragments are appended.
+        const hs = out.getBuffer();
+        const parts = [new Uint8Array(hs.buffer, 0, hs.byteLength)];
         let vi = 0, ai = 0;
         while (vi < v.samples.length || ai < a.samples.length) {
             const vt = vi < v.samples.length ? v.samples[vi].dts / v.samples[vi].timescale : Infinity;
             const at = ai < a.samples.length ? a.samples[ai].dts / a.samples[ai].timescale : Infinity;
             if (vt <= at) {
-                const s = v.samples[vi++];
-                out.addSample(vTrackId, s.data, { sample_description_index: 1, duration: s.duration, cts: s.cts, dts: s.dts, is_sync: s.is_sync });
-                try { s.data = null; } catch (_) { }
+                const end = videoBatchEnd(v.samples, vi);
+                parts.push(makeFragment(out, MP4Box, vTrackId, v.samples, vi, end));
+                vi = end;
             } else {
-                const s = a.samples[ai++];
-                out.addSample(aTrackId, s.data, { sample_description_index: 1, duration: s.duration, cts: s.cts, dts: s.dts, is_sync: s.is_sync });
-                try { s.data = null; } catch (_) { }
+                const end = audioBatchEnd(a.samples, ai);
+                parts.push(makeFragment(out, MP4Box, aTrackId, a.samples, ai, end));
+                ai = end;
             }
         }
-        const ds = out.getBuffer();
-        const raw = ds.buffer;
-        const bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
-        return new Blob([bytes], { type: "video/mp4" });
+        return new Blob(parts, { type: "video/mp4" });
     }
 
     async function fetchFullTrack(info, signal, onBytes) {
@@ -523,12 +579,14 @@
         const aborter = hooksObj.signal ? null : new AbortController();
         const signal = hooksObj.signal || (aborter && aborter.signal);
         try {
-            const vAb = await fetchFullTrack(downloadInfo, signal, (n, total) => hooksObj.onProgress?.({ phase: "video", received: n, total }));
+            let vAb = await fetchFullTrack(downloadInfo, signal, (n, total) => hooksObj.onProgress?.({ phase: "video", received: n, total }));
             hooksObj.onProgress?.({ phase: "extract-video" });
             const v = await extractTrack(MP4Box, vAb, "video");
-            const aAb = await fetchFullTrack(audioInfo, signal, (n, total) => hooksObj.onProgress?.({ phase: "audio", received: n, total }));
+            vAb = null;
+            let aAb = await fetchFullTrack(audioInfo, signal, (n, total) => hooksObj.onProgress?.({ phase: "audio", received: n, total }));
             hooksObj.onProgress?.({ phase: "extract-audio" });
             const a = await extractTrack(MP4Box, aAb, "audio");
+            aAb = null;
             hooksObj.onProgress?.({ phase: "mux" });
             const blob = muxWithMp4Box(MP4Box, v, a);
             hooksObj.onProgress?.({ phase: "done", size: blob.size });
