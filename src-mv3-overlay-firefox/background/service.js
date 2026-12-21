@@ -774,12 +774,12 @@ function mdYtDnrReady() {
                 const c = rule.condition || {};
                 const tabId = Array.isArray(c.tabIds) && c.tabIds.length === 1 ? c.tabIds[0] : null;
                 const origin = rule.action?.responseHeaders?.find?.((h) => String(h.header || "").toLowerCase() === "access-control-allow-origin")?.value || "";
-                if (tabId == null || !origin || (liveTabs && !liveTabs.has(tabId)) || mdYtMseSlots.has(rule.id - MD_YT_MSE_RULE_BASE)) {
+                if (tabId == null || origin !== "*" || (liveTabs && !liveTabs.has(tabId)) || mdYtMseSlots.has(rule.id - MD_YT_MSE_RULE_BASE)) {
                     stale.push(rule.id);
                     continue;
                 }
                 mdYtMseSlots.add(rule.id - MD_YT_MSE_RULE_BASE);
-                mdYtMseRules.set(tabId, { slot: rule.id - MD_YT_MSE_RULE_BASE, ruleId: rule.id, origin: origin });
+                mdYtMseRules.set(tabId, { slot: rule.id - MD_YT_MSE_RULE_BASE, ruleId: rule.id });
             }
             if (stale.length) await mdYtDnrRemove(stale);
         })().catch(function () { });
@@ -905,9 +905,7 @@ async function mdYtMseDnrMessage(msg, sender, sendResponse) {
     let entry = mdYtMseRules.get(tabId);
     let slot, ruleId;
     if (entry) {
-        slot = entry.slot;
-        ruleId = entry.ruleId;
-        if (entry.origin === origin) return reply({ ok: true });
+        return reply({ ok: true });
     } else {
         for (let i = 0; i < MD_YT_MSE_RULE_SLOTS; i++) {
             if (!mdYtMseSlots.has(i)) { slot = i; break; }
@@ -920,7 +918,9 @@ async function mdYtMseDnrMessage(msg, sender, sendResponse) {
         action: {
             type: "modifyHeaders",
             responseHeaders: [
-                { header: "Access-Control-Allow-Origin", operation: "set", value: origin }
+                // Wildcard covers the Origin: null sent on cross-origin googlevideo
+                // redirects (cms_redirect); requests are uncredentialed.
+                { header: "Access-Control-Allow-Origin", operation: "set", value: "*" }
             ]
         },
         condition: {
@@ -932,7 +932,7 @@ async function mdYtMseDnrMessage(msg, sender, sendResponse) {
     try {
         await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [ruleId], addRules: [rule] });
         mdYtMseSlots.add(slot);
-        mdYtMseRules.set(tabId, { slot: slot, ruleId: ruleId, origin: origin });
+        mdYtMseRules.set(tabId, { slot: slot, ruleId: ruleId });
         reply({ ok: true });
     } catch (e) {
         reply({ ok: false, error: (e && e.message) || String(e) });

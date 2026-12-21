@@ -2714,6 +2714,15 @@ local preview screenshot shows 720p video playing with controls and no JS
 errors; upstream non-YT probe 9/9; all 23 product gates + md-unit-smoke pass.
 Not live-verified: Firefox Save (BiDi cannot drive Ctrl+S/closed-shadow
 toolbar); long 1080p Save memory; batching fragments/per-sample moofs.
+**2026-12-22 system-browser fix:** actual installed Edge 159 reproduced
+`YouTube MSE fallback: Failed to fetch`; googlevideo `302 cms_redirect` to a
+second mirror sends `Origin: null`, while the tab DNR rule set ACAO to page
+origin -> CORS AllowOriginMismatch. Fix: wildcard ACAO `*` for uncredentialed
+googlevideo requests and drop stale origin-valued rules (both trees
+background/service.js). Verified live in system Edge local + YouTube watch
+page: 206 ACAO `*`, MSE blob plays unmuted with decoded audio/video bytes, no
+fallback. Unit smoke locks wildcard rule. Releases remain reverted; no release
+made for this fix yet.
 Releases **v2026.12.22.1** and **v2026.12.22.2** were deleted (unrequested,
 and owner reported the build does not work in the system browser); tags
 deleted and version reverted to **v2026.12.21.1**. Do not re-release until

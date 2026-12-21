@@ -5373,6 +5373,24 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
 }
 console.log('md-unit-smoke: YouTube own rule migration preserves user overrides');
 
+// --- DNR wildcard: googlevideo redirects send Origin: null -----------------
+// System Chrome/Edge fetched a cms_redirect from rr5-... to rr2-... ; the
+// follow-up request had Origin: null while the rule set ACAO to the page origin,
+// causing CORS AllowOriginMismatch and "YouTube MSE fallback: Failed to fetch".
+// The tab-scoped rule must use "*" (requests are uncredentialed).
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const svc = readNorm(tree, 'background/service.js');
+    const m = cutFnBalanced(svc, 'mdYtMseDnrMessage');
+    assert.ok(/header: "Access-Control-Allow-Origin", operation: "set", value: "\*"/.test(m),
+        `YT-DNR: ${tree} - googlevideo CORS rule must allow wildcard for redirect Origin: null`);
+    assert.ok(!/header: "Access-Control-Allow-Origin", operation: "set", value: origin/.test(m),
+        `YT-DNR: ${tree} - no page-origin-only ACAO (fails on redirect)`);
+    const boot = cutFnBalanced(svc, 'mdYtDnrReady');
+    assert.ok(/origin !== "\*"/.test(boot),
+        `YT-DNR: ${tree} - stale origin-specific session rules are dropped on adoption`);
+}
+console.log('md-unit-smoke: YouTube MSE DNR rule uses wildcard ACAO for redirected requests');
+
 // --- Own YouTube rule audio selection: never silence when preferred language is absent ---
 {
     const ruleSrc = readFileSync(join(repoRoot, 'src-mv3-overlay/data/youtube-rule.js'), 'utf8');
