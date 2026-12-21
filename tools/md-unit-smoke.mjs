@@ -13,6 +13,7 @@ import assert from 'assert';
 import { existsSync, readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import vm from 'node:vm';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const src = readFileSync(
@@ -491,13 +492,14 @@ return { mdDnrRequestFor: mdDnrRequestFor, mdRuleIdForHost: mdRuleIdForHost, hos
         const ffManifest = JSON.parse(readFileSync(
             join(repoRoot, 'src-mv3-overlay-firefox/manifest.json'), 'utf8'));
         const ffBg = ffManifest.background?.scripts || [];
-        assert.ok(ffBg.length === 6, 'FF Fix 1: background.scripts lists 6 files');
+        assert.ok(ffBg.length === 7, 'FF Fix 1: background.scripts lists 7 files');
         assert.equal(ffBg[0], 'lib/acorn.min.js', 'FF Fix 1: acorn loads first for async transform');
         assert.equal(ffBg[1], 'background/async_transform.js', 'FF Fix 1: async transform loads before service.js');
-        assert.equal(ffBg[2], 'mass-download/service-init.js', 'FF Fix 1: init module first of mass modules');
-        assert.equal(ffBg[3], 'mass-download/service-core.js', 'FF Fix 1: core module second');
-        assert.equal(ffBg[4], 'mass-download/md-dnr.js', 'FF Fix 1: dnr module third');
-        assert.equal(ffBg[5], 'background/service.js', 'FF Fix 1: service.js runs after the modules');
+        assert.equal(ffBg[2], 'data/youtube-rule.js', 'FF Fix 1: The own YouTube rule data loads before service.js');
+        assert.equal(ffBg[3], 'mass-download/service-init.js', 'FF Fix 1: init module first of mass modules');
+        assert.equal(ffBg[4], 'mass-download/service-core.js', 'FF Fix 1: core module second');
+        assert.equal(ffBg[5], 'mass-download/md-dnr.js', 'FF Fix 1: dnr module third');
+        assert.equal(ffBg[6], 'background/service.js', 'FF Fix 1: service.js runs after the modules');
         const ffServiceSrc = readFileSync(
             join(repoRoot, 'src-mv3-overlay-firefox/background/service.js'), 'utf8');
         assert.ok(!/^\s*importScripts\s*\(/m.test(ffServiceSrc),
@@ -5335,33 +5337,128 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
 }
 console.log('md-unit-smoke: generic albums read inline JSON when the DOM has no media');
 
-// --- YouTube rollback: existing profiles drop the generated _YOUTUBE override ---
-// Reverting the workaround code must also clean stored sieves; otherwise the
-// old generated _YOUTUBE survives and keeps the remote YOUTUBE rule disabled.
+// --- YouTube own MSE rule: migrate generated overrides, preserve user overrides ---
 for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
     const svc = readNorm(tree, 'background/service.js');
-    const fnText = cutFnBalanced(svc, 'mdRestoreYoutubeSieve');
-    const restore = new Function(`${fnText}\nreturn mdRestoreYoutubeSieve;`)();
+    const fnIs = cutFnBalanced(svc, 'mdIsGeneratedYoutubeRule');
+    const fnEnsure = cutFnBalanced(svc, 'mdEnsureYoutubeRule');
+    const ruleSrc = readNorm(tree, 'data/youtube-rule.js');
+    const rule = new Function(ruleSrc + '\nreturn MD_YT_MSE_RULE;')();
+    const ensure = new Function('MD_YT_MSE_RULE', `${fnIs}\n${fnEnsure}\nreturn mdEnsureYoutubeRule;`)(rule);
     const marker = "YouTube's made MP4 video with audio difficult to access";
     const broken = {
         OTHER: { link: 'other' },
         YOUTUBE: { link: '^youtube', res: `:\n// ${marker}`, off: 1 },
         _YOUTUBE: { link: '^youtube', res: ":\nconst pickAudioTrack = () => ''; adaptiveFormats" },
     };
-    const out = restore(broken);
-    assert.ok(out && !('_YOUTUBE' in out) && out.YOUTUBE.off === undefined
-        && out.YOUTUBE.res === broken.YOUTUBE.res && out.OTHER.link === 'other',
-        `YT-ROLLBACK: ${tree} — generated _YOUTUBE is removed and remote YOUTUBE is re-enabled`);
-    assert.strictEqual(broken.YOUTUBE.off, 1,
-        `YT-ROLLBACK: ${tree} — input sieve is not mutated`);
-    assert.strictEqual(restore({ YOUTUBE: { link: '^youtube', res: marker, off: 1 }, _YOUTUBE: { link: '^youtube', res: ':\n// user custom' } }), null,
-        `YT-ROLLBACK: ${tree} — a user's own _YOUTUBE override is kept`);
-    assert.ok(/const restoredSieve = mdRestoreYoutubeSieve\(changes\.sieve\)/.test(svc)
-        && /const restoredSieve = mdRestoreYoutubeSieve\(storedSieve\)/.test(svc)
-        && /const restoredSieve = mdRestoreYoutubeSieve\(newSieve\)/.test(svc),
-        `YT-ROLLBACK: ${tree} — cleanup runs for saved/updated, stored boot and updateSieve`);
+    const out = ensure(broken);
+    assert.ok(out && Object.keys(out)[0] === '_YOUTUBE'
+        && out._YOUTUBE.res.includes('IMAGUS_YT_MSE_RULE_V1') && out !== broken
+        && out.YOUTUBE.off === undefined && out.YOUTUBE.res === broken.YOUTUBE.res
+        && out.OTHER.link === 'other' && broken._YOUTUBE.res.includes('pickAudioTrack'),
+        `YT-RULE: ${tree} - old generated _YOUTUBE is replaced by the shipped rule first, remote YOUTUBE re-enabled`);
+    const custom = { OTHER: { link: 'other' }, YOUTUBE: { link: '^youtube', res: marker, off: 1 }, _YOUTUBE: { link: '^youtube', res: ':\n// user custom' } };
+    assert.strictEqual(ensure(custom), null, `YT-RULE: ${tree} - a user's own _YOUTUBE override is kept`);
+    const already = { _YOUTUBE: JSON.parse(JSON.stringify(rule)), OTHER: { link: 'other' } };
+    assert.strictEqual(ensure(already), null, `YT-RULE: ${tree} - an already installed up-to-date rule is a no-op`);
+    const moved = { OTHER: { link: 'other' }, _YOUTUBE: JSON.parse(JSON.stringify(rule)) };
+    const movedOut = ensure(moved);
+    assert.ok(movedOut && Object.keys(movedOut)[0] === '_YOUTUBE', `YT-RULE: ${tree} - shipped rule is moved first before remote rules`);
+    assert.ok(/const restoredSieve = mdEnsureYoutubeRule\(changes\.sieve\)/.test(svc)
+        && /const restoredSieve = mdEnsureYoutubeRule\(storedSieve\)/.test(svc)
+        && /const restoredSieve = mdEnsureYoutubeRule\(newSieve\)/.test(svc),
+        `YT-RULE: ${tree} - ensure runs for saved/updated, stored boot and updateSieve`);
+    assert.ok(/importScripts\([^)]*data\/youtube-rule\.js/.test(readFileSync(join(repoRoot, 'src-mv3-overlay/background/service.js'), 'utf8'))
+        || tree === 'src-mv3-overlay-firefox', `YT-RULE: ${tree} - shipped rule is loaded in the background`);
 }
-console.log('md-unit-smoke: YouTube rollback cleans stored sieve overrides');
+console.log('md-unit-smoke: YouTube own rule migration preserves user overrides');
+
+// --- Own YouTube rule audio selection: never silence when preferred language is absent ---
+{
+    const ruleSrc = readFileSync(join(repoRoot, 'src-mv3-overlay/data/youtube-rule.js'), 'utf8');
+    const base = { url: 'https://rr1.googlevideo.com/videoplayback?x=1', initRange: { start: '0', end: '99' }, indexRange: { start: '100', end: '199' }, contentLength: '1000', approxDurationMs: '10000' };
+    const aFmt = (itag, track, extra = {}) => ({ ...base, itag, mimeType: 'audio/mp4; codecs="mp4a.40.2"', bitrate: 130000, audioTrack: track, ...extra });
+    const vFmt = (itag, h, w = Math.round(h * 16 / 9)) => ({ ...base, itag, mimeType: 'video/mp4; codecs="avc1.4D401F"', width: w, height: h, bitrate: 2500000, audioTrack: null });
+    const tr = (id, name, def = false, auto = false) => ({ id, displayName: name, audioIsDefault: def, isAutoDubbed: auto });
+    const player = (ad) => ({ playabilityStatus: { status: 'OK' }, videoDetails: { title: 'T', thumbnail: { thumbnails: [{ url: 'https://i.ytimg.com/t.jpg' }] } }, streamingData: { adaptiveFormats: ad } });
+    const ctx = vm.createContext({ navigator: { languages: ['en-US'] }, MediaSource: undefined, btoa, atob, console });
+    vm.runInContext(ruleSrc, ctx);
+    const runRule = async (pl, langs) => {
+        vm.runInContext(`navigator.languages = ${JSON.stringify(langs)};`, ctx);
+        const res = await ctx.mdYtMseRuleBody.call({ mdYtPlayer: async () => ({ ok: true, player: pl }) }, ['x', 'dQw4w9WgXcQ']);
+        if (!res) return { res };
+        const m = /data="([^"]+)"/.exec(res[1][1]);
+        const meta = JSON.parse(Buffer.from(m[1], 'base64').toString('utf8'));
+        return { res, meta };
+    };
+    const multi = player([
+        aFmt(140, tr('ar.3', 'Arabic')), aFmt(140, tr('ru.3', 'Russian')), aFmt(140, tr('en.4', 'English original', true)),
+        vFmt(298, 720), vFmt(299, 1080), vFmt(136, 720)
+    ]);
+    const ru = await runRule(multi, ['ru-RU', 'ru']);
+    assert.equal(ru.meta.audio.audioTrack.id, 'ru.3', 'YT-RULE: Russian browser preference picks human Russian track');
+    assert.equal(ru.meta.previewVideo.height, 720, 'YT-RULE: preview selects 720p');
+    assert.equal(ru.meta.downloadVideo.height, 1080, 'YT-RULE: save carries separate 1080p target');
+    assert.equal(ru.meta.canSave, true, 'YT-RULE: 720p+ AVC + AAC allows save');
+    const en = await runRule(multi, ['en-US', 'en']);
+    assert.equal(en.meta.audio.audioTrack.id, 'en.4', 'YT-RULE: English preference picks English original');
+    const de = await runRule(multi, ['de-DE', 'de']);
+    assert.equal(de.meta.audio.audioTrack.id, 'en.4', 'YT-RULE: missing preferred language falls to default original, never silence');
+
+    const autoDub = player([
+        aFmt(140, tr('en-US.10', 'English (US)', false, true)), aFmt(140, tr('es-US.10', 'Spanish (US)', false, true)),
+        aFmt(140, tr('ru.4', 'Russian original', true)), vFmt(298, 720)
+    ]);
+    const autoEn = await runRule(autoDub, ['en-US', 'en']);
+    assert.equal(autoEn.meta.audio.audioTrack.id, 'ru.4', 'YT-RULE: auto-dub is skipped in favour of original/default');
+    assert.equal(autoEn.meta.downloadVideo, null, 'YT-RULE: 720p download target collapses to preview');
+    assert.equal(autoEn.meta.canSave, true, 'YT-RULE: 720p AVC + AAC is a valid save target');
+
+    const noEnglish = player([
+        aFmt(140, tr('es-US.10', 'Spanish (US)', false, true)), aFmt(140, tr('ru.4', 'Russian original', true)), vFmt(136, 720)
+    ]);
+    const noEn = await runRule(noEnglish, ['en-US', 'en']);
+    assert.equal(noEn.meta.audio.audioTrack.id, 'ru.4', 'YT-RULE: no English track -> Russian original, never silent');
+
+    const noTrack = player([aFmt(140, null), vFmt(136, 720)]);
+    const nt = await runRule(noTrack, ['en-US', 'en']);
+    assert.equal(nt.meta.audio.itag, 140, 'YT-RULE: single no-track audio is selected');
+    assert.equal((await runRule(player([vFmt(136, 720)]), ['en-US'])).res, '', 'YT-RULE: no audio -> no MSE result');
+
+    const lowOnly = player([aFmt(140, tr('ru.4', 'Russian original', true)), vFmt(135, 480)]);
+    const low = await runRule(lowOnly, ['ru-RU']);
+    assert.equal(low.meta.canSave, false, 'YT-RULE: <720p is preview-only and cannot save');
+    assert.ok(/720p/.test(low.meta.saveReason), 'YT-RULE: low-res save reason is explicit');
+}
+console.log('md-unit-smoke: YouTube audio selection fallback and save quality contract hold');
+
+// --- MP4 sidx parser used by the MSE preview controller ---
+{
+    const helperSrc = readFileSync(join(repoRoot, 'src-mv3-overlay/content/youtube-mse.js'), 'utf8');
+    const hctx = vm.createContext({ console, setTimeout, clearTimeout, AbortController, fetch: () => {} });
+    vm.runInContext(helperSrc, hctx);
+    const api = hctx.__ImagusYtMse;
+    assert.ok(api && typeof api.parseSidx === 'function' && typeof api.createMseController === 'function' && typeof api.remuxYoutube === 'function',
+        'YT-MSE: helper exposes parseSidx/createMseController/remuxYoutube');
+    const buf = new Uint8Array(64);
+    const dv = new DataView(buf.buffer);
+    const wr32 = (o, v) => dv.setUint32(o, v >>> 0);
+    wr32(0, 48); buf.set(Buffer.from('sidx'), 4);
+    buf[8] = 0; // version
+    wr32(12, 1); // reference_ID
+    wr32(16, 1000); // timescale
+    wr32(20, 0); // earliest_presentation_time
+    wr32(24, 0); // first_offset
+    dv.setUint16(28, 0); dv.setUint16(30, 2);
+    wr32(32, 100); wr32(36, 2000); wr32(40, 0); // ref1: 0..2s, 100 bytes
+    wr32(44, 50); wr32(48, 3000); wr32(52, 0); // ref2: 2..5s, 50 bytes
+    const refs = api.parseSidx(buf, { indexRange: { start: '0', end: '999' } });
+    assert.strictEqual(refs.length, 2, 'YT-MSE: sidx parses both references');
+    assert.deepStrictEqual([refs[0].start, refs[0].end, refs[0].bs, refs[0].be], [0, 2, 1000, 1099], 'YT-MSE: first sidx reference bounds');
+    assert.deepStrictEqual([refs[1].start, refs[1].end, refs[1].bs, refs[1].be], [2, 5, 1100, 1149], 'YT-MSE: second sidx reference bounds');
+    assert.throws(() => api.parseSidx(new Uint8Array(8), { indexRange: { start: '0', end: '9' } }), /sidx/, 'YT-MSE: missing sidx throws');
+}
+console.log('md-unit-smoke: YouTube MSE parser helper contract holds');
 
 // --- Walk pacing: answers that only push or skip must not idle the walk ------
 // Why: the owner saw "Scanning ... 400/705" race for a few seconds and then

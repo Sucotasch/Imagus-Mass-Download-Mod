@@ -2297,7 +2297,7 @@ guard and title conditions. Chrome lab:
 - `a2-probe.mjs` and `a1-scan-probe.mjs` still pass (non-blocking async
   resolve, canceled hover, mass scan start/stop).
 
-## 2026-12-18 — A4: defaults, options, locales and docs
+## 2026-12-18 - A4: defaults, options, locales and docs
 
 - `defaults.json` (both trees): only the actually used new key `hz.asyncRules`
   (`true`, upstream default) was added; our `LDRdelay` / `LDRbgOpacity` /
@@ -2680,3 +2680,38 @@ Recorded in `Docs/YOUTUBE_SOUND_RESEARCH_2026-12-21.md`; probes/logs:
   213.089524. Chrome+Firefox playback/seek 120 s pass after fix. Product muxer
   must copy edit lists for both tracks, preserve timescales/CTS/DTS/B-frames
   and start alignment, and test audio-edit-list/long-video variants.
+
+## 2026-12-22 - YouTube MSE preview + 720p/1080p-with-sound remux Save
+
+Implemented in both trees (`src-mv3-overlay` + `src-mv3-overlay-firefox`,
+content/styles byte-identical; only 3 canonical FF delta files differ):
+- `data/youtube-rule.js`: own async `_YOUTUBE` rule (explicit
+  `/*IMAGUS_ASYNC*/` marker; VISIONOS adaptive selection; H.264/AAC MP4;
+  preview <=720p; save target 720p/1080p; language fallback chain; skip
+  auto-dubs unless only option; base64 descriptor marker).
+- `content/youtube-mse.js`: MSE controller (two SourceBuffers, sidx/range
+  fetch, 30s prefetch, seek/abort, eviction behind/far-ahead, DNR holds) and
+  mp4box remux (edit-list copy, interleaved output).
+- `vendor/mp4box.all.js` (382,939 B) + `vendor/LICENSE-mp4box.txt`.
+- `content/content.js`: lazy helper/mp4box load via injectJs; PVI methods
+  mdYtPlayer/ytDnr*/openYoutubeMse/startYoutubeMse/stopYoutubeMse/
+  ytMseFallback/saveYoutubeMse; marker parser; set/getSrc/download/reset
+  wiring; async marker compiles regardless of hz.asyncRules (FF profile had
+  false, caught live); mass-scan skips raw YouTube MSE album item via
+  `_mdSkipYoutubeMseAlbumItem`.
+- background service.js (both) + FF manifest: `mdEnsureYoutubeRule` (own rule
+  first, migrate old generated, preserve user `_YOUTUBE`); `ytPlayer` proxy
+  with SW-only tabIds:[-1] Origin/Referer DNR + visitorData retry/cache;
+  `ytMseDnr` tab-scoped googlevideo CORS rule slots 9510..9541, boot adoption,
+  tab close/update cleanup, onInstalled reset. Added tests in
+  tools/md-unit-smoke.mjs (migration, rule selection, sidx parser).
+Live: Chrome rule/proxy 200 OK adaptive 16; preview hover->video plays
+(rs4, unmuted, audio/video bytes); 213s seek 150s/back 30s; rotate/fz; local
+non-YouTube + strict CSP preview and DNR cleanup; Save short 1080p test ->
+10.77MB h264 1080p + aac stereo 23.78s, download complete; jNQ 240p preview
+plays, Save shows 720p+ unavailable, no file; Firefox 157 granted profile
+local preview screenshot shows 720p video playing with controls and no JS
+errors; upstream non-YT probe 9/9; all 23 product gates + md-unit-smoke pass.
+Not live-verified: Firefox Save (BiDi cannot drive Ctrl+S/closed-shadow
+toolbar); long 1080p Save memory; batching fragments/per-sample moofs.
+Product code changed; not yet version-bumped/released.

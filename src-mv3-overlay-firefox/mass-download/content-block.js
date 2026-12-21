@@ -1263,6 +1263,17 @@
             // watching mid-scan — the very "banner is frozen" complaint.
             String(walk || '')].join('|');
     };
+    var _mdSkipYoutubeMseAlbumItem = function (aItem, heldAlbumId, el) {
+        if (!Array.isArray(aItem) || typeof aItem[1] !== "string" ||
+            !aItem[1].includes('<imagus-extension type="videojs-ytmse"')) return false;
+        // Mass scan must not save the raw video-only adaptive URL. The YouTube
+        // MSE item is saved explicitly (720p+ with sound) via the single Save /
+        // remux path; report it skipped here.
+        const rawU = Array.isArray(aItem[0]) ? aItem[0][0] : aItem[0];
+        PVI._mdLogEvent("youtube_mse_skip", "album=" + heldAlbumId + " url=" + String(rawU || "").slice(0, 120));
+        Port.send({ cmd: "reportSkippedItem", url: String(rawU || el.href || "youtube"), reason: "YouTube: use Save (720p+ with sound)" });
+        return true;
+    };
     // <<< MASS-DOWNLOAD-HELPERS
 
 
@@ -2604,6 +2615,7 @@
                         const albumEnd = Math.min(albumList.length, 1 + albumPlan.count);
                         for (let ai = 1; ai < albumEnd; ai++) {
                             const aItem = albumList[ai];
+                            if (_mdSkipYoutubeMseAlbumItem(aItem, heldAlbumId, el)) continue;
                             let aUrl = Array.isArray(aItem) ? aItem[0] : aItem;
                             let aCands = null;
                             if (Array.isArray(aUrl)) {

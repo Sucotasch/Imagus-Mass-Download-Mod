@@ -96,6 +96,18 @@
         }
     }
 
+    // Small request/response helper over the same content->background transport
+    // used by Port.send (works in Chrome and Firefox user-script worlds).
+    function mdPortRequest(message) {
+        return new Promise(function (resolve) {
+            try {
+                Port.send(message, function (response) { resolve(response); });
+            } catch (e) {
+                resolve({ error: (e && e.message) || String(e) });
+            }
+        });
+    }
+
     async function transformToAsync(code) {
         const m = /\bXMLHttpRequest\b[\s\S]+\.open\(.+,.+,/.exec(code);
         if (!cfg.hz.asyncRules || !m) return code;
@@ -166,6 +178,37 @@
     async function injectJs(file) {
         const code = await chrome.runtime.sendMessage({ cmd: "get_file", file });
         Function(code)();
+    }
+
+    // Lazy local helpers for YouTube MSE preview / mp4box remux. Both are
+    // extension-owned files loaded in this isolated world, never remote code.
+    var mdYtMseHelperLoad = null;
+    var mdMp4BoxLoad = null;
+    function mdLoadYoutubeMse() {
+        if (globalThis.__ImagusYtMse) return Promise.resolve(globalThis.__ImagusYtMse);
+        if (!mdYtMseHelperLoad) {
+            mdYtMseHelperLoad = injectJs("content/youtube-mse.js").then(function () {
+                if (!globalThis.__ImagusYtMse) throw new Error("YouTube MSE helper did not load");
+                return globalThis.__ImagusYtMse;
+            }).catch(function (e) {
+                mdYtMseHelperLoad = null;
+                throw e;
+            });
+        }
+        return mdYtMseHelperLoad;
+    }
+    function mdLoadMp4Box() {
+        if (globalThis.MP4Box && typeof globalThis.MP4Box.createFile === "function") return Promise.resolve(globalThis.MP4Box);
+        if (!mdMp4BoxLoad) {
+            mdMp4BoxLoad = injectJs("vendor/mp4box.all.js").then(function () {
+                if (!globalThis.MP4Box || typeof globalThis.MP4Box.createFile !== "function") throw new Error("mp4box did not load");
+                return globalThis.MP4Box;
+            }).catch(function (e) {
+                mdMp4BoxLoad = null;
+                throw e;
+            });
+        }
+        return mdMp4BoxLoad;
     }
 
     function transitionOnce() {
@@ -1391,6 +1434,17 @@
             // watching mid-scan — the very "banner is frozen" complaint.
             String(walk || '')].join('|');
     };
+    var _mdSkipYoutubeMseAlbumItem = function (aItem, heldAlbumId, el) {
+        if (!Array.isArray(aItem) || typeof aItem[1] !== "string" ||
+            !aItem[1].includes('<imagus-extension type="videojs-ytmse"')) return false;
+        // Mass scan must not save the raw video-only adaptive URL. The YouTube
+        // MSE item is saved explicitly (720p+ with sound) via the single Save /
+        // remux path; report it skipped here.
+        const rawU = Array.isArray(aItem[0]) ? aItem[0][0] : aItem[0];
+        PVI._mdLogEvent("youtube_mse_skip", "album=" + heldAlbumId + " url=" + String(rawU || "").slice(0, 120));
+        Port.send({ cmd: "reportSkippedItem", url: String(rawU || el.href || "youtube"), reason: "YouTube: use Save (720p+ with sound)" });
+        return true;
+    };
     // <<< MASS-DOWNLOAD-HELPERS
 
     // Mirrors the picture; a video mirrors inside its player, so the controls stay readable.
@@ -1540,6 +1594,9 @@
     }
 
     var getSrc = function () {
+        if (PVI.TRG?.IMGS_YT_MSE?.previewVideo && PVI.CNT === PVI.VIDEOJS) {
+            return PVI.TRG.IMGS_YT_MSE.previewVideo.url;
+        }
         let src = PVI.EXTENSION?.IFRAME?.src || (PVI.isVideo() ? PVI.PLAYER?.src() : PVI.CNT.src);
         return src;
     }
@@ -1935,6 +1992,10 @@
 
     async function download(msg) {
         if (!msg) PVI.showMsg(_("DOWNLOAD_START"));
+        if (!msg?.url && !msg?.alterDownload && PVI.TRG?.IMGS_YT_MSE && PVI.CNT === PVI.VIDEOJS) {
+            PVI.saveYoutubeMse();
+            return;
+        }
         let src = msg?.url || getSrc();
 
         if (PVI.galleryState === 2) {
@@ -2063,6 +2124,188 @@
             R_js: "rgb(200, 200, 200)",
             pile_fg: "#000",
             pile_bg: "rgb(255, 255, 0)",
+        },
+
+// >>> YOUTUBE-MSE-PROPERTIES
+        _ytMse: null,
+        _ytMseMeta: null,
+        _ytSaving: false,
+        _ytDnrHolds: new Set(),
+        _ytDnrChain: Promise.resolve(),
+
+        // Ask the background to fetch VISIONOS /player JSON (the background
+        // owns the SW-only DNR Origin/Referer rule; content-script XHR is
+        // blocked by CORS on non-YouTube pages).
+        mdYtPlayer: function (videoId) {
+            if (typeof videoId !== "string" || !/^[0-9A-Za-z_-]{11}$/.test(videoId)) {
+                return Promise.resolve({ ok: false, error: "Invalid video id" });
+            }
+            return mdPortRequest({ cmd: "ytPlayer", videoId: videoId }).then(function (resp) {
+                return resp || { ok: false, error: "No response from background" };
+            });
+        },
+
+        // Ref-counted tab-scoped DNR holds for googlevideo range fetches.
+        ytDnrUpdate: function (holdKey, enabled) {
+            if (enabled) this._ytDnrHolds.add(holdKey);
+            else this._ytDnrHolds.delete(holdKey);
+            const want = this._ytDnrHolds.size > 0;
+            const origin = (typeof location !== "undefined" && location.origin) || "";
+            const p = this._ytDnrChain.catch(function () { }).then(function () {
+                return mdPortRequest({ cmd: "ytMseDnr", enabled: want, origin: origin });
+            }).then(function (resp) {
+                const ok = resp && !resp.error && resp.ok !== false;
+                if (want && !ok) throw new Error((resp && (resp.error || resp.message)) || "YouTube DNR rule unavailable");
+                return resp || { ok: true };
+            });
+            this._ytDnrChain = p.catch(function () { });
+            return p;
+        },
+        ytDnrArm: function (holdKey) {
+            const self = this;
+            return this.ytDnrUpdate(holdKey, true).catch(function (e) {
+                self._ytDnrHolds.delete(holdKey);
+                try { self.ytDnrUpdate(holdKey, false).catch(function () { }); } catch (_) { }
+                throw e;
+            });
+        },
+        ytDnrRelease: function (holdKey) {
+            return this.ytDnrUpdate(holdKey, false).catch(function () { });
+        },
+
+        openYoutubeMse: function (meta) {
+            if (!meta || !meta.previewVideo || !meta.audio) return;
+            PVI.stopYoutubeMse();
+            if (PVI.TRG) delete PVI.TRG._ytMsePreviewFailed;
+            PVI.show("load");
+            PVI.openVideojs(meta.previewVideo.url + "#mp4", meta);
+        },
+        startYoutubeMse: async function (meta) {
+            let helper;
+            try {
+                helper = await mdLoadYoutubeMse();
+            } catch (e) { PVI.ytMseFallback(meta, e); return; }
+            if (!PVI.PLAYER || !PVI.VID) { PVI.ytMseFallback(meta, new Error("Video player unavailable")); return; }
+            let controller;
+            controller = helper.createMseController({
+                video: PVI.VID,
+                player: PVI.PLAYER,
+                meta: meta,
+                armDnr: function () { return PVI.ytDnrArm("preview"); },
+                releaseDnr: function () { PVI.ytDnrRelease("preview"); },
+                autoplay: cfg.hz.autoplay !== false,
+                onSoundBlocked: function () {
+                    if (PVI._ytMse === controller) PVI.showMsg("Autoplay muted by browser - click the mute button or press M to enable sound");
+                },
+                onSoundUnblocked: function () {
+                    if (PVI._ytMse === controller) PVI.showMsg("Sound on");
+                },
+                onError: function (err) {
+                    if (PVI._ytMse === controller) PVI.ytMseFallback(meta, err);
+                }
+            });
+            PVI._ytMse = controller;
+            PVI._ytMseMeta = meta;
+            await controller.start();
+        },
+        stopYoutubeMse: function () {
+            const c = PVI._ytMse;
+            PVI._ytMse = null;
+            PVI._ytMseMeta = null;
+            if (c) { try { c.dispose(); } catch (_) { } }
+        },
+        ytMseFallback: function (meta, err) {
+            const trg = PVI.TRG;
+            if (!trg || trg.IMGS_YT_MSE !== meta || trg._ytMsePreviewFailed) return;
+            trg._ytMsePreviewFailed = true;
+            const c = PVI._ytMse;
+            PVI._ytMse = null;
+            PVI._ytMseMeta = null;
+            if (c) { try { c.dispose(); } catch (_) { } }
+            console.warn((cfg.app?.name || "Imagus") + ": YouTube MSE fallback: " + ((err && err.message) || err));
+            PVI.showMsg("YouTube MSE unavailable - using direct video fallback");
+            // Explicit direct fallback inside the YouTube path only; Save still
+            // sees the descriptor on the target and can remux.
+            PVI.openVideojs(meta.previewVideo.url + "#mp4");
+        },
+        saveYoutubeMse: async function () {
+            if (PVI._ytSaving) { PVI.showMsg("YouTube save already in progress"); return; }
+            const meta = PVI.TRG?.IMGS_YT_MSE;
+            if (!meta) return;
+            if (!meta.canSave) {
+                PVI.showMsg("Save unavailable: " + (meta.saveReason || "720p+ video with sound is unavailable"));
+                return;
+            }
+            PVI._ytSaving = true;
+            let hold = false;
+            let lastProgressAt = 0;
+            try {
+                PVI.showMsg("YouTube save: preparing 720p+ with sound...");
+                const helper = await mdLoadYoutubeMse();
+                const MP4Box = await mdLoadMp4Box();
+                await PVI.ytDnrArm("save");
+                hold = true;
+                const blob = await helper.remuxYoutube(meta, MP4Box, {
+                    onProgress: function (p) {
+                        if (!p) return;
+                        if (p.phase === "video" || p.phase === "audio") {
+                            const now = Date.now();
+                            if (now - lastProgressAt < 500) return;
+                            lastProgressAt = now;
+                            const pct = p.total ? Math.min(99, Math.round(p.received / p.total * 100)) : "";
+                            PVI.showMsg("YouTube save: fetching " + p.phase + (pct !== "" ? " " + pct + "%" : "") + "...");
+                        } else if (p.phase === "extract-video" || p.phase === "extract-audio") {
+                            PVI.showMsg("YouTube save: preparing " + p.phase.replace("extract-", "") + "...");
+                        } else if (p.phase === "mux") {
+                            PVI.showMsg("YouTube save: muxing video + audio...");
+                        } else if (p.phase === "done") {
+                            PVI.showMsg("YouTube save: starting browser download...");
+                        }
+                    }
+                });
+                const title = String(meta.title || PVI.TRG?.IMGS_caption || "YouTube video")
+                    .replace(/[\\/:*?"<>|]+/g, "_").replace(/\s+/g, " ").trim().slice(0, 120) || "YouTube video";
+                const msg = {
+                    cmd: "download",
+                    url: meta.previewVideo.url,
+                    filename: title + ".mp4",
+                    ext: "mp4",
+                    pageDomain: mdTopDomain(location.href),
+                    linkDomain: mdTopDomain(location.href),
+                    fileDomain: "googlevideo.com"
+                };
+                let contentObjectUrl = null;
+                if (platform === "firefox") {
+                    msg.blob = blob;
+                } else {
+                    contentObjectUrl = URL.createObjectURL(blob);
+                    msg.objectUrl = contentObjectUrl;
+                }
+                const height = Number(meta.downloadVideo?.height || meta.previewVideo?.height) || 720;
+                PVI.showMsg("YouTube " + height + "p with sound: saving " + (blob.size / 1048576).toFixed(1) + " MB...");
+                try {
+                    Port.send(msg, function (resp) {
+                        if (!resp) {
+                            PVI.showMsg(_("DOWNLOAD_FAILED"));
+                            if (contentObjectUrl) { try { URL.revokeObjectURL(contentObjectUrl); } catch (_) { } }
+                        } else if (resp.error) {
+                            PVI.showMsg(_("DOWNLOAD_FAILED") + ": " + resp.error);
+                            if (contentObjectUrl) { try { URL.revokeObjectURL(contentObjectUrl); } catch (_) { } }
+                        } else if (resp.cmd === "download_done") {
+                            PVI.showMsg(_("DOWNLOAD_DONE"));
+                        }
+                    });
+                } catch (e) {
+                    if (contentObjectUrl) { try { URL.revokeObjectURL(contentObjectUrl); } catch (_) { } }
+                    throw e;
+                }
+            } catch (e) {
+                console.warn((cfg.app?.name || "Imagus") + ": YouTube save failed: " + ((e && e.message) || e));
+                PVI.showMsg("YouTube save failed: " + ((e && e.message) || e));
+            } finally {
+                if (hold) { try { await PVI.ytDnrRelease("save"); } catch (_) { } }
+                PVI._ytSaving = false;
+            }
         },
 
 // >>> MASS-DOWNLOAD-PROPERTIES
@@ -2371,12 +2614,16 @@
             }, 2000);
         },
 
-        openVideojs: async function(src) {
+        openVideojs: async function(src, ytMseMeta) {
             // if called multiple times while Videojs still loading then only the newest `src` will be opened
             PVI.onVideojsReady = () => {
                 PVI.onVideojsReady = null;
                 PVI.CNT = PVI.VIDEOJS;
                 PVI.VIDEOJS.IMGS_src = src;
+                if (ytMseMeta) {
+                    PVI.startYoutubeMse(ytMseMeta);
+                    return;
+                }
                 PVI.PLAYER.src({
                     src: src.split('#')[0],
                     type: /(#mp4|\.(f4v|mka|mp4)($|\?))/i.test(src) ? 'video/mp4' :
@@ -2773,6 +3020,8 @@
             delete node.IMGS_HD_stack;
             delete node.IMGS_fallback_zoom;
             delete node.IMGS_ext;
+            delete node.IMGS_YT_MSE;
+            delete node._ytMsePreviewFailed;
             if (!keepAlbum) {
                 delete node.IMGS_album;
                 delete node.IMGS_album_src;
@@ -3658,6 +3907,13 @@
 
             PVI.gallery(1);
             PVI.resetNode(PVI.TRG, true);
+            if (album[idx]?._ytm) {
+                PVI.TRG.IMGS_YT_MSE = album[idx]._ytm;
+                delete PVI.TRG._ytMsePreviewFailed;
+            } else {
+                delete PVI.TRG.IMGS_YT_MSE;
+                delete PVI.TRG._ytMsePreviewFailed;
+            }
             PVI.CAP.style.display = "none";
             PVI.CAP_TIME.style.display = "none";
             PVI.CAP.firstChild.textContent = idx + " / " + (album.length - 1);
@@ -3673,7 +3929,22 @@
         },
 
         parseExtensionItem(item) {
-            if (typeof item?.[1] !== "string") return;
+            if (!Array.isArray(item) || typeof item?.[1] !== "string") return;
+            if (item._ytm) return item;
+            // YouTube MSE marker: metadata rides in the caption of the media
+            // album item; the visible caption is the text after the marker.
+            const ym = /<imagus-extension type="videojs-ytmse" data="([^"]+)"><\/imagus-extension>/i.exec(item[1]);
+            if (ym) {
+                let meta = null;
+                try { meta = JSON.parse(decodeURIComponent(escape(atob(ym[1])))); }
+                catch (_) { try { meta = JSON.parse(atob(ym[1])); } catch (_) { } }
+                if (meta && meta.kind === "youtube-mse-v1" && meta.previewVideo && meta.audio) {
+                    const out = [item[0], item[1].replace(ym[0], ""), item[2]];
+                    if (item[3] !== undefined) out[3] = item[3];
+                    out._ytm = meta;
+                    return out;
+                }
+            }
             const m = /<imagus-extension type="videojs" url="(.+)">.*<\/imagus-extension>(.*)/i.exec(item[1]);
             if (m) return [m[1], m[2], item[2]];
         },
@@ -3734,11 +4005,16 @@
                 PVI.checkContentRediness(src);
                 return;
             }
+            if (PVI.TRG.IMGS_YT_MSE && !PVI.TRG._ytMsePreviewFailed) {
+                PVI.openYoutubeMse(PVI.TRG.IMGS_YT_MSE);
+                return;
+            }
             if (isVideoUrl(src)) {
                 PVI.show("load");
                 PVI.openVideojs(src);
                 return;
             }
+            if (PVI._ytMse) PVI.stopYoutubeMse();
             PVI.PLAYER?.pause();
             PVI.onVideojsReady = null;
             if (PVI.CNT !== PVI.IMG) {
@@ -4067,6 +4343,7 @@
             PVI.DIV.classList.remove("video1", "video2", "album");
             if (PVI.CNT === PVI.IMG) PVI.CNT.removeAttribute("src");
             PVI.TBAR.style.display = "";
+            PVI.stopYoutubeMse();
             PVI.PLAYER?.pause();
             if (PVI.VIDEOJS) PVI.VIDEOJS.IMGS_src = undefined;
             if (PVI.anim.left || PVI.anim.top) PVI.DIV.style.left = PVI.DIV.style.top = "auto";
@@ -5823,7 +6100,8 @@
                                     reqRes.length,
                                     reqRes.includes("EH-NEXTPAGE") ? "hardened" : "no-marker");
                             }
-                            var needsAsync = cfg.hz.asyncRules && /\bXMLHttpRequest\b[\s\S]+\.open\(.+,.+,/.test(reqRes);
+                            var explicitAsync = /^\/\*IMAGUS_ASYNC\*\//.test(reqRes);
+                            var needsAsync = explicitAsync || (cfg.hz.asyncRules && /\bXMLHttpRequest\b[\s\S]+\.open\(.+,.+,/.test(reqRes));
                             if (needsAsync) {
                                 (async function () {
                                     var asyncCode;
@@ -7313,6 +7591,7 @@
                         const albumEnd = Math.min(albumList.length, 1 + albumPlan.count);
                         for (let ai = 1; ai < albumEnd; ai++) {
                             const aItem = albumList[ai];
+                            if (_mdSkipYoutubeMseAlbumItem(aItem, heldAlbumId, el)) continue;
                             let aUrl = Array.isArray(aItem) ? aItem[0] : aItem;
                             let aCands = null;
                             if (Array.isArray(aUrl)) {

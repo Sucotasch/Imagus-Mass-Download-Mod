@@ -1,8 +1,10 @@
 # YouTube Sound via MSE — Lab Evidence and Implementation Plan
 
-**Date:** 2026-12-21
-**Branch:** `mv3-version` (product code unchanged at `68f4d4d`; only docs/probes added in this pass)
+**Date:** 2026-12-21 (research/plan), implementation 2026-12-22
+**Branch:** `mv3-version`
 **Goal:** YouTube videos in Imagus play with sound on Chrome and Firefox, using one `<video>` + MSE with separate YouTube adaptive video/audio streams, without breaking video on any other site.
+
+**Implementation status 2026-12-22:** Phases 1–5 implemented in both overlay trees (see §8 for files/results) and verified in the Chrome and Firefox labs; Firefox Save hotkey/remux lacks a live end-to-end run because the Firefox BiDi harness cannot trigger the browser-reserved Ctrl+S shortcut and cannot reach closed-shadow toolbar controls; Chrome Save and Firefox preview/background/DNR paths are live-verified. Product code changed for this feature; research docs/probes remain under `.unlazy/`.
 
 **Hard constraints carried from the owner:**
 1. Audio language selection must never produce silence because the preferred language is absent — fall through to default/original, then any usable audio (e.g. English absent, Russian present -> Russian).
@@ -166,7 +168,30 @@ Implement §6 in this order:
   - Chrome and Firefox playback/seek 120 s re-run on the edit-list-restored file: pass, no media errors.
 - **Product requirements from this finding:** copy edit lists for BOTH tracks (not hardcode video/512); preserve track timescales, CTS/DTS/composition offsets/B-frames and original start-time alignment; when batching fragments keep `tfdt = first sample dts - track.first_dts` and monotonic sequence numbers; test additional videos (audio edit list/priming, non-zero/negative start DTS, long 704 s) with the same full-packet source-vs-output PTS/DTS comparison before release. No runtime clock/live sync is involved in the remuxed file, so drift cannot accumulate if timestamps and edit lists are preserved; any mismatch is a constant offset/authoring bug and must be caught by these gates.
 
-## 7. Risks / open items (tracked)
+## 8. Implementation record (2026-12-22)
+
+**Files added/changed in both trees (`src-mv3-overlay`, `src-mv3-overlay-firefox`):**
+- `data/youtube-rule.js` — own async `_YOUTUBE` rule body (VISIONOS adaptive selection; H.264/AAC MP4; preview <=720p; download target 720p/1080p; language fallback chain; auto-dub skipped; base64 MSE descriptor marker; explicit async marker).
+- `content/youtube-mse.js` — MSE preview controller (`MediaSource` + two `SourceBuffer`s, sidx parser, range fetch, 30 s prefetch, seek/abort, buffer eviction both behind and far-ahead, DNR holds) and `remuxYoutube` (mp4box parse/extract, edit-list copy, interleaved output Blob).
+- `vendor/mp4box.all.js` (382,939 B local classic wrapper) + `vendor/LICENSE-mp4box.txt`.
+- `content/content.js` — lazy helper/mp4box loading via `injectJs`; `PVI.mdYtPlayer`/`ytDnr*`/`openYoutubeMse`/`startYoutubeMse`/`stopYoutubeMse`/`ytMseFallback`/`saveYoutubeMse`; album marker parser; `set` MSE branch; `getSrc`/`download` routing; reset cleanup; async marker support independent of `hz.asyncRules`; mass-scan album skip helper (`_mdSkipYoutubeMseAlbumItem`) so raw silent URLs are not sent to `downloadMass`.
+- `background/service.js` (both, keeping exactly the 3 canonical FF delta files) + FF manifest script list — own-rule ensure/migration (`mdEnsureYoutubeRule`, preserves user `_YOUTUBE`); `ytPlayer` proxy with SW-only (`tabIds:[-1]`) Origin/Referer DNR rule, visitorData retry, 5 min player cache; `ytMseDnr` tab-scoped googlevideo CORS rule (32-slot pool), boot adoption of live rules, tab close/update cleanup, onInstalled reset; cases `ytPlayer`/`ytMseDnr`.
+- `mass-download/content-block.js` regenerated in both trees; `tools/md-unit-smoke.mjs` updated/expanded with rule migration, audio selection/quality contract, and sidx parser tests.
+
+**Live verification (lab):**
+- Chrome: own rule first/installed and player proxy `ok` with 16 adaptive formats, cached second call 1 ms; `youtube-mse-rule-live.log`: lLWD/LXY/kBGq pick `ru.4` original, hUYP with `ru-RU` picks `ru.3`, dQw no-track 140, jNQ (240p only) `canSave:false`.
+- Chrome MSE preview on YouTube search (`me at the zoo`): album 1/2 thumbnail -> ArrowRight video item plays (`readyState:4`, blob URL, `muted:false`, audio/video decoded bytes > 0); seek 150 s and back 30 s on 213 s video works (`ct` 154/34, no error, buffer window ~36 s); rotate (`#imagus-videojs` dataset rotate 90) and full-zoom class work; non-YouTube localhost+strict CSP MSE preview works under tab-scoped DNR; DNR session rule removed after pointer leaves.
+- Chrome Save on 24 s 1080p+audio test (`cRouWtwX0f4`): remux to 10,770,203 B MP4, `ffprobe` h264 1920x1080 + aac stereo, duration 23.777 s; start_time 0 both; download complete toast; 240p-only `jNQXAC9IVRw` previews and Save shows "Save unavailable: 720p+ AVC MP4 with AAC audio is unavailable", no file created. Output filename request from lab was `Imagus/youtube.com/720p compared to 1080p side by side test.mp4` (CDP download behavior flattened to UUID).
+- Firefox 157 (granted lab profile): local page hover -> MSE video playing in screenshot (720p, caption `2 / 2`, controls, `[-0:20]`), no JS errors; background `ytPlayer` and MSE DNR work cross-origin in Firefox. Firefox Save not live-completed in this pass (BiDi cannot drive Ctrl+S/closed-shadow toolbar; see status note).
+- Non-YouTube baseline: `upstream-2026-12-21-probe.mjs` 9/9 PASS after the feature; all 23 product gates + `md-unit-smoke` PASS; `md-ff-delta` and `md-marker-check` PASS.
+
+**Remaining hardening noted:** full long/1080p Save memory profiling, batch fragments instead of per-sample moof (functionally valid, overhead modest at 24 s/10 MB), and Firefox Save live run after a UI-capable harness step. `mp4box` is vendored/pinned locally with BSD-3 license; no remote code.
+
+## 7. Implementation record (2026-12-22)
+
+Implemented in §8 below (both trees): own `_YOUTUBE` rule + background `ytPlayer` proxy/visitor cache + tab-scoped DNR arm/disarm, MSE preview controller with sidx/seek/buffer cap, mp4box-backed 720p/1080p-with-sound Save (edit lists preserved, no silent/<720p save), mass-scan raw-save skip, vendor license, async-rule marker support, unit smoke tests. Chrome live preview/seek/Save/low-res rejection/non-YouTube CSP/DNR cleanup and Firefox live MSE preview/background/DNR verified; Firefox Save needs a UI-capable harness step (BiDi cannot trigger Ctrl+S or closed-shadow toolbar). All 23 product gates + md-unit-smoke pass; see §8 for files/results.
+
+## 8. Risks / open items (tracked)
 - **YouTube client fragility:** VISIONOS may change/require PO tokens/login; own rule must fall back gracefully and be easy to update (versioned marker + tests). No dependence on base.js/parseunthrottle.
 - **Auto-dub policy:** recommended skip AI auto-dub in all tiers; ANDROID vs VISIONOS default-flag discrepancy supports this. Confirm owner preference if English auto-dub should win over Russian original on `LXYMa`/`kBGq` videos.
 - **MP4/HD coverage:** H.264/AAC adaptive MP4 is available on tested public videos; some videos may only expose VP9/AV1/WebM or HLS. First pass uses MP4/AAC; if unsupported fall back to existing single-URL. Optional later WebM/VP9 support only if tested.
