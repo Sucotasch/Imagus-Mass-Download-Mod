@@ -2555,3 +2555,35 @@ and progress row cache (unchanged row node preserved, changed row patched);
 `upstream-2026-12-21-probe.mjs` passed on rerun. Firefox 157.0.1 hover check on
 the granted profile still produced `html > .imagus` (pre-existing probe's
 screenshot step still needs `-remote-allow-system-access`).
+
+## 2026-12-21 - YouTube sound research (no product code changed)
+
+Recorded in `Docs/YOUTUBE_SOUND_RESEARCH_2026-12-21.md`; probes/logs:
+`.unlazy/youtube-sound-research{,2,3}.mjs` and `.log`. Key measured findings:
+- Current stored remote `YOUTUBE` rule has `adaptiveFormats` + warning, no
+  `pickAudioTrack`; `fL = vo.find(audio)` picks the FIRST audio track. On
+  multi-dub videos the first is often Arabic (`ar.3`) while default/original is
+  e.g. English (`en.4`) or Russian (`ru.4`) — audio language is wrong for those
+  videos. Single-audio videos have no track metadata.
+- Iframe embed still fails on lab: `Видео недоступно / Код ошибки 152-4`,
+  `readyState:0` (base/origin/widget/nocookie). Not a viable fallback here.
+- Triangle-Downloader's MSE/ffmpeg capture is download-only; useful idea is
+  native MSE playback with two SourceBuffers, not capture/ffmpeg.
+- Fresh MSE test on YouTube page works: video itag 160 (Video-only, mime
+  `video/mp4; codecs="avc1.4D400B"`, init 0..701, index 702..769) + audio itag
+  139 (`audio/mp4; codecs="mp4a.40.5"`) appended into ONE `<video>` via two
+  SourceBuffers played (`readyState:4`, duration 19.13, audioBytes 17240, no
+  error); chunk-streaming via two `fetch().body.getReader()` streams started
+  playing after first chunks (16KB/15KB, `currentTime 0.47`, `audioBytes 4871`).
+  Generic `video/mp4`/`audio/mp4` is rejected by MSE; exact codecs required and
+  current rule returns only URLs (no codec/init/index). Localhost page fetch of
+  googlevideo fails CORS; SW fetch returns 206; a DNR session response header
+  `Access-Control-Allow-Origin` rule made local fetch 206 (removed after test).
+  Seeking/long streams/unmuted autoplay not yet prototyped.
+- Hidden `<audio>` + video.js historical logs (`yt-long-probe-*.log`) show
+  `audioBytes > 0` but drift ~0.2–0.7s and autoplay NotAllowedError paths; prior
+  workaround was reverted. Recommendation: prototype MSE two-URL single-video
+  (metadata/init/index, range seek, scoped CORS/DNR, unmuted autoplay) before
+  product code; hidden-audio sync is smaller fallback only with dedicated
+  controller and track-language fix. Triangle/Triangle-Downloader details and
+  web references are in the research doc.
