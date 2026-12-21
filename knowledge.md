@@ -2629,4 +2629,14 @@ Recorded in `Docs/YOUTUBE_SOUND_RESEARCH_2026-12-21.md`; probes/logs:
   MSE `isTypeSupported` true for AVC/AAC/VP9/Opus and `addSourceBuffer` accepts
   all four; local navigation step failed so FF live DNR/hover still a gate.
   (5) non-YouTube baseline `upstream-2026-12-21-probe.mjs` 9/9 pass (local
-  `/clip.webm` video.js hover/mute/rotate/full-zoom). No product code changed.
+  `/clip.webm` video.js hover/mute/rotate/full-zoom). (6) `youtube-muxed-availability`:
+  VISIONOS `formats:[]` (no muxed); WEB exposes muxed `itag 18` 240p/360p
+  (direct URL or cipher depending on video); ANDROID sometimes direct itag 18.
+  `youtube-android-rule-probe`: ANDROID gives adaptive URLs + metadata but marks
+  `en-US.10` auto-dub default on `LXYMa45krME` while VISIONOS marks `ru.4`
+  original default -> skip auto-dubs in every tier. Download plan: keep media
+  item[0] as real `downloadUrl`, MSE descriptor only in extension/caption marker;
+  single Save reads `downloadUrl` (never MSE blob); mass download unchanged real
+  URL flow. Muxed if present else adaptive video-only (current HD behavior);
+  muxed-with-sound every time would need separate WEB/ANDROID lookup or muxer.
+  No product code changed.
