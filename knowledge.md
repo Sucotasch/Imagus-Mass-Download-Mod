@@ -2639,4 +2639,12 @@ Recorded in `Docs/YOUTUBE_SOUND_RESEARCH_2026-12-21.md`; probes/logs:
   single Save reads `downloadUrl` (never MSE blob); mass download unchanged real
   URL flow. Muxed if present else adaptive video-only (current HD behavior);
   muxed-with-sound every time would need separate WEB/ANDROID lookup or muxer.
-  No product code changed.
+  Custom muxing without third-party tools is possible in principle: two-track
+  fragmented-MP4 pure-JS remux (merge moov/trak + interleave moof/mdat, patch
+  track/seq/time/offset boxes) with H.264/AAC no re-encode; MSE/WebCodecs have no
+  muxer; MediaRecorder is real-time lossy WebM; File System Access API streams to
+  disk in Chrome but not Firefox (Blob memory). Treat as separate post-MSE phase.
+  Pre-Phase-1 gate discovered: from a non-YouTube page, content-script direct
+  fetch/XHR to youtubei/v1/player fails CORS (`youtube-cross-origin-player-fetch`),
+  and plain SW fetch returned HTML (`youtube-sw-player-fetch`); need background
+  fetch/headers/DNR path before rule implementation. No product code changed.
