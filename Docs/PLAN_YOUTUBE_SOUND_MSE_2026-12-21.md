@@ -4,7 +4,7 @@
 **Branch:** `mv3-version`
 **Goal:** YouTube videos in Imagus play with sound on Chrome and Firefox, using one `<video>` + MSE with separate YouTube adaptive video/audio streams, without breaking video on any other site.
 
-**Implementation status 2026-12-22:** Phases 1–5 implemented in both overlay trees (see §8 for files/results) and verified in the Chrome and Firefox labs; Firefox Save hotkey/remux lacks a live end-to-end run because the Firefox BiDi harness cannot trigger the browser-reserved Ctrl+S shortcut and cannot reach closed-shadow toolbar controls; Chrome Save and Firefox preview/background/DNR paths are live-verified. Product code changed for this feature; research docs/probes remain under `.unlazy/`.
+**Implementation status 2026-12-22:** Phases 1–5 implemented in both overlay trees, gates/live tests passed, and released as **v2026.12.22.1** (tag `v2026.12.22.1`, commit `6127208`; feature commit `adc989a`). See §8 for files/results. Firefox Save hotkey/remux lacks a live end-to-end run because the Firefox BiDi harness cannot trigger the browser-reserved Ctrl+S shortcut and cannot reach closed-shadow toolbar controls; Chrome Save and Firefox preview/background/DNR paths are live-verified.
 
 **Hard constraints carried from the owner:**
 1. Audio language selection must never produce silence because the preferred language is absent — fall through to default/original, then any usable audio (e.g. English absent, Russian present -> Russian).

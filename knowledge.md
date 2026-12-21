@@ -2714,4 +2714,5 @@ local preview screenshot shows 720p video playing with controls and no JS
 errors; upstream non-YT probe 9/9; all 23 product gates + md-unit-smoke pass.
 Not live-verified: Firefox Save (BiDi cannot drive Ctrl+S/closed-shadow
 toolbar); long 1080p Save memory; batching fragments/per-sample moofs.
-Product code changed; not yet version-bumped/released.
+Released as **v2026.12.22.1** (feature `adc989a`, release `6127208`, GitHub
+Release with Chrome/Firefox zips 62 files each; unit smoke + all gates green).
