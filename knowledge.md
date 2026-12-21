@@ -2647,7 +2647,24 @@ Recorded in `Docs/YOUTUBE_SOUND_RESEARCH_2026-12-21.md`; probes/logs:
   in-house ISO-BMFF remux. MSE/WebCodecs have no muxer; MediaRecorder is
   real-time lossy WebM; File System Access API streams to disk in Chrome but
   not Firefox (Blob memory). See plan §6 for download gates.
-  Pre-Phase-1 gate discovered: from a non-YouTube page, content-script direct
-  fetch/XHR to youtubei/v1/player fails CORS (`youtube-cross-origin-player-fetch`),
-  and plain SW fetch returned HTML (`youtube-sw-player-fetch`); need background
-  fetch/headers/DNR path before rule implementation. No product code changed.
+  Pre-Phase-1 gate RESOLVED path (2026-12-22): from non-YouTube page direct
+  content fetch to youtubei/v1/player fails CORS; plain SW fetch gets 403 HTML;
+  SW fetch with session DNR requestHeaders rule tabIds:[-1] + urlFilter
+  ||www.youtube.com/youtubei/v1/player + Origin/Referer=https://www.youtube.com/
+  returns 200 JSON. First call without visitor returns LOGIN_REQUIRED +
+  responseContext.visitorData; retry with X-Goog-Visitor-Id:visitorData returns
+  OK adaptive formats (16 on jNQ); cache visitor per session, cleanup rule.
+  Verify same in Firefox.
+- **mp4box preliminary check PASS** (2026-12-22; `.unlazy/mp4box-test/`):
+  mp4box@2.6.0 BSD-3-Clause, tarball 458KB / unpacked 2.5MB; classic wrapper
+  bundle 382,939 B; loads via Function(code)() in Chrome Imagus isolated world
+  under strict CSP (createFile/init/addTrack/addSample/getBuffer/save work).
+  Real dQw4w9WgXcQ 720p AVC (1280x720, 5326 samples, 26,455,880 B) + AAC
+  itag 140 (44.1k stereo, 9177 samples, 3,449,447 B) muxed to 31,363,850 B
+  fragmented MP4 in ~551ms Node, ~1.07s in isolated world (heap ~163 MB).
+  ffprobe: h264 1280x720 213.04s + aac 44100 stereo 213.0895s; ffmpeg -t 3
+  decodes clean; Chrome plays/seeks 120s with video+audio decoded bytes; FF157
+  plays/seeks 120s no error. Prototype uses one moof/mdat per sample (29,008
+  boxes, 1.7MB overhead) -> product should batch ~1s fragments and limit memory
+  for long 1080p; Firefox isolated-world bundle load still to verify. No
+  product code changed.
