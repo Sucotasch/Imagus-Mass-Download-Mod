@@ -148,3 +148,24 @@ Yes — if this path is pursued, a **local `_YOUTUBE` override derived from the 
 
 Caveats: this makes Imagus responsible for following YouTube/VISIONOS/PO-token changes; the rule must still be tested on multi-dub, age/login-gated, livestream, Shorts and non-YouTube links, and the earlier migration helper must be updated so it does not delete the new override. A custom rule does not eliminate the need for the MSE content player (metadata transport + playback + fallback still require content changes).
 
+## Hard constraints for implementation (raised 2026-12-22)
+
+### 1. Audio-language selection must never produce silence
+
+Choosing English by default is only acceptable if an English audio format actually exists. The selection must be a fallback chain over formats present in the response:
+
+1. Preferred browser languages (`navigator.languages`; match base code, e.g. `ru-RU` -> `ru`) against `audioTrack.id` / language / `displayName`; within a language prefer original/non-auto-dub, then default, then highest bitrate supported format.
+2. If no preferred language exists -> the track with `audioIsDefault: true` / original/default track.
+3. If still none -> **any available audio format** (prefer MSE-supported MP4/AAC, highest bitrate).
+4. If no usable audio format exists at all -> fall back to a muxed progressive stream if available, otherwise video-only with an explicit muted state in the UI.
+
+Never select "the English track" without verifying it is present; a missing `en` must fall through to available `ru` (or whichever track exists). Also verify that the selected track actually has a usable URL + supported MIME/codec, not just a track descriptor; if not, continue the chain. Add a lab case where the video has Russian + other dubs but no English, and a case where only one audio track exists.
+
+### 2. Non-YouTube video behavior must stay untouched
+
+- Rule work stays only in the local YouTube override (`_YOUTUBE`, derived from the adaptive rule) and matches only YouTube URLs. Do not edit shared sieve rules, generic media rules or shared videojs defaults.
+- The MSE path must be explicit opt-in triggered only by the YouTube rule's marker/payload (e.g. a dedicated token/object). Ordinary single-URL video (`#mp4`, `.webm`, HLS, etc.) on every site, including YouTube's own fallback item, must keep the existing `PVI.set` -> `openVideojs` path unchanged.
+- CORS/DNR for `googlevideo.com` must apply only during an active YouTube MSE popup, scoped to the initiating tab/origin where platform support allows, and always removed on popup close/error. If tab-scoped response-header rewrite is unavailable, use an extension-side fetch relay rather than a global CORS relaxation. Never expose `Access-Control-Allow-Origin` to unrelated origins.
+- MSE failure fallback applies only inside the YouTube path (muxed or video-only); it must never change how non-YouTube media loads.
+- Prove isolation before release: contract tests for non-YouTube direct video/audio and existing rules; real lab hover/play/seek/loop/full-zoom on at least one non-YouTube video page; both Chrome and Firefox; keep `src-mv3-overlay` and `src-mv3-overlay-firefox` synced with byte-identical content/styles.
+

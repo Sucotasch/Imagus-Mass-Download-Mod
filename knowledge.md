@@ -2599,3 +2599,10 @@ Recorded in `Docs/YOUTUBE_SOUND_RESEARCH_2026-12-21.md`; probes/logs:
   rule to choose correct audio track and expose codec/init/index metadata; keep
   user overrides and direct fallback; update migration so it preserves the new
   override.
+- Implementation constraints explicitly recorded (owner questions): audio
+  language pick must fall back navigator.languages match -> audioIsDefault/
+  original -> any available usable audio -> muxed/video-only, never silence
+  because chosen English is absent while Russian exists; and all changes must be
+  isolated to YouTube (`_YOUTUBE` marker + MSE-only branch, googlevideo-only
+  tab-scoped DNR/relay with cleanup), leaving every non-YouTube video path and
+  shared videojs/sieve rules unchanged, with regression tests/lab proof.
