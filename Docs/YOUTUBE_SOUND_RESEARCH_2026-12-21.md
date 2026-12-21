@@ -122,3 +122,29 @@ Implication: a mini MSE player can give native A/V sync without ffmpeg and witho
    - test unmuted autoplay, long video, seek/loop, full-zoom/rotate, album switching, and fallback to direct video-only when MSE fails.
 4. **Hidden-`<audio>` sync is the smaller fallback** if MSE metadata/seek/CORS work is too large: keep remote rule, split `[video-only, audio-only]` in content, add dedicated sync controller with the audited pitfalls above, and fix audio track selection (current remote rule picks first dub, often Arabic; must choose browser language/default/original or expose language choice). Do not repeat the old naive `timeupdate` sync.
 5. Reuse existing `.unlazy/yt-*.mjs` probes/logs and the new `youtube-sound-research*.mjs` scripts as baseline; no product code has been changed in this research pass.
+
+## Throwaway MSE prototype — 2026-12-21 (`.unlazy/youtube-mse-prototype.mjs`)
+
+Read-only prototype on the YouTube search page, video `dQw4w9WgXcQ` (213 s), picking `itag 136` 720p MP4 H.264 (26,455,880 B) + `itag 140` AAC (3,449,447 B). It parses the MP4 `sidx` boxes from `indexRange`, fetches only `initRange` and individual `sidx` byte ranges, and appends them into two `SourceBuffer`s of one `<video>`.
+
+Result (`youtube-mse-prototype.log`):
+
+- Video `sidx`: timescale 12800, 38 references, first segment `0..5.24 s` (675,354 B), last `209.04..213.04 s`. Audio `sidx`: timescale 44100, 22 references, first `0..9.98 s` (162,083 B).
+- After only init + first video/audio segment: `readyState: 4`, `1280×720`, `muted: true` fallback, `audioBytes: 24365`, no media error.
+- **Unmuted autoplay without user activation failed** with `NotAllowedError: play() failed because the user didn't interact with the document first` (page `userActivation.{isActive,hasBeenActive}=false`); muted fallback played. So mute/gesture UX must be handled.
+- **Distant seek worked from byte ranges only**: target 117 s; video segment `114.72..121.72 s` = 847,425 B, audio `109.83..119.81 s` = 161,708 B appended (no whole-file download). `seeked` fired, then `currentTime` advanced to `118.76`, `audioBytesBefore: 24365`, `audioBytesAfter: 62958`, `1280×720`, no error. Buffered ranges became `[[0,5.24],[114.72,119.81]]`.
+- `out.ok === true` for MIME support, initial play, seek, video dimensions, and audio decode growth.
+
+This removes the biggest unknowns for a mini-MSE player: exact codec strings are needed, but once provided the browser can stream/seek two adaptive URLs with native A/V sync and no full-file buffering. Remaining prototype gaps: selecting/encoding audio language track metadata, WebM/AV1 variants, longer/4K memory, DNR/tab-scoped CORS, and fallback UI when MSE/autoplay fails.
+
+## Own YouTube rule: recommendation
+
+Yes — if this path is pursued, a **local `_YOUTUBE` override derived from the existing remote adaptive rule** is the cleanest place to fix the two rule-level defects and carry MSE metadata:
+
+1. Select audio by `navigator.language`/default/original track and highest bitrate (do not take the first audio entry — it is Arabic/auto-dub on multi-dub videos).
+2. Select video (e.g. MP4/H.264 when available for MSE compatibility, respecting height/screen) and expose `mimeType`, `initRange`, `indexRange`, `contentLength`, `approxDurationMs` and audio-track metadata to content rather than only bare `#mp4` URLs.
+3. Prefer direct URL formats from the VISIONOS `adaptiveFormats` response; skip the broken legacy `parseunthrottle`/HLS/embed items where not needed (current remote rule logs `cannot parse unthrottle function` on every hover).
+4. Keep remote `YOUTUBE` disabled/migrated only for generated overrides (as previous `mdRestoreYoutubeSieve` did), preserve a user's own `_YOUTUBE`, and keep a direct video-only fallback if API/MSE fails.
+
+Caveats: this makes Imagus responsible for following YouTube/VISIONOS/PO-token changes; the rule must still be tested on multi-dub, age/login-gated, livestream, Shorts and non-YouTube links, and the earlier migration helper must be updated so it does not delete the new override. A custom rule does not eliminate the need for the MSE content player (metadata transport + playback + fallback still require content changes).
+

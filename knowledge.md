@@ -2587,3 +2587,15 @@ Recorded in `Docs/YOUTUBE_SOUND_RESEARCH_2026-12-21.md`; probes/logs:
   product code; hidden-audio sync is smaller fallback only with dedicated
   controller and track-language fix. Triangle/Triangle-Downloader details and
   web references are in the research doc.
+- **MSE prototype PASS** (`.unlazy/youtube-mse-prototype.mjs` /
+  `.log`): 720p MP4 `itag 136` + audio `itag 140`, parsed MP4 `sidx` from
+  `indexRange`; init + first segments played at `1280×720` with
+  `audioBytes:24365`; distant seek to 117 s used only video segment
+  847425 B + audio segment 161708 B, `seeked` fired, `currentTime` advanced to
+  118.76 with `audioBytesAfter:62958`, no error. Unmuted autoplay without user
+  activation failed `NotAllowedError`; muted fallback played. Remaining gaps:
+  audio language metadata transport, WebM/AV1, DNR tab scope, fallback UX.
+  Recommendation: custom local `_YOUTUBE` override derived from remote adaptive
+  rule to choose correct audio track and expose codec/init/index metadata; keep
+  user overrides and direct fallback; update migration so it preserves the new
+  override.
