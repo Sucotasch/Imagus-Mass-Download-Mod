@@ -2448,3 +2448,22 @@ Lab (cft-md profile, SmartProxy + Tampermonkey/Pagetual, LeafRake = 42 + 33 post
   the stalled post differs between runs (15738677 in one run, 18575136 in the next),
   and its .png/sample .jpg load normally on direct browser navigation, so this is a
   transient CDN stall, not lost content from the extension logic.
+
+## 2026-12-21 - content errors: null oldValue in attribute observer; null TRG in async rules
+
+Two Chrome console errors reported from real pages, fixed in both trees:
+
+1. **reactor.cc: `Cannot read properties of null (reading 'indexOf')`** at
+   `content/content.js` `attrObserver`. A `style` mutation can carry
+   `oldValue === null` (first style attribute add); the check read
+   `oldValue.indexOf(...)` before testing `oldValue`. Reordered the guard in
+   `attrObserver` and `onAttrChange` (`e.prevValue`) and guarded the
+   mutation-observer branch (`m.oldValue`).
+2. **youtube.com/feed/subscriptions: `[rule 796] Cannot set properties of null
+   (setting 'IMGS_ext_data')`**. Sync-XHR rules are transformed to async functions
+   and awaited; while awaiting, mouseout/reset sets the live `PVI.TRG` to null,
+   but the rule's `this.TRG` still means the element being resolved. Added
+   `mdRuleContext(PVI, trg)`, a Proxy that pins `TRG`/`node` to the rule's target
+   while forwarding other reads/writes to PVI, and call async rules with it.
+
+Added executed/static locks in `tools/md-unit-smoke.mjs`. All 23 product gates pass.

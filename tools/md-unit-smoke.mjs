@@ -5852,8 +5852,8 @@ console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, sync
             `A2: ${tree} — worker answers transform_to_async after loading async_request.js`);
         assert.ok(/function transformToAsync\(code\)/.test(content)
             && /AsyncFunction\("\$", debug \+ code\)/.test(content)
-            && /await fn\.call\(PVI, d\.params\)/.test(content),
-            `A2: ${tree} — content transforms and awaits async rules`);
+            && /await fn\.call\(mdRuleContext\(PVI, trg\), d\.params\)/.test(content),
+            `A2: ${tree} - content transforms and awaits async rules`);
         assert.ok(/if \(PVI\.CNT && PVI\.CNT\.filename && trg\) \{\s*trg\.IMGS_filename = PVI\.CNT\.filename;/.test(content),
             `A2: ${tree} — resolved filename is remembered on the element`);
         assert.strictEqual(defaults.hz.asyncRules, true, `A2: ${tree} — asyncRules defaults on`);
@@ -5915,8 +5915,30 @@ console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, sync
             `A3: ${tree} - show() tolerates a cleared target`);
         assert.ok(/var hoverCanceled = function \(\) \{\s*return !d\.return_url && trg === PVI\.TRG && !PVI\.downloadAllActive && PVI\.state !== 3;\s*\};\s*if \(hoverCanceled\(\)\) return 1;/.test(content),
             `A3: ${tree} - a canceled hover drops the resolved answer without touching scan/grid targets`);
-        assert.ok(/if \(hoverCanceled\(\)\) return;\s*PVI\.node = trg;[\s\S]{0,160}var value = await fn\.call\(PVI, d\.params\);\s*if \(hoverCanceled\(\)\) return;/.test(content),
+        assert.ok(/if \(hoverCanceled\(\)\) return;\s*PVI\.node = trg;[\s\S]{0,200}var value = await fn\.call\(mdRuleContext\(PVI, trg\), d\.params\);\s*if \(hoverCanceled\(\)\) return;/.test(content),
             `A3: ${tree} - async rules re-check cancellation after the await`);
+        // A rule running after its hover ended must keep its own target element:
+        // the live PVI.TRG is nulled on mouseout, while `this.TRG` inside the
+        // rule still means the element being resolved (YouTube rule 796 error).
+        const ruleCtx = new Function(`${cutFnBalanced(content, 'mdRuleContext')}\nreturn mdRuleContext;`)();
+        const ctxBase = { TRG: null, node: null, marker: 1, set(v) { this.marker = v; return this.TRG; } };
+        const ctxEl = { tag: 'target' };
+        const ctx = ruleCtx(ctxBase, ctxEl);
+        assert.strictEqual(ctx.TRG, ctxEl, `RULE-CTX: ${tree} - rule context pins TRG`);
+        assert.strictEqual(ctx.node, ctxEl, `RULE-CTX: ${tree} - rule context pins node`);
+        ctx.TRG.IMGS_ext_data = ['a'];
+        assert.deepStrictEqual(ctxEl.IMGS_ext_data, ['a'], `RULE-CTX: ${tree} - writes land on the target element`);
+        ctx.marker = 5;
+        assert.strictEqual(ctxBase.marker, 5, `RULE-CTX: ${tree} - other writes still land on PVI`);
+        assert.strictEqual(ctx.set(6), ctxEl, `RULE-CTX: ${tree} - methods see the pinned TRG`);
+        assert.strictEqual(ctxBase.marker, 6, `RULE-CTX: ${tree} - method writes still land on PVI`);
+        ctxBase.TRG = null;
+        assert.strictEqual(ctx.TRG, ctxEl, `RULE-CTX: ${tree} - clearing live TRG cannot null the rule target`);
+        assert.strictEqual(ruleCtx(ctxBase, null), ctxBase, `RULE-CTX: ${tree} - no target falls back to PVI`);
+        assert.ok(/oldValue &&\s*\(!bgImage \|\| oldValue\.indexOf/.test(content)
+            && /e\.prevValue &&\s*\(!bgImg \|\| e\.prevValue\.indexOf/.test(content)
+            && /if \(m\.oldValue && m\.oldValue\.indexOf\(bgImg\) !== -1\) continue;/.test(content),
+            `ATTR-OBS: ${tree} - a null oldValue must not throw in attrObserver/onAttrChange/mutObserver`);
         assert.ok(/else if \(!\(e\.altKey \|\| e\.metaKey\) && \(PVI\.state > 2 \|\| PVI\.LDR_msg\) && !\(\(e\.ctrlKey \|\| e\.shiftKey\) && key === cfg\.keys\.downloadAll\)\)/.test(content),
             `KEY: ${tree} - Ctrl/Shift+Q reaches the mass-scan hotkey while the popup is open`);
     }

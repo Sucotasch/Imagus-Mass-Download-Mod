@@ -1994,6 +1994,23 @@
         )
     }
 
+    // A rule may be an async function (transformed sync-XHR rule). While it
+    // awaits, the user can leave the element and the live PVI.TRG becomes null;
+    // the rule's own `this.TRG` must still be the element it is resolving.
+    function mdRuleContext(base, trg) {
+        if (!trg || typeof Proxy !== "function") return base;
+        return new Proxy(base, {
+            get: function (obj, key) {
+                if (key === "TRG" || key === "node") return trg;
+                return obj[key];
+            },
+            set: function (obj, key, value) {
+                obj[key] = value;
+                return true;
+            }
+        });
+    }
+
     var PVI = {
         TRG: null,
         DIV: null,
@@ -2648,8 +2665,8 @@
             if (isStyle) {
                 var bgImage = target.style.backgroundImage;
                 if (
-                    (!bgImage || oldValue.indexOf(bgImage.slice(5, -2)) !== -1) &&
                     oldValue &&
+                    (!bgImage || oldValue.indexOf(bgImage.slice(5, -2)) !== -1) &&
                     oldValue.indexOf("opacity") === -1 &&
                     target.style.cssText.indexOf("opacity") === -1
                 )
@@ -2665,6 +2682,7 @@
                 case "style":
                     var bgImg = target.style.backgroundImage;
                     if (
+                        e.prevValue &&
                         (!bgImg || e.prevValue.indexOf(bgImg.slice(5, -2)) !== -1) &&
                         e.prevValue.indexOf("opacity") === -1 &&
                         target.style.cssText.indexOf("opacity") === -1
@@ -5667,7 +5685,7 @@
                                 if (hoverCanceled()) return;
                                 PVI.node = trg;
                                 PVI.res_chain_trg = trg;
-                                var value = await fn.call(PVI, d.params);
+                                var value = await fn.call(mdRuleContext(PVI, trg), d.params);
                                 if (hoverCanceled()) return;
                                 finishAsyncRule(value);
                             } catch (ex) {
@@ -6008,7 +6026,7 @@
                     } else if (attr === "style") {
                         var bgImg = trg.style.backgroundImage;
                         if (!bgImg) continue;
-                        if (m.oldValue.indexOf(bgImg) !== -1) continue;
+                        if (m.oldValue && m.oldValue.indexOf(bgImg) !== -1) continue;
                     }
                     PVI.nodeToReset = trg;
                 }
