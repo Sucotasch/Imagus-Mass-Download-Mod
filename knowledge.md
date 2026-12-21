@@ -2606,3 +2606,27 @@ Recorded in `Docs/YOUTUBE_SOUND_RESEARCH_2026-12-21.md`; probes/logs:
   isolated to YouTube (`_YOUTUBE` marker + MSE-only branch, googlevideo-only
   tab-scoped DNR/relay with cleanup), leaving every non-YouTube video path and
   shared videojs/sieve rules unchanged, with regression tests/lab proof.
+- **Follow-up lab tests + plan** (`Docs/PLAN_YOUTUBE_SOUND_MSE_2026-12-21.md`):
+  (1) real auto-dub metadata is nested at `audioTrack.isAutoDubbed`; track order:
+  `hUYP14z7zOQ` default `en.4` original, first `ar.3`; `LXYMa45krME` /
+  `kBGqUkusfnQ` have `ru.4` original/default + `en-US.10`/`es-US.10` auto-dubs;
+  `lLWDc4RvhjY` has **no English** (only `es-US.10` auto-dub + `ru.4` original);
+  no-track videos have duplicate DRC/non-DRC formats (`isDrc`/`xtags`), pick
+  non-DRC MP4/AAC. Policy test: English request on `lLWDc4RvhjY` -> `ru.4`;
+  auto-dub skipping keeps `ru.4` original on LXYMa/kBGq.
+  (2) MSE 720p `itag 136` + selected `ru.4` AAC `itag 140` on 704 s
+  `lLWDc4RvhjY`: init + first segments play (`rs:4`, `audioBytes:20892`);
+  distant seek 436.78 s uses only 566690 B video + 161733 B audio, lands
+  `ct:438.54`, `audioBytes:62914`; unmuted `play()` without activation
+  `NotAllowedError`, after trusted CDP click unmuted plays (`audioBytes` up to
+  70516). (3) Chrome 137 tab-scoped DNR session rule works: `requestDomains:
+  ['googlevideo.com']`, `resourceTypes:['xmlhttprequest']`, `tabIds:[A]`,
+  response ACAO exact origin; A gets 206 1024 B, control tab B fails CORS,
+  after removal A fails again, no lingering rule; localhost-origin MSE plays
+  under rule when tab visible (background tab timed out sourceopen). Strict
+  page CSP `connect-src 'self'` blocks page-world fetch but extension content
+  script isolated-world fetch gets 206 under rule. (4) Firefox 157 API probe:
+  MSE `isTypeSupported` true for AVC/AAC/VP9/Opus and `addSourceBuffer` accepts
+  all four; local navigation step failed so FF live DNR/hover still a gate.
+  (5) non-YouTube baseline `upstream-2026-12-21-probe.mjs` 9/9 pass (local
+  `/clip.webm` video.js hover/mute/rotate/full-zoom). No product code changed.

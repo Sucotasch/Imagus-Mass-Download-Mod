@@ -123,6 +123,8 @@ Implication: a mini MSE player can give native A/V sync without ffmpeg and witho
 4. **Hidden-`<audio>` sync is the smaller fallback** if MSE metadata/seek/CORS work is too large: keep remote rule, split `[video-only, audio-only]` in content, add dedicated sync controller with the audited pitfalls above, and fix audio track selection (current remote rule picks first dub, often Arabic; must choose browser language/default/original or expose language choice). Do not repeat the old naive `timeupdate` sync.
 5. Reuse existing `.unlazy/yt-*.mjs` probes/logs and the new `youtube-sound-research*.mjs` scripts as baseline; no product code has been changed in this research pass.
 
+> Follow-up (2026-12-21): additional lab tests and the implementation plan are in `Docs/PLAN_YOUTUBE_SOUND_MSE_2026-12-21.md`; logs are listed in §6 there.
+
 ## Throwaway MSE prototype — 2026-12-21 (`.unlazy/youtube-mse-prototype.mjs`)
 
 Read-only prototype on the YouTube search page, video `dQw4w9WgXcQ` (213 s), picking `itag 136` 720p MP4 H.264 (26,455,880 B) + `itag 140` AAC (3,449,447 B). It parses the MP4 `sidx` boxes from `indexRange`, fetches only `initRange` and individual `sidx` byte ranges, and appends them into two `SourceBuffer`s of one `<video>`.
