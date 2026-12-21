@@ -125,6 +125,11 @@
         }
     }
 
+    // the pending frame that moves the hover mark along with a scroll, and where the pointer was
+    // when the page began moving under it
+    let hoverMarkFrame = null;
+    let hoverMarkScrollPointer = null;
+
     // Smooth scroll support (trackpad / smooth-scroll mouse)
     let wheelRAF = null;
     let wheelDeltaAccum = 0;
@@ -1388,29 +1393,37 @@
     };
     // <<< MASS-DOWNLOAD-HELPERS
 
-    var flip = function (el, ori) {
+    // Mirrors the picture; a video mirrors inside its player, so the controls stay readable.
+    var flip = function (ori) {
+        const el = PVI.CNT === PVI.VIDEOJS ? PVI.VID : PVI.CNT;
         if (!el.scale) el.scale = { h: 1, v: 1 };
         el.scale[ori ? "h" : "v"] *= -1;
         ori = el.scale.h !== 1 || el.scale.v !== 1 ? "scale(" + el.scale.h + "," + el.scale.v + ")" : "";
-        if (el.curdeg) ori += " rotate(" + el.curdeg + "deg)";
         el.style.transform = ori;
     };
 
     var rotate = function (deg) {
         if (!PVI.DIV) return;
         deg = typeof deg === 'number' ? deg : (deg ? 90 : -90);
-        PVI.DIV.curdeg += deg;
-        PVI.DIV.curdeg %= 360;
+        PVI.DIV.curdeg = ((PVI.DIV.curdeg + deg) % 360 + 360) % 360;
+        // a video turns inside its player instead, so the player's controls stay upright
+        const popupDegrees = PVI.popupRotation();
         if (PVI.CAP && PVI.CAP.textContent && PVI.CAP.state !== 0) {
-            PVI.CAP.style.display = PVI.DIV.curdeg ? "none" : "block";
+            PVI.CAP.style.display = popupDegrees ? "none" : "block";
         }
-        PVI.DIV.style.transform = PVI.DIV.curdeg ? "rotate(" + PVI.DIV.curdeg + "deg)" : "";
-        PVI.DIV.dataset.rotate = PVI.DIV.curdeg;
+        PVI.DIV.style.transform = popupDegrees ? "rotate(" + popupDegrees + "deg)" : "";
+        PVI.DIV.dataset.rotate = popupDegrees;
+        if (PVI.VIDEOJS) PVI.VIDEOJS.dataset.rotate = PVI.CNT === PVI.VIDEOJS ? PVI.DIV.curdeg : 0;
         if (deg === 0) return;
-        if (PVI.fullZm) {
-            PVI.m_move();
-        } else {
+        const isVideo = PVI.CNT === PVI.VIDEOJS;
+        if (isVideo) PVI.setPlayerNaturalSize();
+        if (!PVI.fullZm) {
             PVI.show();
+        } else if (isVideo && deg % 180) {
+            // a quarter turn reshapes a video's player, which keeps its zoom by swapping its size
+            PVI.m_move([true, null, parseInt(PVI.DIV.style.height, 10), parseInt(PVI.DIV.style.width, 10)]);
+        } else {
+            PVI.m_move();
         }
     }
 
@@ -2533,9 +2546,23 @@
         },
 
         setPlayerSize: function(width, height) {
-            PVI.VIDEOJS.naturalWidth = width || PVI.PLAYER.videoWidth();
-            PVI.VIDEOJS.naturalHeight = height ||  PVI.PLAYER.videoHeight();
+            PVI.setPlayerNaturalSize(width || PVI.PLAYER.videoWidth(), height || PVI.PLAYER.videoHeight());
             PVI.onWinResize();
+        },
+
+        // Gives the player the video's size for layout, turned with the video, so the pop-up takes
+        // the shape of the picture as shown.  Without a size, it reuses the last one.
+        setPlayerNaturalSize: function (width, height) {
+            if (width && height) PVI.VIDEOJS.videoSize = [width, height];
+            const [videoWidth, videoHeight] = PVI.VIDEOJS.videoSize ?? [PVI.VIDEOJS.naturalWidth, PVI.VIDEOJS.naturalHeight];
+            const isQuarterTurn = PVI.DIV.curdeg % 180 !== 0;
+            PVI.VIDEOJS.naturalWidth = isQuarterTurn ? videoHeight : videoWidth;
+            PVI.VIDEOJS.naturalHeight = isQuarterTurn ? videoWidth : videoHeight;
+        },
+
+        // How far the pop-up itself is turned: a video turns inside its player instead.
+        popupRotation: function () {
+            return PVI.VIDEOJS && PVI.CNT === PVI.VIDEOJS ? 0 : PVI.DIV.curdeg;
         },
 
         createCAP: function () {
@@ -2587,7 +2614,7 @@
 
         getCapHeight() {
             return PVI.CAP?.overhead &&
-                   !(PVI.DIV.curdeg % 360) &&
+                   !PVI.popupRotation() &&
                    PVI.CAP.state !== 0 &&
                    (PVI.CAP.state === 2 || (PVI.TRG?.IMGS_caption && cfg.hz.capText) || PVI.TRG?.IMGS_album || cfg.hz.capWH)
                        ? PVI.CAP.overhead
@@ -2645,7 +2672,9 @@
                 if (cfg.hz.capWH || c.state === 2) {
                     h.style.display = "inline-block";
                     h.style.color = PVI.palette[PVI.TRG.IMGS_HD === false ? "wh_fg_hd" : "wh_fg"];
-                    h.textContent = (PVI.TRG.IMGS_SVG ? PVI.stack[PVI.IMG.src] : [PVI.CNT.naturalWidth, PVI.CNT.naturalHeight]).join("×");
+                    // a turned video's player takes the turned shape, but the caption gives the video's own size
+                    const size = PVI.TRG.IMGS_SVG ? PVI.stack[PVI.IMG.src] : PVI.CNT === PVI.VIDEOJS && PVI.VIDEOJS.videoSize || [PVI.CNT.naturalWidth, PVI.CNT.naturalHeight];
+                    h.textContent = size.join("×");
                     const scale = Math.round((height || PVI.CNT.offsetHeight) / PVI.CNT.naturalHeight * 100);
                     if (scale !== 100 && Number.isFinite(scale) && PVI.galleryState < 2) {
                         h.textContent += ` (${scale}%)`;
@@ -2658,7 +2687,7 @@
                 h.textContent = PVI.TRG.IMGS_caption || "";
                 h.style.display = "inline";
             } else h.style.display = "none";
-            c.style.display = PVI.DIV.curdeg % 360 ? "none" : "block";
+            c.style.display = PVI.popupRotation() ? "none" : "block";
         },
 
         attrObserver: function (target, isStyle, oldValue) {
@@ -3411,7 +3440,7 @@
                     else setTimeout(PVI.anim.opacityTransition, 0);
                 PVI.setState(PVI.BOX === PVI.LDR ? 3 : 4);
 
-                if (cfg.hz.fzDefault && PVI.state === 4) {
+                if (cfg.hz.fzDefault && !PVI.fzDefaultSuspended && PVI.state === 4) {
                     PVI.fzEnable();
                 }
                 PVI.DIV.classList.toggle("album", !!PVI.TRG?.IMGS_album);
@@ -3451,7 +3480,7 @@
             }
 
             if (msg === false) {
-                rot = PVI.DIV.curdeg % 180 !== 0;
+                rot = PVI.popupRotation() % 180 !== 0;
                 if (rot) {
                     ratio = w;
                     w = h;
@@ -3762,12 +3791,13 @@
                 return;
             }
             if (PVI.CNT === PVI.VIDEOJS) {
-                PVI.VIDEOJS.naturalWidth = PVI.PLAYER.videoWidth() || 640;
-                PVI.VIDEOJS.naturalHeight = PVI.PLAYER.videoHeight() || 480;
+                PVI.setPlayerNaturalSize(PVI.PLAYER.videoWidth() || 640, PVI.PLAYER.videoHeight() || 480);
                 PVI.DIV.classList.add(PVI.PLAYER.tech_?.src().startsWith("blob:") ? "video2" : "video1");
 
             } else if (!PVI.IMG.naturalWidth) return;
             clearInterval(PVI.timers.onReady);
+            // an album step can switch between an image and a video, which turn differently
+            rotate(0);
             PVI.assign_src();
         },
 
@@ -4051,10 +4081,12 @@
                 PVI.CAP.children[0].style.display = "none";
                 PVI.CAP_TIME.style.display = "none";
             }
-            if (PVI.IMG.scale) {
-                delete PVI.IMG.scale;
-                PVI.IMG.style.transform = "";
+            for (const picture of [PVI.IMG, PVI.VID]) {
+                if (!picture.scale) continue;
+                delete picture.scale;
+                picture.style.transform = "";
             }
+            if (PVI.VIDEOJS) PVI.VIDEOJS.dataset.rotate = "";
             PVI.CNT.filename = PVI.VID.filename = PVI.IMG.filename = undefined;
 
             PVI.DIV.curdeg = 0;
@@ -4062,6 +4094,7 @@
             PVI.DIV.dataset.rotate = "";
             PVI.DIV.classList.remove("fz");
             doc.documentElement.classList.remove("imagus-fz");
+            PVI.fzDefaultSuspended = false;
             PVI.HD_cursor(true);
             if (PVI.fullZm) {
                 PVI.fullZm = false;
@@ -4299,7 +4332,7 @@
                 } else if (key === cfg.keys.hz_fullZm || key === "Enter") {
                     if (PVI.fullZm)
                         if (e.shiftKey) PVI.fullZm = PVI.fullZm === 1 ? 2 : 1;
-                        else PVI.reset(true);
+                        else PVI.fzDisable();
                     else {
                         PVI.fzEnable(e);
                     }
@@ -4398,8 +4431,8 @@
                     cfg.hz.fullspace = !cfg.hz.fullspace;
                     Port.send({ cmd: "savePrefs", prefs: { hz: { fullspace: cfg.hz.fullspace } } });
                     PVI.show();
-                } else if (key === cfg.keys.flipH) flip(PVI.CNT, 0);
-                else if (key === cfg.keys.flipV) flip(PVI.CNT, 1);
+                } else if (key === cfg.keys.flipH) flip(0);
+                else if (key === cfg.keys.flipV) flip(1);
                 else if (key === cfg.keys.rotL || key === cfg.keys.rotR) {
                     rotate(key === cfg.keys.rotR);
                 } else if (key === cfg.keys.hz_caption)
@@ -4594,6 +4627,27 @@
             }
         },
 
+        // Leaves full-zoom, returning to the pop-up beside the pointer.
+        fzDisable: function () {
+            if (!PVI.fullZm) return;
+            PVI.fullZm = false;
+            // "Always view in full-zoom" stays off until the pop-up closes, even when the page
+            // replaces the element under the pointer and the pop-up reloads for the new one.
+            PVI.fzDefaultSuspended = true;
+            doc.addEventListener("wheel", PVI.onPageScroll, { capture: true, passive: true });
+            if (PVI.iFrame) return;
+            win.removeEventListener("click", PVI.fzClickAct, true);
+            PVI.DIV.removeEventListener("click", PVI.fzClickAct, true);
+            win.addEventListener("mouseover", PVI.m_over, true);
+            PVI.DIV.classList.remove("fz", "dragging");
+            doc.documentElement.classList.remove("imagus-fz");
+            PVI.DIV.style.transition = "";
+            transitionOnce();
+            PVI.setCursor();
+            PVI.show();
+            sendRuntimeMessage({ cmd: "to_frame", fullZm: false });
+        },
+
         fzDragEnd: function () {
             PVI.fullZm = PVI.fullZm > 1 ? 2 : 1;
             win.removeEventListener("mouseup", PVI.fzDragEnd, true);
@@ -4617,6 +4671,11 @@
 
             if (PVI.GLR.contains(e.target) || PVI.TBAR?.contains(e.target)) {
                 // clicking inside the gallery or toolbar - ignore
+                return;
+            }
+
+            if (PVI.isVideo() && e.target?.closest?.(".vjs-control-bar")) {
+                // leave Video.js controls to their own click handlers
                 return;
             }
 
@@ -4739,7 +4798,7 @@
             if (PVI.isVideo() && (
                     e.ctrlKey ||
                     !PVI.TRG?.IMGS_album && !cfg.hz.scrollVideoWithCtrl && isScroll ||
-                    target.closest(".vjs-progress-control, .vjs-volume-panel")
+                    target?.closest?.(".vjs-progress-control, .vjs-volume-panel") && !e?.shiftKey && !e?.altKey
                 )
             ) {
                 pdsp(e);
@@ -4833,7 +4892,7 @@
         resize: function (x, xy_img) {
             if (PVI.state !== 4 || !PVI.fullZm) return;
             var s = PVI.TRG.IMGS_SVG ? PVI.stack[PVI.IMG.src].slice() : [PVI.CNT.naturalWidth, PVI.CNT.naturalHeight];
-            var rot = PVI.DIV.curdeg % 180;
+            var rot = PVI.popupRotation() % 180;
             viewportDimensions();
             if (rot) s.reverse();
             let winWI = winW - PVI.DBOX["wpb"] - PVI.DBOX["wm"];
@@ -4925,16 +4984,25 @@
             if (PVI.downloadAllActive) return;
 
             var src, trg, cache, prevTrg = PVI.fireHide ? PVI.TRG : null;
+            var isFrozen = PVI.freeze && !cfg.hz.deactivate && !e[cfg._freezeTriggerEventKey];
 
             if (e.target === PVI.ROOT) return;
 
             if (PVI.fireHide) {
-                if (e.target && (e.target.IMGS_ || ((e.relatedTarget || e).IMGS_ && e.target === PVI.TRG))
-                    || e.target === PVI.ROOT || e.relatedTarget === PVI.ROOT
+                // Coming off the pop-up back onto its element changes nothing, but coming off it onto
+                // another element is a move like any other.
+                const isFromPopup = e.relatedTarget === PVI.ROOT || (e.relatedTarget || e).IMGS_;
+                if (e.target === PVI.ROOT
+                    || e.target && (e.target.IMGS_ || (isFromPopup && e.target === PVI.TRG))
                 ) {
                     if (cfg.hz.capNoSBar) e.preventDefault();
                     return;
                 }
+                // A change under a still pointer (the page replacing the element there or sliding another one
+                // under it, or the pop-up resizing off it) leaves a pop-up alone, so it stays on what the user
+                // pointed at until the pointer moves.  Without a pop-up, the same change (e.g., the page
+                // scrolling) moves the hover mark to the element now under the pointer.
+                if (PVI.state > 2 && e.type === "mouseover" && e.clientX === PVI.x && e.clientY === PVI.y) return;
                 if (PVI.CAP) {
                     PVI.CAP.style.display = "none";
                     PVI.CAP.children[0].style.display = "none";
@@ -4954,13 +5022,16 @@
                 }
                 if (e.relatedTarget) {
                     PVI.showHVR(false, e.relatedTarget);
+                    // the hover marks are on the pop-up's element, which the pointer may have left by
+                    // way of the pop-up
+                    const markedElement = PVI.TRG ?? e.relatedTarget;
                     const ls = PVI.lastTRGStyle;
                     if (ls.outline !== null) {
-                        e.relatedTarget.style.outline = ls.outline;
+                        markedElement.style.outline = ls.outline;
                         ls.outline = null;
                     }
                     if (ls.cursor !== null) {
-                        e.relatedTarget.style.cursor = ls.cursor;
+                        markedElement.style.cursor = ls.cursor;
                         ls.cursor = null;
                     }
                 }
@@ -5034,7 +5105,6 @@
                 PVI.TRG = trg;
                 PVI.SRC = cache || src;
                 savePointerPos(e);
-                var isFrozen = PVI.freeze && !cfg.hz.deactivate && !e[cfg._freezeTriggerEventKey];
                 if (
                     !isFrozen &&
                     (!cfg.hz.waitHide || cfg.hz.delay < 15) &&
@@ -5088,28 +5158,59 @@
                 if (PVI.HVR?.style.opacity !== "0" && (!target || !PVI.TRG || target === PVI.TRG || PVI.ROOT.contains(target))) {
                     PVI.timers.hvr_hide = setTimeout(() => PVI.HVR.style.opacity = "0", 0);
                 }
-                win.removeEventListener("scrollend", PVI.updateHVR, { passive: true });
                 return;
             }
             if (!PVI.TRG || cfg.hz.markOnHovered !== "styled" && cfg.hz.markOnHovered !== "both") return;
             PVI.HVR.TRG = PVI.TRG;
-            const rect = PVI.TRG.getBoundingClientRect();
+            PVI.placeHVR();
             const style = win.getComputedStyle(PVI.TRG);
-            PVI.HVR.style.width = rect.width + "px";
-            PVI.HVR.style.height = rect.height + "px";
-            PVI.HVR.style.left = rect.x + "px";
-            PVI.HVR.style.top = rect.y + "px";
             PVI.HVR.style.borderTopLeftRadius     = (parseInt(style.borderTopLeftRadius, 10) || 2) + "px";
             PVI.HVR.style.borderTopRightRadius    = (parseInt(style.borderTopRightRadius, 10) || 2) + "px";
             PVI.HVR.style.borderBottomLeftRadius  = (parseInt(style.borderBottomLeftRadius, 10) || 2) + "px";
             PVI.HVR.style.borderBottomRightRadius = (parseInt(style.borderBottomRightRadius, 10) || 2) + "px";
             PVI.HVR.style.display = "block";
             PVI.HVR.style.opacity = "1";
-            win.addEventListener("scrollend", PVI.updateHVR, { passive: true });
+            // scroll events don't bubble, so capturing them catches scrolling containers, too
+            win.addEventListener("scroll", PVI.followHVR, { capture: true, passive: true });
         },
 
-        updateHVR: function () {
-            PVI.showHVR();
+        // Sizes and places the hover mark over its element, unless the page has removed it.
+        placeHVR: function () {
+            if (!PVI.HVR.TRG?.isConnected) return;
+            const rect = PVI.HVR.TRG.getBoundingClientRect();
+            PVI.HVR.style.width = rect.width + "px";
+            PVI.HVR.style.height = rect.height + "px";
+            PVI.HVR.style.left = rect.x + "px";
+            PVI.HVR.style.top = rect.y + "px";
+        },
+
+        // Keeps the hover mark on its element while the page, or a container in it, scrolls.  Until
+        // the pointer moves again, the mark jumps instead of gliding, so it neither trails its element
+        // nor slides in from far away when the scroll brings another element under the pointer.
+        followHVR: function () {
+            // a hidden mark that has finished fading out has nothing left to follow
+            if (!PVI.HVR || PVI.HVR.style.opacity === "0" && win.getComputedStyle(PVI.HVR).opacity === "0") {
+                win.removeEventListener("scroll", PVI.followHVR, true);
+                return;
+            }
+            if (!hoverMarkScrollPointer) {
+                hoverMarkScrollPointer = { x: PVI.x, y: PVI.y };
+                PVI.HVR.classList.add("scrolled");
+                win.addEventListener("mousemove", PVI.releaseHVR, { capture: true, passive: true });
+            }
+            if (hoverMarkFrame) return;
+            hoverMarkFrame = win.requestAnimationFrame(function () {
+                hoverMarkFrame = null;
+                PVI.placeHVR();
+            });
+        },
+
+        // Lets the hover mark glide between elements again once the pointer moves.
+        releaseHVR: function (e) {
+            if (e.clientX === hoverMarkScrollPointer.x && e.clientY === hoverMarkScrollPointer.y) return;
+            hoverMarkScrollPointer = null;
+            PVI.HVR?.classList.remove("scrolled");
+            win.removeEventListener("mousemove", PVI.releaseHVR, true);
         },
 
         load: function (src) {
@@ -5186,7 +5287,7 @@
                     w,
                     h;
                 if (!e) e = {};
-                const rot = PVI.state === 4 && PVI.DIV.curdeg % 180;
+                const rot = PVI.state === 4 && PVI.popupRotation() % 180;
                 if (mdownstart === true) mdownstart = false;
                 if (trg) {
                     savePointerPos(e);
@@ -5801,6 +5902,7 @@
                 }
                 if (d.state !== undefined) PVI.setState(d.state, true);
                 if (d.fullZm && PVI.DIV) PVI.fzEnable();
+                else if (d.fullZm === false) PVI.fzDisable();
 // >>> MASS-DOWNLOAD-MESSAGES
             } else if (d.cmd === 'pauseScanning') {
                 PVI.mdPaused = !!d.paused;

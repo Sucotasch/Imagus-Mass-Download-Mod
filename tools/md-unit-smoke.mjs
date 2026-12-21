@@ -5987,3 +5987,87 @@ console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, sync
     }
     console.log('md-unit-smoke: Saved Log event timeline holds (both trees)');
 }
+
+// UPSTREAM 2026-12-21: selected fixes from upstream commits Dec 15-20
+// (#194 full-zoom toggle, #195 hover mark on scroll, #196 rotated video
+// controls, #193 popup keep, #187 video control-bar guard, 375419e1 wheel
+// modifiers). Static + executed contracts in both trees.
+{
+    for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+        const content = readNorm(tree, 'content/content.js');
+        const css = readNorm(tree, 'content/styles.css');
+
+        // 375419e1: modifier-wheel over video controls belongs to the page.
+        assert.ok(/target\?\.closest\?\.\("\.vjs-progress-control, \.vjs-volume-panel"\) && !e\?\.shiftKey && !e\?\.altKey/.test(content),
+            `UP-2026-12-21: ${tree} - shift/alt wheel over video controls must not seek/volume`);
+
+        // #194: full-zoom action leaves full-zoom without closing the popup.
+        assert.ok(/if \(PVI\.fullZm\)[\s\S]{0,180}else PVI\.reset\(true\);/.test(content) === false,
+            `UP-2026-12-21: ${tree} - full-zoom action must not reset the popup`);
+        assert.ok(/if \(PVI\.fullZm\)\s*if \(e\.shiftKey\) PVI\.fullZm = PVI\.fullZm === 1 \? 2 : 1;\s*else PVI\.fzDisable\(\);/.test(content),
+            `UP-2026-12-21: ${tree} - Enter/full-zoom action calls fzDisable`);
+        assert.ok(/fzDisable: function \(\) \{\s*if \(!PVI\.fullZm\) return;[\s\S]{0,1200}PVI\.fzDefaultSuspended = true;[\s\S]{0,800}PVI\.DIV\.classList\.remove\("fz", "dragging"\);[\s\S]{0,500}PVI\.show\(\);/.test(content),
+            `UP-2026-12-21: ${tree} - fzDisable leaves full-zoom and re-shows the popup`);
+        assert.ok(/if \(cfg\.hz\.fzDefault && !PVI\.fzDefaultSuspended && PVI\.state === 4\)/.test(content)
+            && /PVI\.fzDefaultSuspended = false;/.test(content),
+            `UP-2026-12-21: ${tree} - fzDefault stays suspended until the popup closes`);
+        assert.ok(/else if \(d\.fullZm === false\) PVI\.fzDisable\(\);/.test(content),
+            `UP-2026-12-21: ${tree} - iframe full-zoom state syncs back out`);
+
+        // #195: hover mark follows its element while a page/container scrolls.
+        assert.ok(/let hoverMarkFrame = null;\s*let hoverMarkScrollPointer = null;/.test(content),
+            `UP-2026-12-21: ${tree} - hover scroll state exists`);
+        assert.ok(/PVI\.placeHVR\(\);/.test(content) && /win\.addEventListener\("scroll", PVI\.followHVR, \{ capture: true, passive: true \}\);/.test(content),
+            `UP-2026-12-21: ${tree} - showHVR starts following scrolls`);
+        assert.ok(/placeHVR: function \(\) \{\s*if \(!PVI\.HVR\.TRG\?\.isConnected\) return;/.test(content)
+            && /followHVR: function \(\) \{[\s\S]{0,1500}classList\.add\("scrolled"\)/.test(content)
+            && /releaseHVR: function \(e\) \{[\s\S]{0,400}classList\.remove\("scrolled"\)/.test(content),
+            `UP-2026-12-21: ${tree} - place/follow/release hover mark methods`);
+        assert.ok(/win\.removeEventListener\("scrollend", PVI\.updateHVR/.test(content) === false
+            && /win\.addEventListener\("scrollend", PVI\.updateHVR/.test(content) === false,
+            `UP-2026-12-21: ${tree} - old scrollend-only hover mark listener is gone`);
+        assert.ok(/#imagus-hover\.scrolled \{\s*\/\*[\s\S]*?\*\/\s*transition: opacity \.1s ease-in;\s*\}/.test(css),
+            `UP-2026-12-21: ${tree} - scrolled hover mark jumps with the page`);
+
+        // #196: a video rotates inside its player; controls stay upright.
+        assert.ok(/var flip = function \(ori\) \{\s*const el = PVI\.CNT === PVI\.VIDEOJS \? PVI\.VID : PVI\.CNT;/.test(content),
+            `UP-2026-12-21: ${tree} - flip targets the inner video for a video player`);
+        assert.ok(/const popupDegrees = PVI\.popupRotation\(\);/.test(content)
+            && /if \(PVI\.VIDEOJS\) PVI\.VIDEOJS\.dataset\.rotate = PVI\.CNT === PVI\.VIDEOJS \? PVI\.DIV\.curdeg : 0;/.test(content)
+            && /if \(isVideo\) PVI\.setPlayerNaturalSize\(\);/.test(content)
+            && /PVI\.m_move\(\[true, null, parseInt\(PVI\.DIV\.style\.height, 10\), parseInt\(PVI\.DIV\.style\.width, 10\)\]\)/.test(content),
+            `UP-2026-12-21: ${tree} - rotate turns the video inside its player and reshapes it`);
+        assert.ok(/setPlayerNaturalSize: function \(width, height\) \{[\s\S]{0,700}isQuarterTurn/.test(content)
+            && /popupRotation: function \(\) \{\s*return PVI\.VIDEOJS && PVI\.CNT === PVI\.VIDEOJS \? 0 : PVI\.DIV\.curdeg;/.test(content),
+            `UP-2026-12-21: ${tree} - player sizing uses the turned shape while popup rotation stays 0`);
+        assert.ok(/rot = PVI\.popupRotation\(\) % 180 !== 0;/.test(content)
+            && /var rot = PVI\.popupRotation\(\) % 180;/.test(content)
+            && /const rot = PVI\.state === 4 && PVI\.popupRotation\(\) % 180;/.test(content)
+            && /c\.style\.display = PVI\.popupRotation\(\) \? "none" : "block";/.test(content),
+            `UP-2026-12-21: ${tree} - layout/caption decisions use popupRotation`);
+        assert.ok(/clearInterval\(PVI\.timers\.onReady\);\s*\/\/ an album step can switch between an image and a video, which turn differently\s*rotate\(0\);\s*PVI\.assign_src\(\);/.test(content),
+            `UP-2026-12-21: ${tree} - an album step resets rotation when media kind changes`);
+        assert.ok(/for \(const picture of \[PVI\.IMG, PVI\.VID\]\) \{\s*if \(!picture\.scale\) continue;\s*delete picture\.scale;\s*picture\.style\.transform = "";/.test(content)
+            && /if \(PVI\.VIDEOJS\) PVI\.VIDEOJS\.dataset\.rotate = "";/.test(content),
+            `UP-2026-12-21: ${tree} - reset clears both image and video scale/rotation state`);
+        assert.ok(/\.video-js:is\(\[data-rotate="90"\], \[data-rotate="270"\]\) \{\s*container-type: size;/.test(css)
+            && /\.video-js\[data-rotate="90"\] :is\(\.vjs-tech, \.vjs-poster\) \{\s*rotate: 90deg;/.test(css),
+            `UP-2026-12-21: ${tree} - CSS turns the inner video/poster only`);
+
+        // #193: a popup stays open on a same-pointer mouseover after an element change.
+        assert.ok(/var isFrozen = PVI\.freeze && !cfg\.hz\.deactivate && !e\[cfg\._freezeTriggerEventKey\];/.test(content)
+            && /const isFromPopup = e\.relatedTarget === PVI\.ROOT \|\| \(e\.relatedTarget \|\| e\)\.IMGS_;/.test(content)
+            && /if \(PVI\.state > 2 && e\.type === "mouseover" && e\.clientX === PVI\.x && e\.clientY === PVI\.y\) return;/.test(content),
+            `UP-2026-12-21: ${tree} - still-pointer mouseover keeps the popup; popup->other is a move`);
+        assert.ok(/const markedElement = PVI\.TRG \?\? e\.relatedTarget;/.test(content)
+            && /markedElement\.style\.outline = ls\.outline;/.test(content)
+            && /markedElement\.style\.cursor = ls\.cursor;/.test(content),
+            `UP-2026-12-21: ${tree} - hover marks are reset on the marked element, not relatedTarget`);
+
+        // #187: Video.js control-bar clicks reach Video.js.
+        const vjsGuards = (content.match(/PVI\.isVideo\(\) && e\.target\?\.closest\?\.\("\.vjs-control-bar"\)/g) || []).length;
+        assert.ok(vjsGuards >= 2,
+            `UP-2026-12-21: ${tree} - Video.js control bar is excluded in mousedown and fzClickAct (${vjsGuards})`);
+    }
+    console.log('md-unit-smoke: upstream 2026-12-21 fixes lock (both trees)');
+}

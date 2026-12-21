@@ -2467,3 +2467,52 @@ Two Chrome console errors reported from real pages, fixed in both trees:
    while forwarding other reads/writes to PVI, and call async rules with it.
 
 Added executed/static locks in `tools/md-unit-smoke.mjs`. All 23 product gates pass.
+
+## 2026-12-21 - upstream Dec 15-20 fixes ported after ext-dev-loop feedback review
+
+Reviewed upstream hababr/Imagus-Reborn after v2026.12.14 (34 commits) and the
+ext-dev-loop maintainer reply (2026-12-20, harness `d289fa7`): lab runs were
+sequential on the single persistent `cft-md` profile, the browser CDP socket
+stayed open, closed-shadow nodes were read through `DOM.getDocument({pierce:true})`
+and real keyDown events were used for keys/activation. The Firefox userScripts
+grant remains a manual handover (required-permission trick confirmed dead on
+FF157; no product change).
+
+Ported into both trees (content.js/styles.css byte-identical):
+- `a199787f` (#194) - Enter/full-zoom action leaves full-zoom with `fzDisable()`
+  instead of closing the popup; `fzDefaultSuspended` keeps "Always view in
+  full-zoom" off until the popup closes; iframe `to_frame` syncs false.
+- `42cb5a1c` (#195) - hover mark follows its element while page/containers
+  scroll (capturing scroll listener + rAF `placeHVR`, `.scrolled` class) instead
+  of freezing until `scrollend`.
+- `f52bc0ce` + `6039ec6b` (#196) - a rotated video turns inside its player
+  (`data-rotate` + container-query CSS for `.vjs-tech`/`.vjs-poster`), player
+  layout uses the turned shape via `setPlayerNaturalSize`/`popupRotation`;
+  controls stay upright in normal and full-zoom views; image flip/rotate stays
+  on the popup; reset clears both IMG/VID scales and the video dataset.
+- `4cbf312b` + `a5ef3f15` (#193) - moving off the popup onto another element is
+  a real move; a same-pointer mouseover while a popup is shown (state > 2)
+  leaves the popup alone; hover outline/cursor reset targets
+  `PVI.TRG ?? relatedTarget` instead of always relatedTarget.
+- `375419e1` - wheel over Video.js progress/volume is consumed only without
+  Alt/Shift; modifier-wheel no longer seeks/changes volume.
+- `a2045cd` (#187) - explicit Video.js control-bar guard in `fzClickAct`
+  (onMouseDown already had the optional-closest guard).
+
+Tests: 23/23 product gates pass; `md-unit-smoke` adds the upstream 2026-12-21
+locks. Lab `upstream-2026-12-21-probe.mjs` baseline reproduced failures for
+full-zoom toggle, hover-mark scroll, same-pointer popup keep and rotated video
+controls, then after the port all checks pass: full-zoom toggle, fzDefault
+suspension, hover mark follows scroll, same-pointer popup keep, Video.js mute
+click toggles, rotated video controls stay 240x30 upright (was 30x320), video
+turns 90deg inside the player, image rotation still rotates the popup,
+full-zoom video rotation keeps controls upright, shift-wheel does not seek.
+Existing probes `a3-probe`, `a2-probe`, `a1-iframe-probe`, `a1-scan-probe`,
+`video-volume-probe`, `safe-backports-probe` all pass with zero page exceptions.
+Firefox was checked by static gates + byte-identical tree delta first, then live
+after the manual userScripts handover in a visible FF 157.0.1 window: the grant
+took effect and persisted across a new temporary-addon run with the same profile
+(`.ext-dev-loop/ff-upstream-grant2`): hovering the fixture produced
+`html > .imagus`, cleared the title and fetched `/pic1.png`, with no JS errors.
+That also answers the ext-dev-loop open question: a hand-granted userScripts
+permission survives the next temporary install in the same Firefox profile.
