@@ -157,4 +157,60 @@ node scripts/verify-syntax.mjs    # node --check on all runtime JS
   the *ports*, never by counting processes.
 * **A watcher dies with an unhandled rejection if someone else closes its browser** (observed 2026-10-09:
   the free-mode loop called `listTargets()` after `lab-ports.mjs` closed the window and exited with a
-  `Node.js v24.19.0` stack). Harmless — no browser is leaked — but do not read that stack as a run failure.
+  `Node.js v24.19.0` stack). Harmless - no browser is leaked - but do not read that stack as a run failure.
+
+## Network transport skew: HTTP/3/QUIC -> IPv4 vs HTTP/2 -> IPv6 (measured 2026-12-22)
+
+This machine is dual-stack through WARP (`104.28.200.0/24` IPv4, `2a09:bac*` IPv6). **CFT 137/141 and
+installed Chrome/Edge choose different address families for the same `www.youtube.com/youtubei/v1/player`
+request.** This caused the YouTube MSE bug to be invisible in the lab and reproducible in system
+browsers, and it can hide other network-sensitive behaviors. Do not treat a CFT lab run as equivalent
+to a system-browser network run without checking this.
+
+Observed on one machine/network (2026-12-22), via CDP `Network.enable` on the extension service-worker
+target + page network (scripts/logs under `.unlazy/ip-family-*`, `.unlazy/sw-net-*`):
+
+| Variant | SW `/player` request | `/player` URL `ip=` | googlevideo content fetch |
+|---|---|---|---|
+| CFT 137, `cft-md`, lab flags | `h2`, `[2001:4860:4829:400::]:443` | IPv6 `2a09:bac1:...` | IPv6, `rr1---sn-u15hn5-5m`, `206` direct |
+| CFT 137 without `--disable-background-networking` | same `h2` IPv6 | same IPv6 | same |
+| CFT 137 without `--disable-features=NetworkServiceSandbox` | same `h2` IPv6 | same IPv6 | same |
+| CFT 137 with all three common flags removed (`minflags`: also no `--no-sandbox`) | same `h2` IPv6 | same IPv6 | same |
+| CFT 137 fresh profile | same `h2` IPv6 | same IPv6 | same |
+| CFT 141 fresh profile (`141.0.7390.76`, same version as system Chrome) | same `h2` IPv6 | same IPv6 | same |
+| System Edge 159, actual default profile (only our extension + Google Docs offline) | **`h3` QUIC IPv4 `142.251.153.4:443`** | **IPv4 `104.28.200.200`** | earlier `rr5---sn-25glenez`/`aigzrn76` -> `302 cms_redirect`, Location `mip=2a09:...&ipbypass=yes`; later `rr1---sn-u15hn5-5m` -> `206` direct |
+| System Edge 159 actual profile + `--disable-quic` | **`h2` IPv6 `[2001:4860:4829:400::]:443`** | matches CFT | matches CFT |
+
+Consequences:
+- `googlevideo` `302` (`cms_redirect`) is issued when a mirror enforces the `ip`/actual-IP check. A
+  redirected request is cross-origin and Chromium follows it with `Origin: null`; the tab-scoped DNR
+  rule must set `Access-Control-Allow-Origin: *` (uncredentialed fetches), not the page origin.
+  Product fix is commit `b22e7d4` (`src-mv3-overlay{,-firefox}/background/service.js`).
+- Mirror host assignment is not stable over time (`rr5...` vs `rr1...` observed for the same video and
+  `ip=` parameters); no redirect in a lab run does not prove the IP-family mismatch is absent.
+- `cft-md/profile/Default/Network/Network Persistent State` contains
+  `broken_alternative_services` entries for `youtube.com`/`www.youtube.com` QUIC; a fresh CFT profile
+  also makes its first `/player` request over `h2` IPv6 (no Alt-Svc/QUIC path yet). CFT builds/profiles
+  therefore systematically mask the QUIC-IPv4 branch.
+- Edge/Chrome remote debugging refuses the default User Data dir (`DevTools remote debugging requires
+  a non-default data directory`). We launched system Edge's **actual** default profile by creating an
+  NTFS junction under the project scratch root to `%LOCALAPPDATA%\Microsoft\Edge\User Data` and passing
+  that junction as `--user-data-dir` (never delete the target; remove only the junction). Edge profile
+  files (`Preferences`, `Secure Preferences`, extension manifests) return `EPERM` to Node/PowerShell
+  reads on this box even with 0 Edge processes and full-control ACLs - do not try to parse/copy the Edge
+  profile directly; inspect via extension APIs/CDP.
+- Edge/Chrome `userScripts` gates can be automated without a human click from an `edge://extensions` /
+  `chrome://extensions` page:
+  `chrome.developerPrivate.updateExtensionConfiguration({extensionId, userScriptsAccess:true})`
+  (Edge >=138 per-extension toggle) or
+  `chrome.developerPrivate.updateProfileConfiguration({inDeveloperMode:true})` (CFT 137 global gate),
+  then `chrome.developerPrivate.reload(id, {failQuietly:false})`; wait for `userScriptsAccess.isActive`
+  and `chrome.userScripts.getScripts()` before driving pages. Edge may report the extension
+  `DISABLED` transiently just after launch before it becomes `ENABLED`.
+- Saved evidence (local, gitignored): `.unlazy/ip-family-lab-{default,nobg,nons,minflags}.log`,
+  `.unlazy/ip-fresh-cft.log`, `.unlazy/sw-net-{lab,fresh,fresh141,edge,edge-noquic}.log`,
+  `.unlazy/ip-family-edge.log`, `.unlazy/edge-system-{headers,neterr}.log`,
+  `.unlazy/edge-local-neterr.log`. Helper scripts in `.unlazy/`: `ip-family-lab.mjs`,
+  `ip-family-edge.mjs`, `ip-family-edge-noquic.mjs`, `sw-net-*.mjs`, `ip-fresh-cft.mjs`.
+- Scratch profiles, the junction and downloaded CFT 141 were removed after the investigation. Product
+  version stays `2026.12.21.1`; no release.

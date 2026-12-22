@@ -2732,3 +2732,44 @@ Unreleased hardening (`d6382fc`): batched remux fragments (video sync-aligned
 213 s dQw fixture 247 moof/mdat, full packet sync 0 diffs; live lab Save
 1080p cRouWtwX0f4 10,547,747 B and 720p-only LXYMa45krME 10,938,164 B with
 full packet compare 0 diffs.
+
+## 2026-12-22 — Lab vs system-browser network transport skew (HTTP/3 vs HTTP/2) and verified variants
+
+- Context: YouTube MSE preview failed only in system Chrome 141 / system Edge 159 (`Failed to
+  fetch`, then direct silent-video fallback), while CFT 137 lab always worked. Product fix
+  `b22e7d4` changed the tab-scoped googlevideo DNR rule to wildcard `Access-Control-Allow-Origin: *`
+  because googlevideo `302 cms_redirect` redirect follow-ups send `Origin: null`; verified live in
+  system Edge actual profile and owner confirmed system Chrome 141 works.
+- Root difference measured 2026-12-22 (full table in `Docs/LAB_ENVIRONMENT.md` -> "Network transport
+  skew"): the background SW `/player` fetch goes **HTTP/2 over IPv6** in CFT 137/141 (player URL
+  `ip=2a09:bac*`, direct `206`), but **HTTP/3 QUIC over IPv4** in system Edge 159 actual profile
+  (`142.251.153.4:443`, player URL `ip=104.28.200.200`). Edge with `--disable-quic` immediately
+  becomes `h2` IPv6 like CFT.
+- Verified controls: CFT137 with `--disable-background-networking` removed, with
+  `--disable-features=NetworkServiceSandbox` removed, with all common lab flags including
+  `--no-sandbox` removed, fresh CFT137 profile, and fresh CFT141 profile (`141.0.7390.76`, same
+  version as system Chrome) all use `h2` IPv6 and direct `206`. So not flags/profile/version.
+- Mirror-dependent manifestation: earlier system Edge hit `rr5---sn-25glenez` /
+  `rr5---sn-aigzrn76` -> `302 cms_redirect&ipbypass=yes&mip=2a09:...` -> CORS failure; later the same
+  Edge profile/video got `rr1---sn-u15hn5-5m` and direct `206` even with the IPv4/IPv6 mismatch. Mirror
+  host assignment is not stable; absence of a redirect in one run does not prove absence of mismatch.
+- `cft-md/profile/Default/Network/Network Persistent State` has `broken_alternative_services` QUIC
+  entries for `youtube.com`/`www.youtube.com`; fresh CFT also uses h2 IPv6 initially (no Alt-Svc path).
+- System Edge actual profile was driven for comparison via a junction to
+  `%LOCALAPPDATA%\Microsoft\Edge\User Data` (Edge/Chrome refuse remote debugging on default User Data);
+  Node/PowerShell reads of Edge profile files return EPERM (Controlled Folder Access/ACL), so compare
+  via CDP/extension APIs only. Scratch profiles/junction/cft141 cleaned afterward.
+- Local verified helper evidence under `.unlazy/` (gitignored): `ip-family-lab-{default,nobg,nons,minflags}.log`,
+  `ip-fresh-cft.log`, `sw-net-{lab,fresh,fresh141,edge,edge-noquic}.log`, `ip-family-edge.log`,
+  `edge-system-{headers,neterr}.log`, `.unlazy/edge-local-neterr.log`.
+- Product unchanged this investigation; no release. Commit `b22e7d4` on `mv3-version`.
+
+## 2026-12-22 — System-browser transport follow-up saved for future sessions
+- Do not assume CFT lab network behavior equals installed Edge/Chrome: check SW request protocol/IP
+  family (CDP `Network.enable` on the service worker target) and googlevideo redirect chain when
+  debugging network/CORS issues. Future regression testing should include redirected googlevideo
+  responses and/or a QUIC-enabled/warmed browser path.
+- Feedback sent to ext-dev-loop maintainer (guest report #4 in
+  `~/.ext-dev-loop/FEEDBACK-ext-dev-loop-2026-12-01.md`): missing network diagnostics in
+  `probe.mjs`, system-profile comparison procedure caveats, programmatic userScripts grant APIs,
+  and QUIC-vs-H2 lab skew.
