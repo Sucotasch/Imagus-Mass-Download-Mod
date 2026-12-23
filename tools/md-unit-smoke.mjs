@@ -6487,3 +6487,17 @@ return mdGetDefaults;`)(async () => {
     }
     console.log('md-unit-smoke: audit 2026-12-21 remediation contracts hold (both trees)');
 }
+
+// --- F-20: Video.js Player errors must not loop the error handler ----------
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const contentSrc = readNorm(tree, 'content/content.js');
+    const start = contentSrc.indexOf('content_onerror: function (e) {');
+    assert.ok(start >= 0, `F-20: ${tree} - content_onerror not found`);
+    const block = contentSrc.slice(start, contentSrc.indexOf('\n        content_onload:', start));
+    const code = block.replace(/\/\/[^\r\n]*/g, '');
+    assert.ok(/if \(this !== PVI\.PLAYER\) this\.removeAttribute\("src"\)/.test(code),
+        `F-20: ${tree} - DOM errors still clear src; the Video.js Player does not`);
+    assert.ok(!/PLAYER\.src\(\s*["']{2}\s*\)/.test(code),
+        `F-20: ${tree} - content_onerror must not call PLAYER.src("") (Video.js error loop)`);
+}
+console.log('md-unit-smoke: F-20 Video.js error handler does not loop (both trees)');

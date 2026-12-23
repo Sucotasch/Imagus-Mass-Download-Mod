@@ -4085,14 +4085,10 @@
             var src_res_arr = t.IMGS_c_resolved;
             var src = typeof this.src === "function" ? this.src() : this.src;
             if (!src) return;
-            if (this === PVI.PLAYER) {
-                // videojs Player is a Component, not a DOM element; it has no
-                // removeAttribute. Clear the source through the Player API and
-                // let the fallback chain below run (F-20).
-                try { PVI.PLAYER.src(""); } catch (_) { }
-            } else {
-                this.removeAttribute("src");
-            }
+            // Do not PLAYER.src(""): Video.js schedules its own code-4 error for
+            // an empty source without clearing cache_.src, so this handler
+            // would re-enter forever. The fallback below replaces the source.
+            if (this !== PVI.PLAYER) this.removeAttribute("src");
             do src_left = Array.isArray(src_res_arr) ? src_res_arr.shift() : null;
             while (src_left === src);
             if (!src_res_arr || !src_res_arr.length)
