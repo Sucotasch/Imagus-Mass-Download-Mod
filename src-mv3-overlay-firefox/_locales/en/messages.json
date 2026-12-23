@@ -820,5 +820,8 @@
 	},
 	"ASYNC_RULES": {
 		"message": "Force asynchronous requests"
+	},
+	"HZ_CURSORHINTS": {
+		"message": "Show mouse wheel action hints"
 	}
 }

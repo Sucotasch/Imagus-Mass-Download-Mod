@@ -763,5 +763,8 @@
 	},
 	"ASYNC_RULES": {
 		"message": "Vynutit asynchronní požadavky"
+	},
+	"HZ_CURSORHINTS": {
+		"message": "Zobrazovat nápovědy akcí kolečka myši"
 	}
 }

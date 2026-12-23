@@ -763,5 +763,8 @@
 	},
 	"ASYNC_RULES": {
 		"message": "Erzwingen Sie asynchrone Anfragen"
+	},
+	"HZ_CURSORHINTS": {
+		"message": "Mausrad-Aktionshinweise anzeigen"
 	}
 }

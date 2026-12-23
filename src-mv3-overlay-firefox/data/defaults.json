@@ -9,6 +9,7 @@
 		"delayOnIdle": true,
 		"zoomresized": 25,
 		"markOnHovered": "styled",
+		"cursorHints": true,
 		"preload": 0,
 		"placement": 0,
 		"scaleUp": false,

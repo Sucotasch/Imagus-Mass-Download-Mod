@@ -763,5 +763,8 @@
 	},
 	"ASYNC_RULES": {
 		"message": "Forceer asynchrone verzoeken"
+	},
+	"HZ_CURSORHINTS": {
+		"message": "Muiswielactiehints weergeven"
 	}
 }

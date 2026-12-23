@@ -763,5 +763,8 @@
 	},
 	"ASYNC_RULES": {
 		"message": "Forçar solicitações assíncronas"
+	},
+	"HZ_CURSORHINTS": {
+		"message": "Mostrar dicas de ação da roda do mouse"
 	}
 }

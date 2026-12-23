@@ -718,5 +718,8 @@
 	},
 	"ASYNC_RULES": {
 		"message": "Eşzamansız istekleri zorla"
+	},
+	"HZ_CURSORHINTS": {
+		"message": "Fare tekerleği eylem ipuçlarını göster"
 	}
 }

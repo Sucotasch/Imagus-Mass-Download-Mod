@@ -763,5 +763,8 @@
 	},
 	"ASYNC_RULES": {
 		"message": "Aszinkron kérések kényszerítése"
+	},
+	"HZ_CURSORHINTS": {
+		"message": "Egérgörgő-művelet-tippek megjelenítése"
 	}
 }

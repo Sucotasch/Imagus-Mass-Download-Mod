@@ -6501,3 +6501,31 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         `F-20: ${tree} - content_onerror must not call PLAYER.src("") (Video.js error loop)`);
 }
 console.log('md-unit-smoke: F-20 Video.js error handler does not loop (both trees)');
+
+// --- cursor action hints (upstream 12.14) ----------------------------------
+for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
+    const defs = JSON.parse(readNorm(tree, 'data/defaults.json'));
+    assert.strictEqual(defs.hz.cursorHints, true,
+        `CURSOR-HINTS: ${tree} - hz.cursorHints defaults to true`);
+    const options = readNorm(tree, 'options/options.html');
+    assert.ok(/<input[^>]*id="hz_cursorHints"[^>]*name="hz_cursorHints"[^>]*type="checkbox"/.test(options),
+        `CURSOR-HINTS: ${tree} - Options must expose the hz_cursorHints checkbox`);
+    const contentSrc = readNorm(tree, 'content/content.js');
+    assert.ok(/PVI\.CUR = doc\.createElement\("div"\)/.test(contentSrc)
+        && /PVI\.CUR\.id = "imagus-cursor"/.test(contentSrc)
+        && /docEl\.appendChild\(PVI\.CUR\)/.test(contentSrc),
+        `CURSOR-HINTS: ${tree} - the cursor hint element must be created in the shadow root`);
+    assert.ok(/setCursorHint: function \(e, target, state\)/.test(contentSrc)
+        && /PVI\.setCursorHint\(e, target\)/.test(contentSrc)
+        && /PVI\.setCursorHint\(e, null, "zoom"\)/.test(contentSrc),
+        `CURSOR-HINTS: ${tree} - full-zoom and hover hints must be wired`);
+    const css = readNorm(tree, 'content/styles.css');
+    assert.ok(/#imagus-cursor\s*\{/.test(css)
+        && /#imagus-cursor\.show/.test(css)
+        && /#imagus-popup\.dragging ~ #imagus-cursor/.test(css),
+        `CURSOR-HINTS: ${tree} - cursor hint styles must be present`);
+    const en = JSON.parse(readNorm(tree, '_locales/en/messages.json'));
+    assert.ok(en.HZ_CURSORHINTS && en.HZ_CURSORHINTS.message,
+        `CURSOR-HINTS: ${tree} - the HZ_CURSORHINTS message must exist`);
+}
+console.log('md-unit-smoke: cursor action hints wired (both trees)');

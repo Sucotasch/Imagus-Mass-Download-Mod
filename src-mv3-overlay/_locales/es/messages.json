@@ -763,5 +763,8 @@
 	},
 	"ASYNC_RULES": {
 		"message": "Forzar solicitudes asincrónicas"
+	},
+	"HZ_CURSORHINTS": {
+		"message": "Mostrar sugerencias de acción de la rueda del ratón"
 	}
 }

@@ -763,5 +763,8 @@
 	},
 	"ASYNC_RULES": {
 		"message": "Wymuś żądania asynchroniczne"
+	},
+	"HZ_CURSORHINTS": {
+		"message": "Pokaż wskazówki akcji kółka myszy"
 	}
 }

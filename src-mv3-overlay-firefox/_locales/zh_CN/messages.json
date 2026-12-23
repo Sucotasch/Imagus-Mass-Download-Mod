@@ -763,5 +763,8 @@
 	},
 	"ASYNC_RULES": {
 		"message": "强制异步请求"
+	},
+	"HZ_CURSORHINTS": {
+		"message": "显示鼠标滚轮操作提示"
 	}
 }

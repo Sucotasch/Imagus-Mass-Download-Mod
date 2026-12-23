@@ -763,5 +763,8 @@
 	},
 	"ASYNC_RULES": {
 		"message": "Forcer les requêtes asynchrones"
+	},
+	"HZ_CURSORHINTS": {
+		"message": "Afficher les indications d'action de la molette de la souris"
 	}
 }
