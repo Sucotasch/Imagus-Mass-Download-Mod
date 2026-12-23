@@ -575,6 +575,21 @@ FF-прогон — отдельная задача после релиза (з�
 `userScripts`, hover → Ctrl+Q → progress → файлы → Cancel → приватное окно → Browser Console).
 
 Не проверено в этом релизе: живой Firefox, `kind: pages` и JS-галереи в generic-режиме.
+
+> **Обновление 2026-12-22 (живой FF уже есть):** в `ext-dev-loop` работает
+> Firefox 157.0.1 через WebDriver BiDi (`probe.mjs --browser firefox` /
+> `.unlazy/ff-*.mjs`). Профиль `.ext-dev-loop/ff-upstream-grant2` один раз
+> получил `userScripts`-грант через баннер Options; грант переживает повторную
+> временную установку в тот же профиль (`extension-store-userscripts/data.safe.bin`),
+> повторный клик не нужен: hover-фикстура поднимает `.imagus` и тянет полный файл
+> без JS-ошибок (`.unlazy/ff-after-grant.mjs`, `ff-grant-keep.mjs`,
+> `ff-after-grant.log`, `ff-grant-keep.log`). Также сняты FF-прогоны
+> `ff-fz-run.mjs`, `ff-mse-preview` и `ff-yt-save-run`. Границы BiDi: свежий
+> профиль/`about:addons` требуют человека для гранта, extension-страницы
+> (`moz-extension://`) и браузерно-резервируемые клавиши вроде Ctrl+S не
+> управляются; это не отменяет live-FF smoke продукта. Факты и переписка с
+> харнесом — `~/.ext-dev-loop/LOCAL.md` и
+> `~/.ext-dev-loop/FEEDBACK-ext-dev-loop-2026-12-01.md`.
 G18 (single save) и G19 (тост после закрытия попапа) подтверждены владельцем вручную.
 
 ### 12.5 Generic-альбомы (ветка `exp/generic-albums`, в релиз не входит)
