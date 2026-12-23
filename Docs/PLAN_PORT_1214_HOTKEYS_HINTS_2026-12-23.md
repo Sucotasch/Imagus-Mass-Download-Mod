@@ -254,3 +254,226 @@ mass-download hotkey/popup, options UI), системный браузер — �
 2. Затем **редактор хоткеев** отдельной веткой по фазам B0–B4, с
    обязательными тестами миграции и поведения; без релиза до отдельного
    подтверждения и проверки в реальном браузере.
+
+## 6. Этап B: предварительные решения и проверка последствий (2026-12-23)
+
+Ниже — решения, зафиксированные до начала кодирования этапа B. Для каждого:
+что делаем, почему, чем платим и как проверяем.
+
+### D1. База порта
+
+- Берём состояние `v2026.12.14` (PR #184 уже в теге) и добавляем только
+  `4a0fa320` — контекст `popup.reset: "pending || popup"`.
+  В теге уже есть `d28b996f` (popup.reset), `efa23ba5` (без shiftFallback),
+  `e42d3264`/`9ed05248` (заметки редактора).
+- Не берём master-only `general.editSiteRule` и SieveUI-шорткаты
+  (`8ee4d820`, `f1016f05`), а также `30411fe1` (save-alert sync):
+  они относятся к функциям/экранам, которых у нас нет.
+- **Последствия:** редактор соответствует 12.14, которое видел автор issue;
+  не тянем зависимости 12.15+; меньше конфликтов в `options.js`.
+- **Проверка:** сравнение импортированных файлов с тегом + один фикс;
+  список действий/групп совпадает с upstream 12.14, кроме осознанно
+  исключённых/добавленных ниже.
+
+### D2. Не тащить действия для непортируемых функций
+
+- Исключаем из реестра `view.fullscreen` (fullscreen toggle из `a5bdfb03`,
+  его у нас нет), а также `fullscreen`/`fullscreen2` из legacy-таблиц
+  `keybindings-legacy.js`.
+- **Последствия:** клавиша `F` не начинает внезапно перехватываться;
+  в редакторе нет мёртвого действия; текущие пользователи ничего не теряют
+  (в нашем форке этих полей в `defaults.json`/Options не было).
+  Если позже портируем fullscreen-фичу — добавим действие и миграцию.
+- **Проверка:** тест «у каждого действия есть handler и English label»;
+  отсутствие `view.fullscreen`/`PVI.toggleFullscreen` в списках; старые
+  дефолты/экспорт не содержат fullscreen-полей.
+
+### D3. Наш масс-даунлоад-хоткей
+
+- Новое действие `general.massDownload`:
+  - группа `general`, `when: ""` (должен работать и без открытого попапа);
+  - дефолты `["ctrl+Q", "shift+Q", "ctrl+shift+Q"]` — точно повторяют
+    старую ветку `key === cfg.keys.downloadAll && (ctrlKey || shiftKey)`;
+  - label — существующий `HZ_SC_MASS_DOWNLOAD` (13 локалей уже имеют
+    перевод; в `tr` добавить строку/fallback); старые HZ_SC_* подписи не
+    удалять, пока они нужны нашему действию.
+- Обработчик в `content.js` (внутри маркерной секции
+  `>>> MASS-DOWNLOAD-HOTKEY`, синхронно в `content-block.js`):
+  `PVI.mdStartDownloadAll(doc)` с той же проверкой trusted/повторов, что и
+  раньше; без `PVI.downloadAllActive` обходного пути.
+- Legacy-миграция:
+  - `keys.downloadAll === "Q"` (дефолт) → overrides пустые;
+  - `keys.downloadAll === "K"` → `["ctrl+K", "shift+K", "ctrl+shift+K"]`;
+  - пустая строка → override `[]` (отключено);
+  - plain `Q` по-прежнему остаётся `view.flipVertical` (дефолт), как было:
+    старый код не запускал масс-скан по plain Q.
+- **Последствия:** `Ctrl+Q` (README), `Shift+Q` и `Ctrl+Shift+Q` работают
+  как раньше, теперь видны и переназначаемы в редакторе; конфликтов с
+  дефолтами нет; пользовательские `keys.downloadAll` переносятся.
+  `cfg.keys.downloadAll` после порта не читается ни правилами сита, ни UI,
+  поэтому в `LegacyKeys.view` его отдельно не восстанавливаем (но старый
+  `keys` в storage остаётся для downgrade/экспорта).
+- **Проверка:** unit-тесты миграции для Q / произвольной буквы / пусто /
+  мышиного значения; live Ctrl+Q, Shift+Q, Ctrl+Shift+Q, plain Q на
+  картинке-альбоме; поведение при повторном нажатии и при активном скане.
+
+### D4. Хранилище, defaults и миграция
+
+- В `data/defaults.json` (оба дерева): убрать объект `keys`, добавить
+  `"keybindings": {}` (как upstream). Старые `keys` в storage не удалять и
+  не перезаписывать.
+- В `updatePrefs` обоих деревьев (наш транзакционный merge):
+  - до цикла defaults: если пришёл `prefs.keys` и нет `keybindings` —
+    конвертировать `LegacyKeys.toOverrides(prefs.keys)`; если в storage нет
+    `keybindings`, но есть `keys` — конвертировать сохранённые;
+  - `keybindings` сохранять целиком (замена, не deep merge) через
+    `Keybindings.sanitizeOverrides(...)`;
+  - unknown action id из будущих версий сохранять (sanitize это делает);
+  - `cachedPrefs`/`initTab.hello.prefs` включают `keybindings` рядом с
+    `keys`; `readCfg()` в `common/app.js` запрашивает оба ключа.
+- В content после `PVI.keymap = Keybindings.createKeymap(cfg.keybindings)`
+  выставлять `cfg.keys = LegacyKeys.view(PVI.keymap)` — `[Extension]`
+  продолжает читать `cfg.keys.hz_open` (view отдаёт `""`).
+- Options export: `pref_keys` включает `keybindings` и `keys`; импорт
+  старого файла с одним `keys` конвертируется в `updatePrefs`.
+- **Последствия:** существующие кастомные хоткеи переезжают один раз;
+  fresh install получает `keybindings: {}`; downgrade на старую версию
+  видит старые `keys` (но не видит новые изменения из редактора — это
+  осознанная цена апстрим-схемы). `_chk_defaults.mjs` и smoke-локи,
+  ожидающие `keys.downloadAll`, обновляются на проверку `keybindings` и
+  реестра.
+- **Живое применение:** как и другие `hz`-настройки, новые хоткеи
+  подхватываются на уже открытых вкладках только после перезагрузки
+  страницы (сейчас `savePrefs` рассылает `prefsChanged` только для `da`);
+  в lab-тестах перезагружать вкладку после Save в Options. Это не новая
+  регрессия, но стоит явно проверить и записать в Docs.
+- **Проверка:** тесты миграции (стоковые keys → без overrides; кастомные
+  буквы/модификаторы/мышь; пустые значения; неизвестные ID сохраняются;
+  import old/new; `keys` после миграции не изменён); ручной экспорт/импорт;
+  проверить, что новый `keybindings` не ломает наш `sieveRev`/очередь
+  сохранений и `cachedPrefs` после рестарта SW.
+
+### D5. Загрузка модулей во все контексты
+
+- Chrome userScripts: оставляем три id (`main_world.js`, `app.js`,
+  `content.js`), но в дескриптор `content.js` кладём файлы в порядке
+  `common/keybindings.js` → `common/keybindings-legacy.js` →
+  `content/content.js` (document_idle); `app.js` уже отдельный
+  document_start. `mdSameUserScript` увидит изменение `js` и обновит
+  регистрацию без окна unregister/register.
+- Chrome SW: добавить `importScripts('../common/keybindings.js',
+  '../common/keybindings-legacy.js')` в начало `background/service.js`.
+- Firefox: добавить эти два файла в `background.scripts` манифеста FF
+  перед `background/service.js` (FF event page без importScripts).
+- Options: подключить `common/keybindings.js`, `options/shortcuts.js` перед
+  `options.js` (после `app.js`; наш `options-init.js` остаётся первым).
+- **Последствия/риски:** страницы, уже открытые до обновления расширения,
+  получат новый content.js только после перезагрузки/обновления инъекции;
+  ensure-тест `md-unit-smoke` должен ожидать 3 id и новый список `js`;
+  FF-манифест остаётся в разрешённой 3-файловой дельте.
+- **Проверка:** `md-unit-smoke` (ensure healthy/changed/stale), чистая
+  загрузка unpacked в lab (Chrome), `md-ff-delta`, отсутствие ошибок
+  `Keybindings is not defined`/`LegacyKeys is not defined` во всех
+  контекстах.
+
+### D6. Диспетчер в `content.js`
+
+- Портировать из 12.14: `shortcutActions`, `shortcutContext`,
+  `resolveShortcut`, `runShortcutAction`, `loadKeymap`, обработчики
+  модификатор-тапов (`trackModifierTap`, `cancelModifierTap`,
+  `keyup_modifierTap`), новый `key_action`, клавиатурные хелперы
+  (`isTextInput`, `seekMediaBy`, `changeMediaVolume`, `changeMediaSpeed`,
+  `stepMediaFrame`, `setResizeMode`). Наши `keyup_freeze`/`keyup_pause`
+  сохраняем/сверяем с upstream (в 12.14 `pauseKey` используется для hold).
+- Клавиатурный ввод: НЕ добавлять второй `keydown`-listener (у нас уже
+  есть trusted-listener в `common/app.js`, вызывающий
+  `catchEvent.onkeydown`). Добавить trusted-`keyup`-путь для нового
+  `key_action` (в `app.js` или отдельным listener в content) так, чтобы не
+  было двойной обработки; проверить `isTrusted`.
+- Заменить синтетические `PVI.key_action({which:...})` на прямые действия:
+  - wheel volume/seek → `runShortcutAction("media.volumeUp/Down/forward/back")`;
+  - toolbar `goto` → `runShortcutAction("album.jump")`;
+  - правый клик full-zoom → `runShortcutAction(view.fullZm || e.shiftKey ? "view.fullZoomOtherMode" : "view.fullZoom")`;
+  - mouseup M1/M3/M4 в `releaseFreeze` — оставить как upstream (новый
+    `key_action` умеет mouse chord);
+  - iframe-сообщения: поддержать `d.shortcutAction` →
+    `runShortcutAction` + `key_action` для keydown, сохранив нашу
+    A1-маршрутизацию `from_frame`.
+- Наш `MASS-DOWNLOAD-HOTKEY` — внутри `shortcutActions`, маркерная секция
+  обновляется в обоих файлах через `sync-content-block`; `md-marker-check`
+  должен остаться зелёным.
+- **Последствия:** это самая рискованная часть — меняется вся обработка
+  клавиш. Поведенческие отличия PR (точные модификаторы, пустые клавиши
+  проходят странице, Ctrl+стрелки `preventDefault`, shadowed keys,
+  Ctrl-варианты во время загрузки, объединённый `popup.reset`) принимаем
+  осознанно и проверяем тестами. Наш `M` mute, resize-клавиши, Save,
+  full-zoom, pause-hold, iframe и mass-хоткей должны сохраниться.
+- **Проверка:** unit/эквивалентные сценарии + живой lab:
+  Save Ctrl+S (реально скачивает), copy image/url, open tab/background/window,
+  full-zoom Z/Enter/Shift, album arrows/Home/End/Shift+End, resize 1-5/0,
+  video Space/hold/Space+Ctrl/M/Ctrl+Arrows/Shift+Arrows/Shift+0-9/frames,
+  rotate/flip/hiRes/caption/history/prefs/toggleSite/preload,
+  toolbar buttons, wheel volume/seek/album, right-click full-zoom,
+  mass Ctrl+Q/Shift+Q/Ctrl+Shift+Q, контекст text input, iframe.
+
+### D7. Options UI
+
+- Заменить старый список `keys_*` на `#shortcut_editor` (как в 12.14),
+  сохранив наши секции mass-download, Grants, Sieve, Info и
+  `options-init.js`. Добавить/портировать CSS `.shortcut-*` (~360 строк,
+  он не использует CSS-переменные и не конфликтует с нашими темами).
+- В `options.js`:
+  - удалить ветку `prefs.keys[...]` и `prefs.keys.hz_open = ""`; при save
+    добавлять `prefs.keybindings = ShortcutEditor.getOverrides()`;
+  - вызывать `ShortcutEditor.init/load` и перерисовывать редактор при
+    смене `singleArrowTimeJumpInAlbum` и `actTrigger`;
+  - игнорировать `#shortcut_editor` в `onValueChange`, поиске/фильтрах и
+    старом `keyHandler` (последний удалить/ограничить);
+  - в save/import/export и `pref_keys` включить `keybindings`; save-кнопка
+    должна реагировать на изменения редактора (проверить наш dirty-механизм
+    и `save_button` alert);
+  - поиск Options должен находить `.shortcut-row`/`.shortcut-group`.
+- Локали: перенести новые `SC_*` сообщения из 12.14 (в upstream они уже
+  переведены на все 14 языков — 372 ключа/локаль); удалять старые
+  `HZ_SC_*`/`SC_*` только после grep, **оставив** `HZ_SC_MASS_DOWNLOAD`.
+  Наши `DA_*` и кастомные строки сохраняются.
+- **Последствия:** пользователи видят новый редактор вместо старых полей;
+  старые `keys`-настройки в Options больше не редактируются напрямую, но
+  мигрированы при первом запуске; импорт старого экспорта работает.
+  Options-страница становится тяжелее по DOM (56+ действий), но нагрузка
+  только на Options, не на страницы.
+- **Проверка:** lab Options Chrome: открыть, поиск, фильтры, запись
+  клавиши/мыши/одиночного модификатора, stop/cancel, удаление/reset/reset
+  all, conflict/shared, save → reload → значения сохранились, импорт
+  старого JSON с кастомными keys, экспорт содержит оба ключа,
+  `verify-ui-config`, `md-unit-smoke`.
+
+### D8. Тесты и критерии готовности
+
+- Отдельный тест реестра/миграции (`tools/keybindings-smoke.mjs` или
+  адаптация `test/keybindings.test.mjs`): нормализация, resolution,
+  контексты, конфликты, sanitize, unknown ids, миграция legacy, наш
+  `general.massDownload`, отсутствие `view.fullscreen`, все id имеют
+  handler и label.
+- Обновить `tools/md-unit-smoke.mjs` (старые локи на `key_action`,
+  `cfg.keys.downloadAll`, `keys_` в options, userScripts-дескриптор) и
+  `tools/_chk_defaults`/`verify-ui-config` при необходимости.
+- Прогнать все гейты + live lab матрицу D6/D7 + проверить Pawchive/YouTube
+  MSE/Save после смены диспетчера; перед релизом — системный браузер по
+  отдельному запросу. Firefox — статические гейты (живой FF-прогон
+  ограничен средой).
+- **Rollback:** код не релизится до проверки; старые `keys` остаются в
+  storage; при откате на предыдущую версию её `key_action` продолжит
+  работать с `keys` (потеряются только новые правки, сделанные в
+  редакторе).
+
+### D9. Порядок и go/no-go
+
+1. B0 (модули + тесты без смены поведения) → все гейты зелёные.
+2. B1 (storage/migration/defaults) → тесты миграции + ручной экспорт/импорт.
+3. B2 (диспетчер content) → эквивалентные сценарии D6; при любом
+   расхождении в Save/mass/toolbar/wheel/iframe — стоп и разбор до
+   перехода к Options.
+4. B3 (Options UI) → lab-сценарии D7.
+5. B4 — полный прогон гейтов и живая проверка; релиз только по отдельной
+   команде.
