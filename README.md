@@ -159,7 +159,9 @@ src-mv3-overlay/
 │   └── service.js             # Service Worker + importScripts mass-download
 ├── content/
 │   ├── content.js             # Content script (PVI + inline mass-download)
-│   └── relay.js               # Upstream relay
+│   ├── async_request.js       # Async-sieve request helper
+│   ├── main_world.js          # Page-world bridge
+│   └── youtube-mse.js         # YouTube MSE preview/remux glue
 ├── mass-download/
 │   ├── service-init.js        # Global variables (queues, stats)
 │   ├── service-core.js        # Filter, download, progress, groups
@@ -395,7 +397,7 @@ Optional settings inherited from upstream Imagus Reborn 2026.9:
   the domains are computed in the content script, and `{link_domain}` is the
   domain of the link you hover (not of the media file — use `{file_domain}` for
   that; they differ on CDN-fronted sites).
-- **Scale up small images** (hotkey `` ```, rebindable): while an image popup
+- **Scale up small images** (hotkey `` ` ``, rebindable): while an image popup
   is open, toggle enlarging small images to fill the window.
 
 > ⚠ **Scope of the download directory:** it applies **only to native Imagus
@@ -524,7 +526,7 @@ Cancel is always available via the **Cancel** button in the progress tab.
 | Extension not loading | Ensure Developer Mode is enabled |
 | Mass download not starting | Check page permissions in Options |
 | Downloads failing | Increase timeout in Download All settings |
-| Service Worker suspending | A period alarm in the service worker keeps it alive during long scans; the content script also plays a silent looping audio as a secondary keep-alive |
+| Service Worker suspending | A periodic alarm in the service worker keeps it alive during long scans; the content script also plays a silent looping audio as a secondary keep-alive |
 | Sieve rules not working | Validate JavaScript syntax in editor |
 
 ### Debug Mode
@@ -552,7 +554,7 @@ chrome.storage.local.get(null, console.log)
 
 This build is an experimental overlay on top of Imagus Reborn. Compared with the stable 2026.7.25.1 line, the mass-download subsystem has been substantially reworked:
 
-### Ported from upstream v2026.9.6 (this release, v2026.9.6.1)
+### Ported from upstream v2026.9.6 (v2026.9.6.1)
 
 - **Copy URL button (C)** in the hover-popup toolbar; double click copies the whole album as clean URLs.
 - **New download-directory domains:** `{file_domain}` (the media file's own domain) plus a corrected `{link_domain}` — both now computed in the content script instead of the service worker.
@@ -841,6 +843,9 @@ git checkout mv3-version
 | Стоп-слова | ad, banner, icon, logo, avatar, profile, user | Исключить URL содержащие это |
 | Скачивать неизвестные типы | true | Скачивать файлы с неизвестным MIME |
 | Таймаут разрешения | 8 с | Макс. время на разрешение sieve правила |
+| Обработка альбомов | Видимые + эта галерея | Область альбомов при масс-скане: `visible`, `current` (страницы открытой галереи, насколько их раскрывает правило), `all` (все галереи, достижимые со страницы) |
+| Обнаружение галерей | false | Экспериментально: переходить по странице миниатюры, если ссылка не совпала с правилом сайта, и использовать её медиа как альбом |
+| Макс. страниц галереи за скан | 0 (все) | Бюджет обнаружения галерей в масс-скане; считаются только новые загрузки страниц |
 | Показывать вкладку прогресса | true | Автоматически открывать вкладку прогресса |
 | Макс. записей прогресса | 100 | Лимит записей в истории загрузок |
 
@@ -857,6 +862,8 @@ git checkout mv3-version
     "downloadOnUnknown": true,
     "resolutionTimeout": 8,
     "albumMode": "current",
+    "genericAlbums": false,
+    "genericScanCap": 0,
     "showProgressTab": true,
     "maxProgressRecords": 100
 }
@@ -900,7 +907,7 @@ if (url.match(/\/thumb\/(\d+)\//)) {
   вычисляются в контент-скрипте, а `{link_domain}` — домен ссылки, на которую
   наведён курсор (не домен файла — для него есть `{file_domain}`; на сайтах
   с CDN они различаются).
-- **Увеличение мелких изображений** (хотkey `` ```, переназначается): при
+- **Увеличение мелких изображений** (хоткей `` ` ``, переназначается): при
   открытом попапе переключает растягивание маленьких картинок до окна.
 
 > ⚠ **Область действия каталога:** он применяется **только к штатным загрузкам
@@ -1022,7 +1029,7 @@ chrome.storage.local.get(null, console.log)
 
 Эта сборка — экспериментальный оверлей поверх Imagus Reborn. По сравнению со стабильной веткой 2026.7.25.1 подсистема массовой загрузки существенно переработана:
 
-### Портировано из upstream v2026.9.6 (этот релиз, v2026.9.6.1)
+### Портировано из upstream v2026.9.6 (v2026.9.6.1)
 
 - **Кнопка Copy URL (C)** в тулбаре попапа; двойной клик копирует весь альбом чистыми URL.
 - **Новые домены каталога загрузок:** `{file_domain}` (домен самого файла) и исправленный `{link_domain}` — оба теперь вычисляются в контент-скрипте.
@@ -1103,4 +1110,4 @@ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
 
 ---
 
-*Last Updated: 2026-10-24 | Version: 2026.10.24.1 (Chrome + Firefox 136+)*
+*Last Updated: 2026-12-23 | Version: 2026.12.23.1 (Chrome + Firefox 136+)*
