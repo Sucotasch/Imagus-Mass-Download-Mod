@@ -12,7 +12,6 @@ var sieveRev = 0;
 // === MASS DOWNLOAD ===
 importScripts('../lib/acorn.min.js', 'async_transform.js');
 importScripts('../mass-download/service-init.js', '../mass-download/service-core.js', '../mass-download/md-dnr.js');
-importScripts('../data/youtube-rule.js');
 
 const platform = navigator.userAgent.includes('Firefox') ? "firefox" : "chrome";
 
@@ -320,8 +319,6 @@ async function updateSieve(local, retryCount = 0, useMirror = false, force = fal
             }
             newSieve = merged;
         }
-        const restoredSieve = mdEnsureYoutubeRule(newSieve);
-        if (restoredSieve) newSieve = restoredSieve;
         const saveErr = await updatePrefs({ sieve: newSieve });
         if (saveErr) return { error: "Sieve could not be saved: " + (saveErr.message || saveErr) };
         await cfg.set({ sieveUpdateLast: Date.now() });
@@ -682,45 +679,6 @@ function mdPrefArray(prefs, storedPrefs, defaults, key) {
     return Array.isArray(value) ? value : defaults[key];
 }
 
-// Drop/refresh only the generated YouTube local override; a user's own
-// _YOUTUBE override (no generated marker) is left alone. The shipped rule is
-// kept first so it wins over the remote YOUTUBE rule (first sieve match wins).
-function mdIsGeneratedYoutubeRule(rule) {
-    if (!rule || typeof rule.res !== "string") return false;
-    return rule.res.includes("IMAGUS_YT_MSE_RULE_V1")
-        || rule.res.includes("parseDecsig")
-        || rule.res.includes("clientName: 'ANDROID'")
-        || rule.res.includes("clientName: 'VISIONOS'")
-        || rule.res.includes('type="iframe"')
-        || rule.res.includes("adaptiveFormats")
-        || rule.res.includes("pickAudioTrack");
-}
-
-function mdEnsureYoutubeRule(sieve) {
-    if (!sieve || typeof sieve !== "object" || Array.isArray(sieve)) return null;
-    if (typeof MD_YT_MSE_RULE === "undefined" || !MD_YT_MSE_RULE || !MD_YT_MSE_RULE.res) return null;
-    const current = sieve._YOUTUBE;
-    if (current && !mdIsGeneratedYoutubeRule(current)) return null; // user-authored override
-    const keys = Object.keys(sieve);
-    if (keys[0] === "_YOUTUBE" && current && typeof MD_YT_MSE_RULE.link === "string"
-        && current.link === MD_YT_MSE_RULE.link && current.res === MD_YT_MSE_RULE.res) {
-        return null; // already installed and up to date
-    }
-    const restored = { _YOUTUBE: JSON.parse(JSON.stringify(MD_YT_MSE_RULE)) };
-    for (const key in sieve) {
-        if (key === "_YOUTUBE") continue;
-        restored[key] = sieve[key];
-    }
-    // Previous generated overrides disabled the remote rule; re-enable it as
-    // the secondary fallback when it was disabled by that generation only.
-    if (current && mdIsGeneratedYoutubeRule(current) && restored.YOUTUBE && restored.YOUTUBE.off === 1) {
-        const yt = Object.assign({}, restored.YOUTUBE);
-        delete yt.off;
-        restored.YOUTUBE = yt;
-    }
-    return restored;
-}
-
 // --- YouTube player fetch (background) + tab-scoped CORS DNR ---
 const MD_YT_PLAYER_RULE_ID = 9501;
 const MD_YT_MSE_RULE_BASE = 9510;
@@ -1031,8 +989,6 @@ async function updatePrefs(prefs, callback) {
         // window.
         if (hasIncomingSieve) {
             changes.sieve = parsedSieve;
-            const restoredSieve = mdEnsureYoutubeRule(changes.sieve);
-            if (restoredSieve) changes.sieve = restoredSieve;
             cacheSieve(changes.sieve);
             mdBumpSieveRev();
         } else if (prevSieve) {
@@ -1050,13 +1006,7 @@ async function updatePrefs(prefs, callback) {
         if (!data?.sieve) {
             await updateSieve(false);
         } else {
-            let storedSieve = data.sieve;
-            const restoredSieve = mdEnsureYoutubeRule(storedSieve);
-            if (restoredSieve) {
-                storedSieve = restoredSieve;
-                await cfg.set({ sieve: restoredSieve });
-            }
-            cacheSieve(storedSieve);
+            cacheSieve(data.sieve);
             mdBumpSieveRev();
         }
     }

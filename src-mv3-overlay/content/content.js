@@ -3240,7 +3240,10 @@
             // flight keeps the partial accumulator (duplicates inside its own
             // album, never another gallery's); the rendered album is replayed
             // from PVI.stack anyway.
-            if (PVI.res_trg !== trg) {
+            // Rule-internal source lookups (e.g. RuTracker's this.find({src: thumbnail}))
+            // pass a synthetic target without nodeType; they must not take ownership of
+            // the active {loop} chain. Gallery Save's synthetic target passes sendNow.
+            if ((sendNow || trg.nodeType === 1) && PVI.res_trg !== trg) {
                 PVI.res = undefined;
                 PVI.res_owner = undefined;
                 PVI.res_trg = trg;
@@ -8260,6 +8263,15 @@
                         var s = PVI.find(showTrg, x, y);
                         if (s === 1) return;
                         if (s && s !== false) { PVI.TRG = showTrg; PVI.load(s); PVI.show(); }
+                        else if (s === null) {
+                            // Pending async rule resolve: keep the same hover
+                            // flow as m_over instead of resetting and dropping
+                            // the answer as a canceled hover.
+                            PVI.TRG = showTrg;
+                            PVI.SRC = null;
+                            PVI.fireHide = true;
+                            PVI.load(null);
+                        }
                         else PVI.reset();
                     } catch (e) { PVI.reset(); }
                 };

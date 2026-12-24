@@ -17,20 +17,20 @@ Enlarges thumbnails and shows images/videos when hovering over links.
 
 Mod:
 - **Advanced Mass Download:** A completely redesigned two-phase algorithm scans the page, validates URLs in the background, and uses heuristics to find the best quality media, ensuring more accurate and reliable downloads.
-- **Album handling:** the mass scan can save only the visible items, the visible items plus the pages of the gallery you are in (as far as its site rule expands them), or every gallery reachable from the page. Choose it in **Options → Download All → Album handling** or the popup's **Albums** selector.
-- **Gallery detection (experimental):** when a thumbnail's link is not covered by a site rule, follow its page and use its media as an album. Hover follows one page per deliberate hover; the mass scan follows linked pages up to **Max gallery pages per scan** (0 = all). Rules always win; off by default.
-- **Gallery Save:** Open Imagus' gallery grid, tick items with checkboxes, and save them all — cells carry proven full-size URLs; links without a preview yet are resolved through the engine automatically.
+- **Album handling:** the mass scan can save only the visible items, the visible items plus the pages of the gallery you are in (as far as its site rule expands them), or every gallery reachable from the page. Choose it in **Options → Preferences → Mass Download → Album handling** or the popup's **Albums** selector.
+- **Gallery detection (experimental):** when no site rule matches a thumbnail's linked page URL, follow its page and use its media as an album. Hover follows one page per deliberate hover; the mass scan follows linked pages up to **Max gallery pages per scan** (0 = all). Site rules take priority; off by default.
+- **Gallery Save:** Open Imagus' gallery grid, tick items with checkboxes or click **Select all**, then click **Save Selected (N)** or **Save All** — cells carry proven full-size URLs; links without a preview yet are resolved through the engine automatically.
 - **Copy URL Button (C):** The hover-popup toolbar has a **C** button (upstream 9.6): one click copies the current media URL, a double click copies the whole album as clean URLs (one per line, no `data:` URIs). The classic **Ctrl+C** double-press still copies the hovered item's *title text* — unlike upstream, this behavior was deliberately kept (upstream users filed [issue #144](https://github.com/hababr/Imagus-Reborn/issues/144) after losing it).
 - **Quick Start Hotkey:** Press `Ctrl+Q` to instantly start the mass download process on the current page.
 - **Persistent Progress UI:** A dedicated tab opens to show the real-time progress of all downloads. It provides detailed stats on completed, pending, failed, and skipped files.
 - **Powerful Pre-download Filtering:** To avoid downloading unwanted content, the mod includes a robust filtering system:
-  - **Pre-scan Filtering:** In-page filtering of invisible elements and elements matching stop-words *before* the main scan, significantly improving performance on large pages.
-  - **Stop-Words:** Configure a list of keywords in the settings to exclude links containing them (e.g., "avatar", "profile").
+  - **Pre-scan Filtering:** In-page filtering of invisible elements and elements matching excluded keywords *before* the main scan, significantly improving performance on large pages.
+  - **Excluded Keywords (CSS/Text):** Configure a comma-separated list of words to skip elements whose text/alt/title or URL matches them (e.g., "avatar", "profile").
   - **Filter by Type & Size:** Automatically skips common UI image types and checks file sizes before downloading to avoid tiny images or videos. These values are configurable.
 - **Hotlink Protection (Referer-Retry):** when a CDN rejects the resolution/download with 403, the worker asks the initiating tab for the same page (same-origin, cookies + Referer); 429/503 answers are marked rate-limited and are not retried as a burst.
 - **Operation Control:** The download process can be fully canceled at any time. Failed or canceled downloads can be retried individually from the progress page.
 - **Download Diagnostics:** The progress tab can export a text log of every item (content type, file size, HTTP status, filter method, HD flag, source) along with session statistics and active settings — useful for debugging blocked or skipped downloads.
-- **Firefox build:** a mirrored `src-mv3-overlay-firefox` tree ships the same feature set for Firefox 136+ (see installation below). Firefox support is real only from **v2026.8.20.9** — earlier overlay releases shipped a background that died on load, so the extension did nothing there. Current release: **v2026.12.23.1**.
+- **Firefox build:** a mirrored `src-mv3-overlay-firefox` tree ships the same feature set for Firefox 136+ (see installation below). Firefox support is real only from **v2026.8.20.9** — earlier overlay releases shipped a background that died on load, so the extension did nothing there. Current release: **v2026.12.24.1**.
 
 ## 🛠 Installation (Developer Mode)
 
@@ -56,7 +56,7 @@ The extension is now installed and ready to use.
 4. Temporary add-ons are removed when Firefox closes; repeat step 2 for a new session.
 
 ## Usage
-Pin the extension button on the Chrome toolbar, go to a page with a video or image gallery, click the button and follow the instructions that appear below it. After starting the bulk download, a new tab with progress, statistics and controls will open. Filtering options can be changed in the main extension settings, section Download All Settings.
+Pin the extension button on the Chrome toolbar, open a page with images or videos, click the button, and use **Download All Media** in the popup. After starting the bulk download, a new tab with progress, statistics, and controls opens. Filtering options are in the settings page under **Preferences → Mass Download** (open it via **More options…** in the popup or the **Options** context-menu item).
 
 ---
 
@@ -116,14 +116,14 @@ This community-driven modification focuses on feature expansion and long-term co
 |---------|-------------|
 | **Two-Phase Download Algorithm** | Scans page → Validates URLs → Selects best quality → Downloads |
 | **Album Handling** | Visible only / visible + the open gallery's pages / every gallery reachable from the page (mass scan only) |
-| **Gallery Detection** | Experimental: when no site rule matches the link, follow the thumbnail's page and use its media as an album (off by default) |
-| **Gallery Save** | Checkboxes in the gallery grid: tick items and save them all at once |
+| **Gallery Detection** | Experimental (off by default): when no site rule matches the thumbnail's linked page URL, follow that page and use its media as an album; bounded in the mass scan by Max gallery pages per scan |
+| **Gallery Save** | Checkboxes in the gallery grid: **Select all**, **Save Selected (N)**, **Save All** |
 | **Quick Start Hotkey** | `Ctrl+Q` instantly starts mass download on current page |
 | **Persistent Progress UI** | Dedicated tab shows real-time download statistics |
-| **Pre-download Filtering** | Filter by type, size, stop-words before downloading |
+| **Pre-download Filtering** | Filter by type, size, and excluded keywords before downloading |
 | **Hotlink Protection** | 403 resolution retried through the initiating tab; 429/503 is rate-limited, not retried as a burst |
 | **Circuit Breaker Protection** | Auto-disables validation on high failure rates (>70%) |
-| **Operation Control** | Cancel, retry failed downloads individually |
+| **Operation Control** | Pause/Resume, Cancel All, Retry failed rows individually |
 
 ---
 
@@ -156,28 +156,42 @@ This community-driven modification focuses on feature expansion and long-term co
 src-mv3-overlay/
 ├── manifest.json              # Extension manifest (MV3)
 ├── background/
-│   └── service.js             # Service Worker + importScripts mass-download
+│   ├── async_transform.js     # Async rule transform helper (acorn)
+│   └── service.js             # Service Worker + mass-download helpers
 ├── content/
-│   ├── content.js             # Content script (PVI + inline mass-download)
+│   ├── content.js             # Content script (PVI + inline mass-download patches)
 │   ├── async_request.js       # Async-sieve request helper
 │   ├── main_world.js          # Page-world bridge
-│   └── youtube-mse.js         # YouTube MSE preview/remux glue
+│   ├── youtube-mse.js         # YouTube MSE preview/remux glue
+│   ├── content.css
+│   └── styles.css
 ├── mass-download/
 │   ├── service-init.js        # Global variables (queues, stats)
 │   ├── service-core.js        # Filter, download, progress, groups
-│   └── content-block.js       # Reference file for content.js patches
+│   ├── md-dnr.js              # Declarative Net Request Referer rules
+│   └── content-block.js       # Reference copy of content.js patch blocks
 ├── common/
 │   └── app.js                 # Shared utilities (Port, readCfg)
 ├── options/
-│   ├── options.html           # Settings page (including da_* settings)
-│   ├── popup.html             # Toolbar popup → downloadAll
-│   ├── download-progress.html # Progress tracking UI
+│   ├── options.html / options.js / options.css / options-init.js
+│   ├── popup.html / popup.js  # Toolbar popup
+│   ├── download-progress.html / download-progress.js
 │   └── SieveUI.js             # Rule editor component
+├── offscreen/
+│   ├── offscreen.html
+│   └── offscreen.js
 ├── data/
 │   ├── defaults.json          # Default configuration
 │   └── sieve.json             # Media extraction rules
-└── lib/
-    └── ace/                   # Code editor library
+├── vendor/
+│   ├── mp4box.all.js          # MP4Box.js for YouTube remux
+│   └── LICENSE-mp4box.txt
+├── lib/
+│   ├── ace/                   # Code editor library
+│   ├── acorn.min.js
+│   ├── beautify.min.js
+│   └── videojs_mod.js / videojs_mod.css
+└── _locales/                  # UI translations
 ```
 
 ### Message Passing Flow
@@ -312,32 +326,35 @@ git checkout mv3-version
 
 ### Accessing Settings
 
-1. Click extension icon in toolbar
-2. Select **"Options"** from the extension popup or context menu
-3. Navigate through tabs:
-   - **General**: Core Imagus settings
-   - **Sieves**: Media extraction rules
-   - **Download All**: Mass download configuration
+1. Click the extension icon in the toolbar.
+2. In the popup, **Download All Media** starts a scan; the **Albums** selector chooses the album handling mode for the next scan, and **More options…** opens the settings page. You can also right-click the toolbar icon and choose **Options**.
+3. The settings page has these tabs: **Preferences**, **Shortcuts**, **Sieve**, **Grants**, **Info**.
+   - **Preferences** contains the general Imagus settings, including the **Mass Download** section
+   - **Shortcuts** contains the rebindable hotkeys
+   - **Sieve** contains the site media extraction rules (the rule editor)
 
 ### Key Configuration Options
 
 #### Mass Download Settings (`da` namespace in `defaults.json`)
 
+These controls are in **Options → Preferences → Mass Download**:
+
 | Setting | Default | Description |
 |---------|---------|-------------|
 | Max Concurrent Filters | 5 | Parallel HEAD/GET validation requests |
-| Max Concurrent Downloads | 3 | Parallel chrome.downloads |
-| Min Image Size | 45 KB | Skip images smaller than this |
-| Min Video Size | 2 MB | Skip videos smaller than this |
-| Excluded Extensions | .svg, .ico, .gif | Don't download these file types (matched by MIME and/or URL extension) |
-| Stop Words | ad, banner, icon, logo, avatar, profile, user | Exclude URLs containing these |
-| Download Unknown Types | true | Download files with unknown MIME type |
-| Resolution Timeout | 8 s | Max time to resolve a sieve rule (also the generic page-fetch timeout) |
-| Album Handling | Visible + this gallery | Mass-scan album scope: `visible`, `current` (the open gallery's own pages, as far as its rule expands them), `all` (every gallery reachable from the page) |
-| Gallery Detection | false | Experimental: follow a thumbnail's page when no site rule matches the link, and use its media as an album |
-| Max Gallery Pages per Scan | 0 (all) | Discovery budget for Gallery Detection in the mass scan; only new page fetches count |
-| Show Progress Tab | true | Auto-open progress tab on scan start |
-| Max Progress Records | 100 | Limit entries in download history |
+| Max Concurrent Downloads | 3 | Parallel `chrome.downloads` downloads; set 1 to save in page order |
+| Min Image Size (KB) | 45 | Skip images smaller than this; 0 disables the limit |
+| Min Video Size (MB) | 2 | Skip videos smaller than this; 0 disables the limit |
+| Excluded Extensions | `.svg, .ico, .gif` | Skip these file types (matched by MIME and/or URL extension) |
+| Excluded Keywords (CSS/Text) | ad, banner, icon, logo, avatar, profile, user | Skip elements whose text/alt/title or URL matches one of these words |
+| Download Unknown Types | true | Download files with an unknown MIME type |
+| Resolution Timeout (s) | 8 | Max time for a site rule to resolve a preview (minimum 3; also the generic page-fetch timeout) |
+| Show Progress Tab | true | Auto-open the progress tab on scan start |
+| Max Progress Records | 100 | Limit rows kept in the progress list |
+| Warn before downloading held album images above N (0 = never) | 200 | Ask before downloading held album images when there are more than N |
+| Album handling | Visible + this gallery | Mass-scan album scope: **Visible only**, **Visible + this gallery**, or **All galleries on the page** |
+| Gallery detection (experimental) | false | Off by default: when no site rule matches a thumbnail's linked page URL, follow that page and use its media as an album |
+| Max gallery pages per scan | 0 (all) | Discovery budget for Gallery detection in the mass scan; only new page fetches count |
 
 These values live under the `"da"` key in `data/defaults.json`:
 
@@ -355,58 +372,94 @@ These values live under the `"da"` key in `data/defaults.json`:
     "genericAlbums": false,
     "genericScanCap": 0,
     "showProgressTab": true,
-    "maxProgressRecords": 100
+    "maxProgressRecords": 100,
+    "albumConfirmMin": 200
 }
 ```
 
 ### Sieve Rules Editor
 
-The extension includes an embedded **Ace Editor** for modifying sieve rules:
+The **Sieve** tab includes an embedded **Ace Editor** for modifying site rules:
 
-1. Go to **Options → Sieves**
-2. Select website pattern
-3. Edit JavaScript transformation rules
+1. Open **Options → Sieve**
+2. Select a rule or click **+** (tooltip **New rule**) to create one; use the pencil icon (tooltip **Rename rule**) to rename it
+3. Edit the rule fields (`link`, `url`, `res`, `img`, `to`, `note`); JavaScript bodies in `res`/`url`/`to` start with `:` and are edited in Ace
 4. Click **Save** to apply
 
 ### Sieve Update Source
 
 The URL used for sieve updates is configurable:
 
-1. Go to **Options → Sieves**
-2. Click the **≡** (details) button in the top toolbar of the sieve list
-3. In the revealed panel set **Sieve repository URL** (GitHub raw or jsDelivr mirror)
+1. Open **Options → Sieve**
+2. Click the **≡** button (tooltip **Details**) in the top toolbar of the rule list
+3. In the revealed panel, set **Sieve repository URL (GitHub raw or jsDelivr mirror)** and keep **Automatically update Sieve** checked for weekly updates
 4. Click **Save**
 
 Weekly automatic updates use this URL. If GitHub returns HTTP 429 (rate limit), the extension automatically falls back to the jsDelivr mirror of the same repository.
 
-Example Sieve Rule:
-```javascript
-// Example: Extract high-res image from thumbnail URL
-if (url.match(/\/thumb\/(\d+)\//)) {
-    return url.replace('/thumb/', '/original/');
+Example Sieve Rule (JSON rule entry):
+```json
+{
+    "Example": {
+        "link": "^example\\.com/thumb/(\\d+)\\.jpg",
+        "to": "https://example.com/full/$1.jpg"
+    }
 }
 ```
 
-### Download Directory & Small-Image Scale-Up
+<a id="optional-youtube-rule"></a>
+### Optional YouTube Rule with Sound (Manual)
 
-Optional settings inherited from upstream Imagus Reborn 2026.9:
+This build keeps the MSE YouTube runtime, but the `_YOUTUBE` rule is **not installed automatically** any more. YouTube links use the standard remote `YOUTUBE` rule unless you add an optional `_YOUTUBE` rule yourself. Two variants are provided below:
 
-- **Download directory** (Options → Sieves → ⚙ details panel): route downloads
-  into subfolders built from `{page_domain}`, `{link_domain}`, `{file_domain}`,
-  `{y}`, `{m}`, `{d}` templates, e.g. `{page_domain}/{y}-{m}`. As of this release
-  the domains are computed in the content script, and `{link_domain}` is the
-  domain of the link you hover (not of the media file — use `{file_domain}` for
-  that; they differ on CDN-fronted sites).
-- **Scale up small images** (hotkey `` ` ``, rebindable): while an image popup
-  is open, toggle enlarging small images to fill the window.
+- **Combined (recommended):** based on the rich remote `YOUTUBE` rule (thumbnail sidebar/description/rating, HLS/Embed, order options) with the silent native slot replaced by the MSE video+audio preview when available. If the MSE helper is unavailable, it falls back to the standard rich album.
+- **Minimal MSE-only:** thumbnail + one MSE video item with sound and 720p+ remux Save.
 
-> ⚠ **Scope of the download directory:** it applies **only to native Imagus
-> downloads** — the Save/download action on the hover popup. It is intentionally
-> **not** used by **Mass Download (Ctrl+Q)** or by **Gallery Save**: bulk jobs
-> keep their own naming, so hundreds of files never land in dated subfolders
-> unexpectedly. Unlike upstream, this build implements the directory without
-> `chrome.downloads.onDeterminingFilename`, so other extensions and download
-> managers are unaffected.
+**How to add:** open **Options → Sieve**, use the **Import** button (**↓**, tooltip **Import**) to paste the JSON object from below (or import it from a file), then click **Save**. To create it manually, click **+** (**New rule**), rename the rule to **`_YOUTUBE`** (leading underscore), fill the `link`/`url`/`res`/`img` fields from the JSON, and save. A key starting with `_` is preserved across remote sieve updates and is not overwritten by the repository. Use only one `_YOUTUBE` rule; replace the minimal one with the combined one (or vice versa) if you switch.
+
+**How to delete or disable:** open **Options → Sieve**, disable the `_YOUTUBE` rule with **Ø** (tooltip **Disable/enable rule**) or delete it with **-** (tooltip **Remove rule**), then click **Save**. The standard remote `YOUTUBE` rule resumes automatically. If you upgraded from v2026.12.23.1 or earlier, an old generated `_YOUTUBE` may still be stored in your profile: remove or replace it manually using these instructions.
+
+**Updates:** manual rules are not updated automatically. This README is the reference copy; if the rule changes, replace it manually. The combined rule is a manual fork of the standard `YOUTUBE` layout (base: remote rule updated 2026-12-15) and does not receive remote updates. It works only with this extension's MSE support (MSE preview + remux Save); the minimal rule will not work in upstream Imagus or other extensions.
+
+**Combined `_YOUTUBE` rule (rich features + MSE sound):**
+
+<!-- YOUTUBE_COMBINED_RULE_START -->
+~~~json
+{
+    "_YOUTUBE": {
+        "link": "^(?:(?:(?:(?:\\w+\\.)?[yY][oO][uU][tT][uU][bB][eE](?:-nocookie|kids)?\\.com|youtube\\.googleapis\\.com)/(?:.*?\\#/)?(?:(?:(?:v|embed|(?:liv)?e|shorts)/(?!videoseries|live_stream))|(?:(?:(?:watch|movie)(?:_popup)?(?:\\.php)?/?)?(?:\\?|\\#!?)(?:.*?[&;])??v=)))|youtu\\.be/)([0-9A-Za-z_-]{11})(?:\\?(thumb\\b))?(?:[?&](?:star)?t=(\\d+(?:\\.\\d+)?)s?)?(?:&end=(\\d+(?:\\.\\d+)?)s?)?.*$",
+        "url": ": (() => { var disable_on_thumbs = true, disable_on_links = false, disable_on_iframe = true; const n = this.node; if (!this.styleAdded) { const style = document.createElement(\"style\"); style.textContent = ` .ytLockupMetadataViewModelTitle span[role=\"text\"] { pointer-events: none; } `; document.head.appendChild(style); this.styleAdded = true; } if ( disable_on_iframe && n.IMGS_TRG?.localName === 'iframe' || disable_on_links && !n.IMGS_TRG && n.nodeName !== 'IMG' || disable_on_thumbs && (/\\/embed\\/[\\w-]{11}\\?thumb\\?/.test(n.href) || n.id === \"thumbnail\" || this.TRG.matches?.(` .ytd-thumbnail, .ytd-thumbnail-overlay-time-status-renderer, .ytd-thumbnail-overlay-hover-text-renderer, .ytd-thumbnail-overlay-toggle-button-renderer, .ytp-ce-covering-overlay, .ytp-modern-videowall-still-image, .ytLockupViewModelContentImage, .yt-lockup-view-model__content-image `) || this.TRG.closest?.('.ytThumbnailViewModelHost, #thumbnail-container') ) || (n.id !== 'title' && n.id !== 'video-title' && this.TRG.matches(` shreddit-embed, .progress, [class*=\"ytp-impression-link\"], .ytp-youtube-button.ytp-button.yt-uix-sessionlink, .ytp-title-link.yt-uix-sessionlink, .ytd-badge-supported-renderer, .ytd-playlist-panel-video-renderer, .ytd-macro-markers-list-item-renderer, .ytd-structured-description-playlist-lockup-renderer, .ytd-structured-description-video-lockup-renderer, .ytd-video-meta-block, .ytd-compact-movie-renderer, .ytd-compact-video-renderer, .ytp-modern-videowall-still, .ytp-modern-videowall-still-info-content, .yt-simple-endpoint.ytd-comment-view-model, .ytThumbnailBottomOverlayViewModelHost, .ytThumbnailBottomOverlayViewModelBadgeContainer, ytrb-likes, ytrb-dislikes, ytrb-bar, ytrb-no-rating, YTD-BADGE-SUPPORTED-RENDERER, .ytp-ce-video-duration, .ytp-modern-videowall-still-info-author, .ytp-modern-videowall-still-view-count-and-date-info, .ytp-modern-videowall-still-info-duration, yt-simple-endpoint `) || this.TRG.closest?.(`.sponsorThumbnailLabel, .ytp-cued-thumbnail-overlay, .ytThumbnailHoverOverlayToggleActionsViewModelHost, .ytp-chrome-bottom, ytmusic-menu-navigation-item-renderer`) ) ) { this.TRG.IMGS_c = true; throw 'Imagus: ignore element'; } return 'https://www.youtube.com/embed/' + $[1] + '?' + $[2] + '&' + $[3] + '&' + $[4] })()",
+        "res": ":\n/*IMAGUS_ASYNC*/\n// IMAGUS_YT_MSE_COMBINED_V1 (2026-12-24; base remote YOUTUBE 2026-12-15)\n// config options\nvar config = {\n  // change the display order of the image/videos by using 1, 2, 3, or 4. disable with 0\n  order: {\n    \"thumb\": 1,\n    \"native (360p)\": 2, // Shows silent MP4 video.\n    \"hls (1080p/4K)\": 3,\n    \"embed (360p-1080p)\": 4\n  },\n  returnDislikes: true, // get dislikes and rating from ReturnYouTubeDislike.com\n  useSidebar: true, // show description at the left of the thumbnail (Requires either thumbVideoInfo, nativeVideoInfo, or both to be set to true)\n  useSmallerThumbnail: false, // use lower resolution thumbnail\n  thumbVideoInfo: true, // display sidebar or detailed caption on thumbnail\n  nativeVideoInfo: false, // display sidebar or detailed caption on native player\n  nativeVideoTopComments: true, // display top comments with mp4 video\n  showVerticalThumbnail: true // true shows vertical thumbnails on vertical videos\n}\n\nfallback = (error) => {\n  this.TRG.IMGS_ext_data = [['', `<imagus-extension type=\"iframe\" url=\"https://youtube.com/embed/${$[1]}?${timeParam}\"></imagus-extension>${error}`]]\n  return { loop: 'imagus://extension' }\n}\n\n// Optional audio+video MSE item: requires this extension's content/background support.\n// When MSE is unavailable (e.g. upstream Imagus or another extension), the rich\n// standard album below is returned unchanged (native MP4 is video-only, TAB = audio).\nvar __ytMseItem = null;\ntry {\n  var __ytMseRes = await (async function mdYtMseRuleBody($) {\n    const videoId = $[1];\n    if (!videoId) return \"\";\n    const resp = await this.mdYtPlayer(videoId);\n    if (!resp || !resp.ok || !resp.player) return \"\";\n    const o = resp.player;\n    if (o.playabilityStatus?.status !== \"OK\") return \"\";\n\n    const ad = o.streamingData?.adaptiveFormats || [];\n    const isAvcMp4 = (f) => !!(f && f.url && /^video\\/mp4/i.test(f.mimeType || \"\") && /avc1/i.test(f.mimeType || \"\"));\n    const isAacMp4 = (f) => !!(f && f.url && /^audio\\/mp4/i.test(f.mimeType || \"\") && /mp4a/i.test(f.mimeType || \"\"));\n    const hasRanges = (f) => !!(f && f.url && f.initRange && f.indexRange);\n    const mediaRes = (f) => {\n        const w = Number(f.width) || 0, h = Number(f.height) || 0;\n        return w && h ? Math.min(w, h) : (h || w || 0);\n    };\n    const supported = (f) => {\n        try { return typeof MediaSource === \"undefined\" || MediaSource.isTypeSupported(f.mimeType); }\n        catch (_) { return true; }\n    };\n    const rankAudio = (a, b) => {\n        const ad = a.isDrc ? 1 : 0, bd = b.isDrc ? 1 : 0;\n        if (ad !== bd) return ad - bd;\n        const as = supported(a) ? 0 : 1, bs = supported(b) ? 0 : 1;\n        if (as !== bs) return as - bs;\n        const at = a.isDrc || a.xtags ? 1 : 0, bt = b.isDrc || b.xtags ? 1 : 0;\n        if (at !== bt) return at - bt;\n        return (b.bitrate || 0) - (a.bitrate || 0);\n    };\n\n    const videos = ad.filter((f) => isAvcMp4(f) && hasRanges(f))\n        .sort((a, b) => mediaRes(b) - mediaRes(a) || (b.bitrate || 0) - (a.bitrate || 0));\n    const audios = ad.filter((f) => isAacMp4(f) && hasRanges(f));\n    if (!videos.length || !audios.length) return \"\";\n\n    // Preview: highest AVC <=720p (fall back to the lowest available so a\n    // video that only exposes larger renditions can still preview).\n    const previewV = videos.find((f) => mediaRes(f) <= 720) || videos[videos.length - 1];\n    // Save: >=720p and <=1080p; highest first (1080p, then 720p). No silent or\n    // sub-720p save target is produced.\n    const downloadV = videos.find((f) => {\n        const r = mediaRes(f);\n        return r >= 720 && r <= 1080;\n    }) || null;\n    if (!previewV) return \"\";\n\n    // Group audio formats by track, pick the best usable format per track.\n    const groups = new Map();\n    for (const f of audios) {\n        const tr = f.audioTrack || null;\n        const id = tr?.id || \"(no-track)\";\n        let g = groups.get(id);\n        if (!g) {\n            g = { id, track: tr, format: f, isAuto: !!tr?.isAutoDubbed, isDefault: !!tr?.audioIsDefault, name: tr?.displayName || \"\" };\n            groups.set(id, g);\n        }\n        if (rankAudio(f, g.format) < 0) g.format = f;\n        if (tr?.audioIsDefault) g.isDefault = true;\n        if (tr?.displayName) g.name = tr.displayName;\n    }\n    const allGroups = [...groups.values()];\n    const nonAuto = allGroups.filter((g) => !g.isAuto);\n    const norm = (s) => String(s || \"\").toLowerCase();\n    let prefs = [];\n    try {\n        prefs = (navigator.languages && navigator.languages.length ? [...navigator.languages] : [navigator.language || \"en\"]).map(norm);\n    } catch (_) { prefs = [\"en\"]; }\n    const trackCode = (g) => norm(g.id).replace(/\\.\\d+$/, \"\");\n    const matchLang = (g, p) => {\n        if (!g.track) return false;\n        const code = trackCode(g), prim = code.split(\"-\")[0], pp = p.split(\"-\")[0];\n        if (code === p || prim === pp) return true;\n        const name = norm(g.name);\n        return name === p || name.startsWith(p + \" \") || name.startsWith(pp + \" \") || name.includes(\"(\" + pp);\n    };\n    const pickFrom = (pool) => pool.slice().sort((a, b) =>\n        (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0) || rankAudio(a.format, b.format))[0];\n\n    // Hard rule: browser-language track among non-auto-dubs, then original/\n    // default non-auto-dub, then any non-auto-dub, then matching auto-dub,\n    // then any available audio. Never returns \"silence\" when audio exists.\n    let aud = null;\n    for (const lang of prefs) {\n        const m = nonAuto.filter((g) => matchLang(g, lang));\n        if (m.length) { aud = pickFrom(m); break; }\n    }\n    if (!aud) {\n        const def = nonAuto.filter((g) => g.isDefault || /original/i.test(g.name));\n        if (def.length) aud = pickFrom(def);\n    }\n    if (!aud && nonAuto.length) aud = pickFrom(nonAuto);\n    if (!aud) {\n        for (const lang of prefs) {\n            const m = allGroups.filter((g) => matchLang(g, lang));\n            if (m.length) { aud = pickFrom(m); break; }\n        }\n    }\n    if (!aud && allGroups.length) aud = pickFrom(allGroups);\n    if (!aud) return \"\";\n\n    const metaFmt = (f) => {\n        const tr = f.audioTrack || null;\n        return {\n            url: f.url,\n            mime: f.mimeType,\n            itag: f.itag,\n            bitrate: f.bitrate || 0,\n            width: f.width || 0,\n            height: f.height || 0,\n            initRange: f.initRange,\n            indexRange: f.indexRange,\n            contentLength: f.contentLength,\n            approxDurationMs: Number(f.approxDurationMs) || 0,\n            audioTrack: tr ? {\n                id: tr.id || \"\",\n                displayName: tr.displayName || \"\",\n                audioIsDefault: !!tr.audioIsDefault,\n                isAutoDubbed: !!tr.isAutoDubbed\n            } : null,\n            isDrc: !!f.isDrc\n        };\n    };\n\n    const pv = metaFmt(previewV);\n    const av = metaFmt(aud.format);\n    const dv = downloadV ? metaFmt(downloadV) : null;\n    const title = o.videoDetails?.title || \"\";\n    const thumb = o.videoDetails?.thumbnail?.thumbnails?.slice(-1)?.[0]?.url || (\"https://i.ytimg.com/vi/\" + videoId + \"/hqdefault.jpg\");\n    const startTime = Math.max(0, Number(parseFloat($[3]) || 0) || 0);\n    const meta = {\n        kind: \"youtube-mse-v1\",\n        videoId,\n        title,\n        startTime,\n        durationMs: Number(pv.approxDurationMs || av.approxDurationMs || 0) || 0,\n        previewVideo: pv,\n        downloadVideo: dv && dv.itag !== pv.itag ? dv : null,\n        audio: av,\n        canSave: !!downloadV,\n        saveReason: downloadV ? \"\" : \"720p+ AVC MP4 with AAC audio is unavailable\"\n    };\n\n    let b64;\n    try { b64 = btoa(unescape(encodeURIComponent(JSON.stringify(meta)))); }\n    catch (_) { try { b64 = btoa(JSON.stringify(meta)); } catch (e) { return \"\"; } }\n\n    const caption = `<imagus-extension type=\"videojs-ytmse\" data=\"${b64}\"></imagus-extension>` + title;\n    const res = [[thumb, title], [pv.url + \"#mp4\", caption]];\n    return res;\n}).call(this, $);\n  if (__ytMseRes && __ytMseRes[1] && __ytMseRes[1][1] && String(__ytMseRes[1][1]).includes('<imagus-extension type=\"videojs-ytmse\"')) {\n    __ytMseItem = __ytMseRes[1];\n  }\n} catch (__ytMseErr) { console.warn(\"Imagus YouTube MSE selector failed\", __ytMseErr); }\nif (config.order['embed (360p-1080p)'] && !config.order.thumb && !config.order['native (360p)'] && !config.order['hls (1080p/4K)']) return fallback()\n\nconst that = this;\nvar fL, fH, f = {},\n  g = false,\n  cipher, decsig, o, vo, mfr, ps, basejs, hls, player_param, visit_id = $._.match(/\"VISITOR_DATA\":\"([^\"]+)/)?.[1]\nvar x = new XMLHttpRequest\nwindow.imagusCache = window.imagusCache || {}\n\nvar timeParam = ($[3] ? 't=' + $[3] + ($[4] ? ',' + $[4] : '') + '&' : '')\nvar baseJsUrl = 'https://www.youtube.com' + JSON.parse($._.match(/\\\"[^\\\"]+player_[^\\\"]+\\/base.js[^\"]*\\\"/)[0])\nif (window.imagusCache[baseJsUrl]) {\n  basejs = window.imagusCache[baseJsUrl]\n} else {\n  try {\n    x.open('GET', baseJsUrl, false)\n    x.send()\n    basejs = x.responseText\n    window.imagusCache[baseJsUrl] = basejs\n  } catch (e) {\n    return fallback(this)\n  }\n}\n\nconst escapeRegExp = s => s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')\nconst parseunthrottle = data => {\n  const helper = [/'use strict';(var [A-Za-z0-9_$]+=[\"'][^\\n]+?[\"']\\.split\\([\"'][^\\n]+?[\"']\\)),/.exec(data)?.[1] || /'use strict';(var [A-Za-z0-9_$]+=\\[.+?\\]),[A-Za-z0-9_$]{1,3}[;,]/s.exec(data)?.[1], /[\\n;,]((?:var [A-Za-z0-9_$]{1,3}=function.+?;\\n\\n?){5,})[A-Za-z0-9_$]{1,3}=function/s.exec(data)?.[1]].filter(Boolean).join('\\n')\n  const fnnameresult = /[A-Za-z0-9_$]=[A-Za-z0-9_$]\\[[A-Za-z0-9_$]\\[\\d+\\]\\]\\[[A-Za-z0-9_$]\\[\\d+\\]\\]\\|\\|null\\)&&\\([A-Za-z]=([^(]+?)(?:\\[(\\d+)\\])?\\([a-zA-Z0-9]\\)/.exec(data)\n  var fnname = fnnameresult[1]\n  if (fnnameresult[2]) fnname = new RegExp('var ' + escapeRegExp(fnname) + '\\\\s*=\\\\s*\\\\[(.+?)\\\\][,;]').exec(data)[1].split(',')[parseInt(fnnameresult[2])]\n  const _argnamefnbodyresult = new RegExp(escapeRegExp(fnname) + '=function\\\\(([^\\\\)]+)\\\\){(.+?return \\\\w(?:\\\\.join\\\\([^\\\\)]+|\\\\[[A-Za-z0-9_$]\\\\[\\\\d+\\\\]\\\\]\\\\([A-Za-z0-9_$]\\\\[\\\\d+\\\\])\\\\))};', 's').exec(data)\n  const [_, argname, fnbody] = _argnamefnbodyresult\n  return new Function([argname], helper + '\\n' + fnbody.replace(/if\\(typeof [a-zA-Z0-9\\$_]+===[^\\),;]+\\)return \\w;/, ''))\n}\ntry {\n  var unthrottle = window.imagusCache[baseJsUrl + '_unthrottle'] || parseunthrottle(basejs)\n  window.imagusCache[baseJsUrl + '_unthrottle'] = unthrottle\n} catch (e) {\n  console.error('Imagus: cannot parse unthrottle function. Error:', e)\n}\n\nfunction nt(s) {\n  var u = new URL(s)\n  var p = u.searchParams\n  var n = p.get('n')\n  if (!n) return s\n  p.set('n', unthrottle ? unthrottle(n) : '')\n  u.search = p.toString()\n  return u.toString()\n}\n\nconst getParam = (u = '') => {\n  try {\n    x.open('GET', 'https://www.youtube.com/' + u + '#youtube_pp', false)\n    x.send()\n    var param = x.responseText.match(/\"playerParams\":\"([^\"]+)\",\"playerExtra/)?.[1]\n    this._yt_player_param_ = param\n    return param\n  } catch (e) {\n    console.error('Failed to get player param', e)\n    return null\n  }\n}\nplayer_param = this._yt_player_param_\n\nconst api_key = 'AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8'\nconst client_ver = '2.20211221.00.00'\nconst sigtime = Number(basejs.match(/signatureTimestamp\\s*:\\s*(\\d+)/)[1])\nconst vid = $[1]\n\nfunction player_response(embed) {\n  x.open('POST', 'https://www.youtube.com/youtubei/v1/%70%6C%61%79%65%72?imagus&key=' + api_key, false)\n  x.setRequestHeader('Content-Type', 'application/json')\n  if (player_param) x.setRequestHeader('X-Goog-Visitor-Id', visit_id)\n  var data = {\n    context: {\n      client: {\n        clientName: 'WEB',\n        clientVersion: client_ver\n      }\n    },\n    videoId: vid,\n    playbackContext: {\n      contentPlaybackContext: {\n        signatureTimestamp: sigtime,\n        html5Preference: 'HTML5_PREF_WANTS'\n      }\n    },\n    contentCheckOk: true,\n    racyCheckOk: true\n  }\n  if (embed === 'agegate') data.context.client.clientScreen = 'EMBED'\n  if (embed === 'embed') data.context.client = { clientName: 'TVHTML5_SIMPLY_EMBEDDED_PLAYER', clientVersion: '2.0' }\n  if (embed) data.context.thirdParty = { embedUrl: 'https://www.youtube.com/' }\n  if (player_param) data.params = player_param\n  x.send(JSON.stringify(data))\n  o = JSON.parse(x.responseText)\n  mfr = o.microformat || mfr\n  ps = o.playabilityStatus\n  return ps.status === 'OK'\n}\n\nfunction video_response(embed) {\n  x.open('POST', 'https://www.youtube.com/youtubei/v1/%70%6C%61%79%65%72?imagus&key=' + api_key, false)\n  x.setRequestHeader('Content-Type', 'application/json')\n  if (player_param) x.setRequestHeader('X-Goog-Visitor-Id', visit_id)\n  var data = {\n    context: {\n      client: {\n        clientName: 'ANDROID',\n        clientVersion: '20.10.38',\n        userAgent: 'com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip',\n        osName: 'Android',\n        osVersion: '11',\n      }\n    },\n    videoId: vid,\n    playbackContext: {\n      contentPlaybackContext: {\n        signatureTimestamp: sigtime,\n        html5Preference: 'HTML5_PREF_WANTS'\n      }\n    },\n    contentCheckOk: true,\n    racyCheckOk: true\n  }\n  if (embed === 'agegate') data.context.client.clientScreen = 'EMBED'\n  if (embed === 'embed') data.context.client = { clientName: 'TVHTML5_SIMPLY_EMBEDDED_PLAYER', clientVersion: '2.0' }\n  if (embed) data.context.thirdParty = { embedUrl: 'https://www.youtube.com/' }\n  if (player_param) data.params = player_param\n  x.send(JSON.stringify(data))\n  vo = JSON.parse(x.responseText)\n  ps = o.playabilityStatus\n  return ps.status === 'OK'\n}\n\nfunction getDislikes(id) {\n  if (!config.returnDislikes) return \"\";\n\n  function apply(html, repeat = 1) {\n    let sp = that.DIV.querySelector(`#ds_${id}`);\n    if (sp) {\n      sp.innerHTML = html;\n      that.TRG.IMGS_ext_data[1][1] = that.TRG.IMGS_ext_data[1][1].replace(`<span id=\"ds_${id}\">`, '$&' + html);\n    } else if (repeat < 10) {\n      setTimeout(apply, 1000, html, repeat + 1);\n    }\n  }\n\n  fetch(`https://returnyoutubedislikeapi.com/Votes?videoId=${id}`)\n    .then(resp => resp.json()).then(dl => {\n      if (dl?.rating) {\n        var colorShift = Math.round(120 * Math.max(0, dl.rating - 3) / 2) // rates from 0 to 3 will be red; from 3 to 5: scale from red to green\n        var rateStyle = `background-color: hsl(${colorShift} 100% 31%); padding: 0 3px 0 1px; border-radius: 2px; color: white; line-height: 18px; display: inline-block`;\n        dl.rating = `<span style=\"${rateStyle}\">&#11088;${Math.round(dl.rating * 20 * 10) / 10}%</span>`;\n        apply(`Rating:\\t${dl.rating}  | &#128077;&#127995;${dl.likes?.toLocaleString()}  | &#128078;&#127995;${dl.dislikes?.toLocaleString()} <br>(by returnyoutubedislike.com)`);\n      }\n    });\n\n  return `<span id=\"ds_${id}\"></span>`;\n}\n\nconst prepResult = (res, content) => {\n  // hls\n  if (hls) res.push(['', `<imagus-extension type=\"videojs\" url=\"${hls}\"></imagus-extension>${title}`])\n  // embeded player\n  res.push(['', `<imagus-extension type=\"iframe\" url=\"https://youtube.com/embed/${$[1]}?${timeParam}\"></imagus-extension>`])\n\n  if (config.useSmallerThumbnail) res[0][0] = res[0][0].replace('maxresdefault', '0')\n\n  if (config.useSidebar) {\n    content = content.replace(/https?:\\/\\/[\\w\\.\\/?=&+@#\\-]+/g, '<a href=\"$&\" target=\"_blank\">$&</a>')\n    if (config.nativeVideoInfo && fL?.length) res.find(i => /\\.googlevideo\\.com\\/videoplayback\\?/.test(i[0]))[1] = `<imagus-extension type=\"sidebar\">${content}</imagus-extension>`\n    if (config.thumbVideoInfo) res.find(i => /\\.ytimg\\.com\\//.test(i[0]))[1] = `<imagus-extension type=\"sidebar\">${content}</imagus-extension>`\n  } else {\n    content = content.replace(/https?:\\/\\/[\\w\\.\\/?=&+@#\\-]+/g, '')\n    content = content.replace(/[\\s\\n]*\\n[\\s\\n]*/g, ' | ')\n    if (config.nativeVideoInfo && fL?.length) res.find(i => /\\.googlevideo\\.com\\/videoplayback\\?/.test(i[0]))[1] = content\n    if (config.thumbVideoInfo) res.find(i => /\\.ytimg\\.com\\//.test(i[0]))[1] = content\n  }\n  if (config.nativeVideoTopComments && config.order['native (360p)'] && fL?.length) res.find(i => /\\.googlevideo\\.com\\/videoplayback\\?/.test(i[0]))[1] = `<imagus-extension type=\"sidebar\">${getComments()}</imagus-extension>YouTube's made MP4 video with audio difficult to access. Press TAB to switch to the video's audio`\n  var orderSort = Object.entries(config.order).filter(i => i[1] > 0).sort((a, b) => a[1] - b[1]).map(i => i[0])\n  var ordered = orderSort.map(type => {\n    switch (type) {\n      case 'thumb':\n        return res[0]\n      case 'native (360p)':\n        return res[1] || res[2]\n      case 'hls (1080p/4K)':\n        return res[2] || res[1]\n      case 'embed (360p-1080p)':\n        return res[3] || res[2] || res[1]\n    }\n  })\n  ordered.length = res.length\n  ordered = ordered.filter(Boolean)\n  this.TRG.IMGS_ext_data = ordered\n  return { loop: 'imagus://extension' }\n}\n\nif (!player_param) {\n  for (let i of [null, 'embed', 'agegate'])\n    if (player_response(i)) break\n  if (['ERROR', 'LOGIN_REQUIRED'].indexOf(ps.status) != -1) player_param = getParam() || getParam('results?search_query=z')\n}\n\nif (player_param)\n  for (let i of [null, 'embed', 'agegate'])\n    if (player_response(i)) break\n\nif (['ERROR', 'LOGIN_REQUIRED'].indexOf(ps.status) != -1) return fallback('Failed to get thumbnail and video. Error: [' + ps.status + ', ' + ps.reason + ']. Using embed player as backup')\n// [ps.errorScreen.playerErrorMessageRenderer.thumbnail.thumbnails[0].url, '[' + ps.status + ', ' + ps.reason + ']']\n\n//for (let i of [null, 'embed', 'agegate'])\n//  if (video_response(i)) break\n\nvar q = o.videoDetails,\n  r = mfr.playerMicroformatRenderer\nvar title = q.title,\n  lenSec = parseInt(q.lengthSeconds),\n  sText = r.title.simpleText,\n  thumbnail = r.thumbnail.thumbnails[0].url + '?noloop'\nvar ss = lenSec % 60,\n  mm = (lenSec - ss) / 60 % 60,\n  hh = (lenSec - ss - mm * 60) / 3600\nvar lenStr = (hh === 0 ? '' : hh + ':') + ('0' + mm).slice(-2) + ':' + ('0' + ss).slice(-2)\nvar rt = Number(q.averageRating)\nvar descr = [\n  `<h3>${title}</h3>`,\n  title !== sText && sText,\n  'Author:\\t<a href=\"//www.youtube.com/channel/' + q.channelId + '\" target=\"_blank\" style=\"color:white\">' + q.author + '</a>',\n  'Date:\\t' + (r.publishDate ? new Date(Date.parse(r.publishDate)).toLocaleString() : ''),\n  'Length:\\t' + lenStr,\n  'Views:\\t' + (q.viewCount | 0).toLocaleString(),\n  getDislikes(q.videoId),\n  '\\n' + q.shortDescription\n].filter(Boolean).join('\\n')\n\nif (ps.status !== 'OK') return prepResult([[thumbnail, '']], `<h3>${ps.status} - ${ps.reason}</h3><br>` + descr)\n\nvar fs = vo?.streamingData?.formats||[]\n\nif (config.showVerticalThumbnail && fs?.[0]?.height > fs?.[0]?.width) {\n  try {\n    var oar_thumbnail\n    for (let i of ['default', '2']) {\n      oar_thumbnail = thumbnail.replace(/\\/maxres[^.]+(\\.[^?]+).*/, '/oar' + i + '$1')\n      x.open('HEAD', oar_thumbnail, false)\n      x.send()\n      if (x.status == 200) {\n        thumbnail = oar_thumbnail + '?noloop'\n        break\n      }\n    }\n  } catch (e) {}\n}\n\nfunction getComments() {\n  try {\n    let c, id\n    x.open('GET', 'https://www.youtube.com/watch?v=' + $[1], false)\n    x.send()\n    id = x.responseText.match(/\"continuationCommand\":{\"token\":\"([^\"]+)/)[1]\n    x.open('POST', 'https://www.youtube.com/youtubei/v1/next?prettyPrint=false', false)\n    x.send(`{\"context\":{\"client\":{\"clientName\":\"WEB\",\"clientVersion\":\"2.20251212.01.00\"},},\"continuation\":\"${id}\"}`)\n    c = JSON.parse(x.responseText).frameworkUpdates.entityBatchUpdate.mutations\n    c = c.flatMap(i => i.payload.commentEntityPayload || [])\n    return c.map(i => [i.author?.displayName + ' ' + i.properties?.publishedTime, i.properties?.content?.content, '&#128077;&#127995;' + (/\\d/.test(i.toolbar?.likeCountNotliked) ? i.toolbar.likeCountNotliked : 0) + (/\\d/.test(i.toolbar?.replyCount) ? ' | Replies: ' + i.toolbar.replyCount : '')].join('\\n')).join('\\n\\n')\n  } catch (e) {\n    return 'Error loading comments\\n' + e\n  }\n}\n\nif ((Number(config.order['hls (1080p/4K)']) > 0 || (Number(config.order['native (360p)'])) > 0 ) && visit_id) {\n  x.open('POST', 'https://www.youtube.com/youtubei/v1/%70%6C%61%79%65%72?imagus&key=' + api_key, false)\n  x.setRequestHeader('Content-Type', 'application/json')\n  x.setRequestHeader('X-Goog-Visitor-Id', visit_id)\n  var hls_data = {\n    context: {\n      'client': {\n        'clientName': 'VISIONOS',\n        'clientVersion': '1.02',\n        'deviceMake': 'Apple',\n        'deviceModel': 'RealityDevice17,1',\n        'userAgent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',\n        'osName': 'visionOS',\n        'osVersion': '26.5.23O471',\n      }\n    },\n    videoId: vid,\n    playbackContext: {\n      contentPlaybackContext: {\n        signatureTimestamp: sigtime,\n        html5Preference: 'HTML5_PREF_WANTS'\n      }\n    },\n    contentCheckOk: true,\n    racyCheckOk: true\n  }\n  x.send(JSON.stringify(hls_data))\n  hls = JSON.parse(x.responseText).streamingData\n  vo = hls.adaptiveFormats\n  console.log('imagus',vo)\n  hls = hls?.hlsManifestUrl\n}\nif (!fs) return prepResult([[thumbnail, '']], '<h3>No suitable formats to download, probably livestreaming</h3><br>' + descr)\nfs.forEach(function(format) {\n  if (format.url) { f[format.itag] = nt(format.url); return; }\n  cipher = new URLSearchParams(format.signatureCipher)\n  if (cipher.get('sig')) { f[format.itag] = `${cipher.get('url')}&signature=${cipher.get('sig')}`; return; }\n  g = true\n})\nif (g) {\n  try {\n    descr = '*' + descr\n    const parseDecsig = data => {\n      if (data.startsWith('var script')) {\n        // they inject the script via script tag\n        const obj = {}\n        const document = {\n          createElement: () => obj,\n          head: { appendChild: () => {} }\n        }\n        eval(data)\n        data = obj.innerHTML\n      }\n      const fnnameresult = /=([a-zA-Z0-9\\$_]+?)\\(decodeURIComponent/.exec(data)\n      const fnname = fnnameresult[1]\n      const _argnamefnbodyresult = new RegExp(escapeRegExp(fnname) + '=function\\\\((.+?)\\\\){(.+?)}').exec(data)\n      const [_, argname, fnbody] = _argnamefnbodyresult\n      const helpernameresult = /;(.+?)\\..+?\\(/.exec(fnbody) || /;([A-Za-z0-9_$]+)/.exec(fnbody)\n      const helpername = helpernameresult[1]\n      const helperresult = new RegExp('var ' + escapeRegExp(helpername) + '={[\\\\s\\\\S]+?};').exec(data)\n      const helper = helperresult[0]\n      const helper2 = /'use strict';(var [A-Za-z0-9_$]+=[\"'][^\\n]+?[\"']\\.split\\([\"'][^\\n]+?[\"']\\)),/.exec(data)?.[1] || /'use strict';(var [A-Za-z0-9_$]+=\\[.+?\\]),[A-Za-z0-9_$]{1,3}[;,]/s.exec(data)?.[1] || ''\n      return new Function([argname], helper + '\\n' + helper2 + '\\n' + fnbody)\n    }\n    decsig = parseDecsig(basejs)\n  } catch (ex) {\n    decsig = () => { return }\n    console.error(ex)\n  }\n  fs.forEach(function(format) {\n    if (f[format.itag]) return\n    cipher = new URLSearchParams(format.signatureCipher)\n    f[format.itag] = nt(`${cipher.get('url')}&${cipher.get('sp') || 'signature'}=${decsig(cipher.get('s'))}`)\n  })\n}\n\nif (__ytMseItem) {\n  fL = null\n  fH = null\n} else {\n  fL = vo && vo.find(i=>i.mimeType.includes('audio'))?.url\n  fH = vo && vo.find(i=>i.height < window.screen.height)?.url\n}\nvar ct = (timeParam ? '#' + timeParam : '') + '#mp4'\n\nvar res = [[thumbnail, title]]\nif (__ytMseItem) {\n  res.push(__ytMseItem)\n} else if (fH) {\n  fH = ['#' + fH + ct, fL + ct]\n  res.push([fH, \"YouTube's made MP4 video with audio difficult to access. Press TAB to switch to the video's audio\"])\n}\nreturn prepResult(res, descr)",
+        "useimg": 1,
+        "img": "^(?:i(?:\\d|mg)?\\.ytimg\\.com/(?:vi|an_webp)[^/]*/([\\w\\-]{11})/(?:[\\w]+?)\\.(?:\\w+)(?!.*[&?]noloop)|^(?:(?:(?:(?:\\w+\\.)?[yY][oO][uU][tT][uU][bB][eE](?:-nocookie|kids)?\\.com|youtube\\.googleapis\\.com)/(?:.*?\\#/)?(?:(?:(?:v|embed|e|shorts)/(?!videoseries|live_stream))|(?:(?:(?:watch|movie)(?:_popup)?(?:\\.php)?/?)?(?:\\?|\\#!?)(?:.*?[&;])??v=)))|youtu\\.be/)([0-9A-Za-z_-]{11})(?!&lc=)(?:\\?(thumb\\b))?(?:[?&](?:star)?t=(\\d+(?:\\.\\d+)?)s?)?(?:&end=(\\d+(?:\\.\\d+)?)s?)?.*$)",
+        "loop": 2,
+        "note": "Combined official-like YouTube filter + optional MSE sound item for Imagus Reborn MD.\nRequires extension support for videojs-ytmse markers (MSE preview + 720p+ remux Save).\nIf MSE is unavailable, falls back to the standard rich YouTube album (native MP4 is video-only).\nKey must be _YOUTUBE (leading underscore) so sieve updates preserve this manual override.\nBase rich rule: Imagus-Sieve-RuBoard YOUTUBE (2026-12-15). Updated manually with README; not auto-updated."
+    }
+}
+~~~
+<!-- YOUTUBE_COMBINED_RULE_END -->
+
+**Minimal `_YOUTUBE` rule (MSE preview + Save only):**
+
+<!-- YOUTUBE_MINIMAL_RULE_START -->
+~~~json
+{
+    "_YOUTUBE": {
+        "link": "^(?:(?:(?:(?:\\w+\\.)?[yY][oO][uU][tT][uU][bB][eE](?:-nocookie|kids)?\\.com|youtube\\.googleapis\\.com)/(?:.*?\\#/)?(?:(?:(?:v|embed|(?:liv)?e|shorts)/(?!videoseries|live_stream))|(?:(?:(?:watch|movie)(?:_popup)?(?:\\.php)?/?)?(?:\\?|\\#!?)(?:.*?[&;])??v=)))|youtu\\.be/)([0-9A-Za-z_-]{11})(?:\\?(thumb\\b))?(?:[?&](?:star)?t=(\\d+(?:\\.\\d+)?)s?)?(?:&end=(\\d+(?:\\.\\d+)?)s?)?.*$",
+        "res": ":\n/*IMAGUS_ASYNC*/\n// IMAGUS_YT_MSE_RULE_V1\nreturn (async function mdYtMseRuleBody($) {\n    const videoId = $[1];\n    if (!videoId) return \"\";\n    const resp = await this.mdYtPlayer(videoId);\n    if (!resp || !resp.ok || !resp.player) return \"\";\n    const o = resp.player;\n    if (o.playabilityStatus?.status !== \"OK\") return \"\";\n\n    const ad = o.streamingData?.adaptiveFormats || [];\n    const isAvcMp4 = (f) => !!(f && f.url && /^video\\/mp4/i.test(f.mimeType || \"\") && /avc1/i.test(f.mimeType || \"\"));\n    const isAacMp4 = (f) => !!(f && f.url && /^audio\\/mp4/i.test(f.mimeType || \"\") && /mp4a/i.test(f.mimeType || \"\"));\n    const hasRanges = (f) => !!(f && f.url && f.initRange && f.indexRange);\n    const mediaRes = (f) => {\n        const w = Number(f.width) || 0, h = Number(f.height) || 0;\n        return w && h ? Math.min(w, h) : (h || w || 0);\n    };\n    const supported = (f) => {\n        try { return typeof MediaSource === \"undefined\" || MediaSource.isTypeSupported(f.mimeType); }\n        catch (_) { return true; }\n    };\n    const rankAudio = (a, b) => {\n        const ad = a.isDrc ? 1 : 0, bd = b.isDrc ? 1 : 0;\n        if (ad !== bd) return ad - bd;\n        const as = supported(a) ? 0 : 1, bs = supported(b) ? 0 : 1;\n        if (as !== bs) return as - bs;\n        const at = a.isDrc || a.xtags ? 1 : 0, bt = b.isDrc || b.xtags ? 1 : 0;\n        if (at !== bt) return at - bt;\n        return (b.bitrate || 0) - (a.bitrate || 0);\n    };\n\n    const videos = ad.filter((f) => isAvcMp4(f) && hasRanges(f))\n        .sort((a, b) => mediaRes(b) - mediaRes(a) || (b.bitrate || 0) - (a.bitrate || 0));\n    const audios = ad.filter((f) => isAacMp4(f) && hasRanges(f));\n    if (!videos.length || !audios.length) return \"\";\n\n    // Preview: highest AVC <=720p (fall back to the lowest available so a\n    // video that only exposes larger renditions can still preview).\n    const previewV = videos.find((f) => mediaRes(f) <= 720) || videos[videos.length - 1];\n    // Save: >=720p and <=1080p; highest first (1080p, then 720p). No silent or\n    // sub-720p save target is produced.\n    const downloadV = videos.find((f) => {\n        const r = mediaRes(f);\n        return r >= 720 && r <= 1080;\n    }) || null;\n    if (!previewV) return \"\";\n\n    // Group audio formats by track, pick the best usable format per track.\n    const groups = new Map();\n    for (const f of audios) {\n        const tr = f.audioTrack || null;\n        const id = tr?.id || \"(no-track)\";\n        let g = groups.get(id);\n        if (!g) {\n            g = { id, track: tr, format: f, isAuto: !!tr?.isAutoDubbed, isDefault: !!tr?.audioIsDefault, name: tr?.displayName || \"\" };\n            groups.set(id, g);\n        }\n        if (rankAudio(f, g.format) < 0) g.format = f;\n        if (tr?.audioIsDefault) g.isDefault = true;\n        if (tr?.displayName) g.name = tr.displayName;\n    }\n    const allGroups = [...groups.values()];\n    const nonAuto = allGroups.filter((g) => !g.isAuto);\n    const norm = (s) => String(s || \"\").toLowerCase();\n    let prefs = [];\n    try {\n        prefs = (navigator.languages && navigator.languages.length ? [...navigator.languages] : [navigator.language || \"en\"]).map(norm);\n    } catch (_) { prefs = [\"en\"]; }\n    const trackCode = (g) => norm(g.id).replace(/\\.\\d+$/, \"\");\n    const matchLang = (g, p) => {\n        if (!g.track) return false;\n        const code = trackCode(g), prim = code.split(\"-\")[0], pp = p.split(\"-\")[0];\n        if (code === p || prim === pp) return true;\n        const name = norm(g.name);\n        return name === p || name.startsWith(p + \" \") || name.startsWith(pp + \" \") || name.includes(\"(\" + pp);\n    };\n    const pickFrom = (pool) => pool.slice().sort((a, b) =>\n        (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0) || rankAudio(a.format, b.format))[0];\n\n    // Hard rule: browser-language track among non-auto-dubs, then original/\n    // default non-auto-dub, then any non-auto-dub, then matching auto-dub,\n    // then any available audio. Never returns \"silence\" when audio exists.\n    let aud = null;\n    for (const lang of prefs) {\n        const m = nonAuto.filter((g) => matchLang(g, lang));\n        if (m.length) { aud = pickFrom(m); break; }\n    }\n    if (!aud) {\n        const def = nonAuto.filter((g) => g.isDefault || /original/i.test(g.name));\n        if (def.length) aud = pickFrom(def);\n    }\n    if (!aud && nonAuto.length) aud = pickFrom(nonAuto);\n    if (!aud) {\n        for (const lang of prefs) {\n            const m = allGroups.filter((g) => matchLang(g, lang));\n            if (m.length) { aud = pickFrom(m); break; }\n        }\n    }\n    if (!aud && allGroups.length) aud = pickFrom(allGroups);\n    if (!aud) return \"\";\n\n    const metaFmt = (f) => {\n        const tr = f.audioTrack || null;\n        return {\n            url: f.url,\n            mime: f.mimeType,\n            itag: f.itag,\n            bitrate: f.bitrate || 0,\n            width: f.width || 0,\n            height: f.height || 0,\n            initRange: f.initRange,\n            indexRange: f.indexRange,\n            contentLength: f.contentLength,\n            approxDurationMs: Number(f.approxDurationMs) || 0,\n            audioTrack: tr ? {\n                id: tr.id || \"\",\n                displayName: tr.displayName || \"\",\n                audioIsDefault: !!tr.audioIsDefault,\n                isAutoDubbed: !!tr.isAutoDubbed\n            } : null,\n            isDrc: !!f.isDrc\n        };\n    };\n\n    const pv = metaFmt(previewV);\n    const av = metaFmt(aud.format);\n    const dv = downloadV ? metaFmt(downloadV) : null;\n    const title = o.videoDetails?.title || \"\";\n    const thumb = o.videoDetails?.thumbnail?.thumbnails?.slice(-1)?.[0]?.url || (\"https://i.ytimg.com/vi/\" + videoId + \"/hqdefault.jpg\");\n    const startTime = Math.max(0, Number(parseFloat($[3]) || 0) || 0);\n    const meta = {\n        kind: \"youtube-mse-v1\",\n        videoId,\n        title,\n        startTime,\n        durationMs: Number(pv.approxDurationMs || av.approxDurationMs || 0) || 0,\n        previewVideo: pv,\n        downloadVideo: dv && dv.itag !== pv.itag ? dv : null,\n        audio: av,\n        canSave: !!downloadV,\n        saveReason: downloadV ? \"\" : \"720p+ AVC MP4 with AAC audio is unavailable\"\n    };\n\n    let b64;\n    try { b64 = btoa(unescape(encodeURIComponent(JSON.stringify(meta)))); }\n    catch (_) { try { b64 = btoa(JSON.stringify(meta)); } catch (e) { return \"\"; } }\n\n    const caption = `<imagus-extension type=\"videojs-ytmse\" data=\"${b64}\"></imagus-extension>` + title;\n    const res = [[thumb, title], [pv.url + \"#mp4\", caption]];\n    return res;\n}).call(this, $);"
+    }
+}
+~~~
+<!-- YOUTUBE_MINIMAL_RULE_END -->
+
+### Download Folder & Small-Image Scale-Up
+
+Both settings are in the settings page:
+
+- **Folder in Downloads to save to** (**Options → Preferences → General**): a subfolder inside the browser's Downloads folder. Leave it empty to save directly to Downloads. Supported placeholders: `{page_domain}`, `{link_domain}` (the domain of the hovered link, not the media file), `{file_domain}` (the media file's own domain), `{y}`, `{m}`, `{d}` — for example `{page_domain}/{y}-{m}`. Unknown placeholders become `unknown`, and unsafe path segments are sanitized.
+- **Scale up small images to fit window** (**Options → Preferences → Appearance**, default hotkey `` ` ``, rebindable): while a popup is open, toggle enlarging small images to fill the window.
+
+> **Scope:** the download folder applies to both single hover **Save** and bulk downloads (**Mass Download** / **Gallery Save**): all of them pass the resolved directory as the `filename` prefix to `chrome.downloads.download()`. The extension does not use `chrome.downloads.onDeterminingFilename`, so other extensions and download managers are unaffected.
 
 ---
 
@@ -425,7 +478,7 @@ Optional settings inherited from upstream Imagus Reborn 2026.9:
 
 ```
 1. Navigate to page with multiple images/videos
-2. Press Ctrl+Q (or click extension → Download All)
+2. Press Ctrl+Q (or click the extension icon → Download All Media)
 3. Progress tab opens automatically
 4. Monitor download status in real-time
 5. Cancel or retry failed downloads as needed
@@ -434,21 +487,21 @@ Optional settings inherited from upstream Imagus Reborn 2026.9:
 ### Gallery Detection (Experimental)
 
 ```
-1. Options → Download All → enable Gallery detection (off by default)
-2. Open a site where the thumbnail's link is not covered by a sieve rule (e.g., a shop collection)
-3. Hover a thumbnail: the linked page opens as an album if it has 2+ images
-4. Scroll the album with the wheel, press A for the grid, or Save it
+1. Options → Preferences → Mass Download → enable Gallery detection (experimental) (off by default)
+2. Open a site where the linked page of a thumbnail is not matched by a site rule's `link` regex (e.g., a shop collection)
+3. Hover a thumbnail: the linked page opens as an album if it has 2+ usable images
+4. Scroll the album with the wheel, press A for the grid, or use Save Selected / Save All
 5. For the mass scan, set Album handling to "All galleries on the page"
    and, if needed, Max gallery pages per scan (0 = all pages)
 ```
 
-Rules always win: a page matched by a sieve rule is never parsed generically.
+Site rules take priority: if any site rule's `link` regex matches the linked page URL, generic parsing is skipped.
 
 **The two options**
 
-- **Gallery detection** — the master switch; off by default. When enabled, a thumbnail
-  whose page has 2+ usable images opens as an album, but only if no site rule matches
-  that link.
+- **Gallery detection (experimental)** — the master switch; off by default. When enabled, a thumbnail
+  whose linked page has 2+ usable images opens as an album, but only if no site rule matches
+  that linked page URL.
 - **Max gallery pages per scan** — how many linked pages the mass scan may open while
   looking for galleries. `0` = all pages. Only new page fetches count; an album already
   found by hovering is reused, and hover itself is not limited by this number.
@@ -463,16 +516,16 @@ Rules always win: a page matched by a sieve rule is never parsed generically.
 
 The mode is read when the scan starts, so changing it during a scan applies to the next
 one. Hover on the same site works in every mode; a page on another site is only followed
-in **All galleries**. These options control discovery only — Gallery Save always uses the
+in **All galleries on the page**. These options control discovery only — Gallery Save always uses the
 full album of the gallery you opened.
 
 ### Gallery Save
 
 ```
 1. Hover a link that opens an album and open the gallery grid (toolbar G button or A key)
-2. Tick items with checkboxes, or use Select all
-3. Click Save — proven full-size URLs go straight into the download queue
-4. Links whose preview hasn't loaded yet are resolved through the engine automatically
+2. Tick items with checkboxes or click Select all
+3. Click Save Selected (N) or Save All — proven full-size URLs go straight into the download queue
+4. Links whose preview hasn't loaded yet are resolved through the engine automatically on Save
 5. Progress appears in the same progress tab as mass download
 ```
 
@@ -480,40 +533,33 @@ full album of the gallery you opened.
 
 | Feature | Description |
 |---------|-------------|
-| **Statistics** | Total, completed, failed, skipped counts |
-| **Progress Bar** | Visual download progress |
-| **File List** | Individual file status with retry option |
-| **Cancel Button** | Stop all pending downloads |
-| **Export Log** | Save download history to file |
+| **Primary counters** | **Downloaded**, **In progress**, **Failed** |
+| **Details** | Expandable counters: **Found (elements)**, **Prefiltered**, **Skipped**, **Rows in List**, **Completed in List**, **Failed (rows)**, **Canceled** |
+| **File list** | Preview, file info, size, status, progress, and actions; failed/canceled rows have a **Retry** button |
+| **Controls** | **Pause** / **Resume**, **Cancel All**, **Clear Completed**, **Clear All**, **Refresh** |
+| **Save Log** | Exports a text diagnostics file with the item table, session statistics, **Event timeline**, scan diagnostics, active settings, and extension version |
 
-### Advanced Filtering
+### Filtering Options
 
-```javascript
-// Custom stop-words configuration
-// Options → Download All → Stop Words
-avatar, profile, icon, logo, watermark, preview
+These settings are in **Options → Preferences → Mass Download**:
 
-// Size filtering
-// Min: 10 KB (avoid tiny UI elements)
-// Max: 500 MB (avoid accidental video downloads)
-
-// Type filtering
-// Allow: image/jpeg, image/png, image/webp, video/mp4
-// Block: image/svg+xml, image/gif, text/html
-```
+- **Excluded Extensions** — comma-separated extensions/MIME types to skip (default `.svg, .ico, .gif`).
+- **Excluded Keywords (CSS/Text)** — comma-separated words; an element is skipped when a word matches its text/alt/title as a whole word or appears as a URL segment/parameter (default `ad, banner, icon, logo, avatar, profile, user`).
+- **Min Image Size (KB)** / **Min Video Size (MB)** — skip files smaller than these limits; `0` disables the respective limit (defaults `45` KB and `2` MB).
+- **Download Unknown Types** — when unchecked, items whose MIME type is not recognised as image/video are skipped.
 
 ### Keyboard Shortcuts
 
-Global page hotkeys (rebindable in Options; disabled inside text inputs):
+Default shortcuts (rebindable in **Options → Shortcuts**; the **Disable shortcuts while editing text** setting disables them while typing in text fields):
 
 | Shortcut | Action |
 |----------|--------|
-| `Ctrl+Q` | Start mass download |
-| `A` | Open/close the gallery grid (then tick + Save) |
-| `Tab` | Toggle HD/standard rendition preference (hiRes, while overlay is shown) |
-| `P` | Open preferences popup |
+| `Ctrl+Q` | Start mass download on the current page |
+| `A` | Open/close the gallery grid while the popup is shown (then tick items and use **Save Selected (N)** / **Save All**) |
+| `Tab` | Toggle the HD/standard rendition preference (hiRes) while the overlay is shown |
+| `P` | Open the options page while the popup is shown |
 
-Cancel is always available via the **Cancel** button in the progress tab.
+Cancel is available via **Cancel All** in the progress tab; use **Pause** / **Resume** to stop and continue the queue.
 
 ---
 
@@ -523,11 +569,11 @@ Cancel is always available via the **Cancel** button in the progress tab.
 
 | Issue | Solution |
 |-------|----------|
-| Extension not loading | Ensure Developer Mode is enabled |
-| Mass download not starting | Check page permissions in Options |
-| Downloads failing | Increase timeout in Download All settings |
-| Service Worker suspending | A periodic alarm in the service worker keeps it alive during long scans; the content script also plays a silent looping audio as a secondary keep-alive |
-| Sieve rules not working | Validate JavaScript syntax in editor |
+| Extension not loading | Ensure Developer Mode is enabled (Chrome); in Firefox load the temporary add-on again after restarting |
+| Extension appears inactive / mass download not starting | Allow user scripts for the extension: Chrome — extension Details → **Allow user scripts**; Firefox — grant the optional **userScripts** permission when the settings page asks. Reload the page and try again |
+| Downloads failing | Check **Resolution Timeout (s)**, **Excluded Extensions**, and **Excluded Keywords (CSS/Text)** in **Options → Preferences → Mass Download** |
+| Service Worker suspending | A periodic alarm keeps the worker alive during long scans; the content script also plays a silent looping audio track as a secondary keep-alive |
+| Sieve rules not working | Check the rule's JavaScript syntax and regular expressions in the **Sieve** tab; if needed, enable **Enable rules debugging** in the **≡** (**Details**) panel |
 
 ### Debug Mode
 
@@ -542,58 +588,41 @@ chrome.storage.local.get(null, console.log)
 ### Performance Optimization
 
 ```
-1. Reduce concurrency on slow connections (3 instead of 5)
-2. Increase min file size to skip small images
-3. Add more stop-words for problematic sites
-4. Disable validation on sites with high failure rates
+1. Reduce concurrency on slow connections (for example, Max Concurrent Filters 3 instead of 5)
+2. Increase Min Image Size / Min Video Size to skip small files
+3. Add more Excluded Keywords (CSS/Text) for problematic sites
+4. Raise Resolution Timeout (s) for slow hosts; reduce Max Concurrent Filters if hosts rate-limit
 ```
 
 ---
 
 ## What Changed vs Stable 2026.7.25.1
 
-This build is an experimental overlay on top of Imagus Reborn. Compared with the stable 2026.7.25.1 line, the mass-download subsystem has been substantially reworked:
+This build is an experimental overlay on top of Imagus Reborn. Compared with the stable 2026.7.25.1 line, the mass-download subsystem has been substantially reworked and later upstream fixes (through v2026.12.14) have been ported:
 
-### Ported from upstream v2026.9.6 (v2026.9.6.1)
+### Mass Download and albums
+- Two-phase scan: the content script collects media and resolves site rules; the service worker validates candidates with HEAD/GET, applies size/type/keyword filters, and downloads through a bounded queue with a per-host circuit breaker.
+- **Album handling** modes (**Visible only** / **Visible + this gallery** / **All galleries on the page**) are wired to the mass scan; hover albums and Gallery Save keep the full album. Page-link albums (for example `/s/` viewer pages) become lazy walk steps instead of being downloaded as HTML.
+- **Gallery detection (experimental, off by default)**: when no site rule's `link` regex matches a thumbnail's linked page URL, the extension can fetch that page and show its media as an album. Hover follows one page per hover; the mass scan is bounded by **Max gallery pages per scan**; cross-site pages are only followed in **All galleries on the page** mode.
+- **Gallery Save**: the gallery grid has checkboxes with **Select all**, **Save Selected (N)**, and **Save All**; un-resolved previews are resolved through the extension engine on demand, and sends are chunked.
+- **Large albums** can be held for confirmation before downloading (threshold **Warn before downloading held album images above N (0 = never)**); the progress tab offers **Resume** / **Cancel**.
+- Progress tab controls: **Pause** / **Resume**, **Cancel All** (with confirmation), **Clear Completed**, **Clear All**, **Refresh**, and per-row **Retry**; primary counters are **Downloaded / In progress / Failed** with expandable **Details**.
+- **Save Log** exports diagnostics: item table, session statistics, **Event timeline**, scan diagnostics, active settings, and extension version.
+- **Hotlink protection**: 403/404 resolution retries through the initiating tab (same-origin cookies + Referer); 429/503 responses are treated as rate-limited without retry bursts.
+- Bulk downloads and single saves use `chrome.downloads.download()` instead of an anchor click, so starting a download never navigates the scanned tab; a keepalive alarm and silent audio keep the service worker alive during long runs, and session state recovers after worker restarts.
+- **Folder in Downloads to save to** supports `{page_domain}`, `{link_domain}`, `{file_domain}`, `{y}`, `{m}`, `{d}` and applies to both single Save and Mass Download/Gallery Save (implemented without `chrome.downloads.onDeterminingFilename`).
 
-- **Copy URL button (C)** in the hover-popup toolbar; double click copies the whole album as clean URLs.
-- **New download-directory domains:** `{file_domain}` (the media file's own domain) plus a corrected `{link_domain}` — both now computed in the content script instead of the service worker.
-- **Muted videos are no longer paused** by hovering (upstream fix: a muted/zero-volume `<video>` keeps playing).
-- **Iframe popup positioning fix:** the trigger element's bounding box is relayed from an iframe to the top frame, so the popup no longer crashes with `TypeError: box is undefined` in "no cover" placement ([upstream #135](https://github.com/hababr/Imagus-Reborn/issues/135)).
-- **Sieve editor:** the Format button now formats **all** open rule editors, not just the focused one; bundled beautify engine updated.
-- **Toolbar buttons** are now real `<button>` elements with a pressed-state animation.
-- **Fresh installs** default the full-zoom resize mode to "original" instead of "memory" (existing installs keep their setting).
+### Ported from upstream
+- **v2026.9.6**: **Copy URL button (C)** in the popup toolbar (double-click copies the whole album as clean URLs); `{file_domain}` plus corrected content-script `{link_domain}`; muted videos are no longer paused on hover; iframe popup positioning fix ([upstream #135](https://github.com/hababr/Imagus-Reborn/issues/135)); Sieve editor **Format** applies to all open editors; toolbar buttons are real `<button>` elements; fresh installs default full-zoom resize mode to original.
+- **v2026.9.14 – v2026.11.14**: full caption on hover, **T** copy-caption button, **Ctrl+Space** play/pause and hold-to-speed-up, single-arrow album time-jump option, image copy action and popup message box, grants toggle fix, SieveUI drag/search/delete/hotkeys, Turkish locale, media volume orientation, caption wrap, custom filename/domain substitutions, and CSP-safe caption/gallery handling.
+- **v2026.11.14 – v2026.12.14**: runtime messaging/iframe bridge/MAIN-world hook, asynchronous rule transformation and safe resolve handling, find media/source detection improvements, canceled resolve guard and title retention, rotated video/album popup fixes, cursor action hints, and hotkey-editor improvements.
+- **YouTube MSE preview with sound**: optional `_YOUTUBE` rules (see **Optional YouTube Rule with Sound**) add an MSE video+audio preview item and remux Save for 720p+ AAC when available; the standard remote `YOUTUBE` rule is not modified and the `_`-prefixed rule survives sieve updates.
+- Deliberately NOT ported from upstream 9.6: SPA reinit on every URL change ([upstream #143](https://github.com/hababr/Imagus-Reborn/issues/143)) and the Ctrl+C rework ([upstream #144](https://github.com/hababr/Imagus-Reborn/issues/144)); copy-title on Ctrl+C is kept and album copying is on the **C** button.
 
-**Deliberately NOT ported from upstream 9.6** (verified regressions in upstream's issue tracker):
-
-- *SPA reinit on every URL change* — upstream's fix for [#140](https://github.com/hababr/Imagus-Reborn/issues/140) broke hover popups on Instagram and similar SPA sites after every in-page navigation ([upstream #143](https://github.com/hababr/Imagus-Reborn/issues/143)). Our builds keep the stable 8.20 behavior.
-- *Ctrl+C rework* — upstream replaced double-press copy-title with album copying; users immediately asked for the old behavior back ([upstream #144](https://github.com/hababr/Imagus-Reborn/issues/144)). We keep copy-title on Ctrl+C and ship the new copying as the separate **C** toolbar button.
-
-### Sieve updates
-- The sieve repository URL is now configurable (Options → Sieves → ≡ button).
-- On a GitHub 429 (rate limit), the extension automatically falls back to the jsDelivr mirror of the same repository.
-- Updates use `If-Modified-Since` conditional requests.
-- The "update available" indicator is now etag-based and clears correctly after a successful update (previously it could stay highlighted).
-- Forced updates bypass `If-Modified-Since`/304, so restoring the upstream rules works even when only custom rules were kept.
-
-### Media detection
-- A normalized dedup key is shared by the content script and the service worker: it strips the HD `#` marker, collapses `//`, drops the query string, and treats `.jpeg` as `.jpg`. This collapses the HD and standard variants of the same file into one entry.
-- Container elements that resolve to a media item now cover their nested `<img>`/`<video>`, so a link wrapping an image counts once.
-- Protocol-relative URLs (`//host/...`) are resolved to absolute form before fetching or downloading.
-
-### Media download
-- When a chosen URL turns out to be a dead 404, the next candidate in the chain is tried automatically instead of failing the item.
-- For filter-phase 403/404 responses, the URL is retried through a page-context fetch (sending the browser cookies + Referer) and downloaded from the resulting blob/object URL.
-- The old anchor-click download fallback is replaced by `chrome.downloads.download()`, so triggering a download never navigates the scanning tab (the anchor click could redirect the tab and abort the scan).
-- A service-worker keepalive alarm prevents the worker from being suspended during long or quiet download phases; the in-page progress tab is a push-driven mirror of worker state.
-
-### Save Log
-- The progress tab has a **Save Log** button that exports a text diagnostics file: per item — content type, file size, HTTP status, filter method, filter time, source, and HD flag — plus download statistics, the extension version, and the active `da`/`hz` settings.
-
-### Gallery Save (v2026.7.25.8)
-- The gallery grid now has checkboxes with a **Select all / Save** bar. Save feeds the proven full-size album URLs straight into the mass-download pipeline (validation, dedup, referer-retries and progress all reused).
-- Links whose preview hasn't resolved yet are resolved through the Imagus engine on demand; resolutions are serialized because the engine keeps one shared resolver timer, and a failed attempt's negative cache is reset before each new Save.
-- Sends are chunked so selecting hundreds of items cannot saturate the message port.
+### Sieve updates and media handling
+- Sieve repository URL is configurable in **Options → Sieve → ≡ (Details)**; on GitHub 429 the updater falls back to the jsDelivr mirror; updates use conditional requests and the update indicator clears after a successful update; forced updates bypass conditional requests.
+- Shared dedup key normalizes HD `#`, `//`, queries on media files, and `.jpeg`/`.jpg`; container elements cover nested media; protocol-relative URLs are resolved; dead candidate URLs fall through to the next candidate; HTML pages are not counted as downloaded files.
+- Rules starting with `_` are preserved across automatic updates.
 
 > **Status:** the mass-download engine is under active development and may change between releases.
 
@@ -620,7 +649,7 @@ This build is an experimental overlay on top of Imagus Reborn. Compared with the
 
 ### Основной функционал Imagus
 - **Наведение для увеличения**: Автоматически увеличивает миниатюры и показывает изображения/видео при наведении на ссылки
-- **Расширяемые правила**: Настраиваемые сита для получения медиа более высокого разрешения с разных сайтов
+- **Расширяемые правила**: Настраиваемые правила фильтров для получения медиа более высокого разрешения с разных сайтов
 - **Фильтрация сайтов**: Пользовательские правила для блокировки/разрешения расширения на конкретных сайтах
 
 ### Функции мода массовой загрузки
@@ -629,14 +658,14 @@ This build is an experimental overlay on top of Imagus Reborn. Compared with the
 |---------|----------|
 | **Двухфазный алгоритм загрузки** | Сканирование страницы → Валидация URL → Выбор лучшего качества → Загрузка |
 | **Обработка альбомов** | Массовый скан: только видимое, видимое + страницы открытой галереи (насколько их добавляет правило сайта), или все галереи на странице |
-| **Поиск галерей (экспериментально)** | Если ссылка не покрыта правилом сайта, открывает страницу за превью и показывает её медиа как альбом. Правила в приоритете, опция выключена по умолчанию, лимит страниц — 0 (все) |
-| **Gallery Save** | Чекбоксы в сетке галереи: отметьте элементы и сохраните все сразу |
+| **Поиск галерей (экспериментально)** | Экспериментально (по умолчанию выключено): если ни одно правило сайта не совпало с URL страницы по ссылке миниатюры, открыть её и показать медиа как альбом; в массовом скане ограничен параметром «Макс. страниц галерей за скан» |
+| **Gallery Save** | Чекбоксы в сетке галереи: **Select all**, **Save Selected (N)**, **Save All** |
 | **Горячая клавиша быстрого старта** | `Ctrl+Q` мгновенно запускает массовую загрузку на текущей странице |
 | **Постоянный UI прогресса** | Отдельная вкладка показывает статистику загрузок в реальном времени |
-| **Предварительная фильтрация** | Фильтрация по типу, размеру, стоп-словам перед загрузкой |
+| **Предварительная фильтрация** | Фильтрация по типу, размеру и исключённым ключевым словам перед загрузкой |
 | **Обход hotlink-защиты** | При 403/404 URL повторяется через fetch со страницы (куки + Referer сайта) |
 | **Защита Circuit Breaker** | Авто-отключение валидации при высоком проценте ошибок (>70%) |
-| **Контроль операций** | Отмена, повторная загрузка неудачных файлов индивидуально |
+| **Контроль операций** | Pause/Resume, Cancel All, повторная загрузка неудачных строк индивидуально |
 
 ---
 
@@ -669,25 +698,42 @@ This build is an experimental overlay on top of Imagus Reborn. Compared with the
 src-mv3-overlay/
 ├── manifest.json              # Манифест расширения (MV3)
 ├── background/
-│   └── service.js             # Service Worker (фоновая логика)
+│   ├── async_transform.js     # Преобразование async-правил (acorn)
+│   └── service.js             # Service Worker и помощники массовой загрузки
 ├── content/
-│   └── content.js             # Контент скрипт (сканирование страницы)
+│   ├── content.js             # Контент-скрипт (PVI + встроенные патчи)
+│   ├── async_request.js       # Помощник асинхронных запросов правил
+│   ├── main_world.js          # Мост в мир страницы
+│   ├── youtube-mse.js         # MSE-превью/remux для YouTube
+│   ├── content.css
+│   └── styles.css
 ├── mass-download/
 │   ├── service-init.js        # Глобальные переменные (очереди, статистика)
 │   ├── service-core.js        # Фильтрация, загрузка, прогресс, группы
-│   └── content-block.js       # Эталон патчей контент скрипта
+│   ├── md-dnr.js              # Правила Declarative Net Request (Referer)
+│   └── content-block.js       # Эталон встроенных блоков content.js
 ├── common/
-│   └── app.js                 # Общие утилиты
+│   └── app.js                 # Общие утилиты (Port, readCfg)
 ├── options/
-│   ├── options.html           # Страница настроек
-│   ├── popup.html             # Всплывающее окно панели
-│   ├── download-progress.html # UI отслеживания прогресса
+│   ├── options.html / options.js / options.css / options-init.js
+│   ├── popup.html / popup.js  # Попап на панели
+│   ├── download-progress.html / download-progress.js
 │   └── SieveUI.js             # Компонент редактора правил
+├── offscreen/
+│   ├── offscreen.html
+│   └── offscreen.js
 ├── data/
 │   ├── defaults.json          # Конфигурация по умолчанию
 │   └── sieve.json             # Правила извлечения медиа
-└── lib/
-    └── ace/                   # Библиотека редактора кода
+├── vendor/
+│   ├── mp4box.all.js          # MP4Box.js для remux YouTube
+│   └── LICENSE-mp4box.txt
+├── lib/
+│   ├── ace/                   # Библиотека редактора кода
+│   ├── acorn.min.js
+│   ├── beautify.min.js
+│   └── videojs_mod.js / videojs_mod.css
+└── _locales/                  # Переводы интерфейса
 ```
 
 ### Поток передачи сообщений
@@ -714,7 +760,7 @@ src-mv3-overlay/
 #### Фаза 1: Сбор (Контент скрипт)
 ```javascript
 1. Сканирование DOM для всех элементов <img>, <video>, <a> (плюс пробы [onclick]/button)
-2. Сопоставление URL с ситами Imagus через имитацию наведения (перехват set/show)
+2. Сопоставление URL с фильтрами Imagus через имитацию наведения (перехват set/show)
 3. Группировка медиа по визуальной области/исходной ссылке
 4. Отправка массивов URL в фон для валидации
 5. Немедленная обработка одиночных URL через существующий конвейер
@@ -822,32 +868,35 @@ git checkout mv3-version
 
 ### Доступ к настройкам
 
-1. Нажать на иконку расширения на панели инструментов
-2. Выбрать **"Настройки"** в контекстном меню или попапе расширения
-3. Перейти по вкладкам:
-   - **Общие**: Основные настройки Imagus
-   - **Сита**: Правила извлечения медиа
-   - **Скачать всё**: Конфигурация массовой загрузки
+1. Нажать на иконку расширения на панели инструментов.
+2. В попапе кнопка **Download All Media** запускает сканирование; переключатель **Альбомы** задаёт режим обработки альбомов для следующего скана, а ссылка **More options…** открывает страницу настроек. Также можно нажать правой кнопкой на иконку расширения и выбрать **Параметры**.
+3. На странице настроек есть вкладки: **Настройки**, **Сочетания клавиш**, **Фильтры**, **Разрешения**, **Инфо**.
+   - **Настройки** содержат общие настройки Imagus, включая раздел **Массовая загрузка**
+   - **Сочетания клавиш** — переназначаемые горячие клавиши
+   - **Фильтры** — правила извлечения медиа с сайтов (редактор правил)
 
 ### Ключевые опции конфигурации
 
 #### Настройки массовой загрузки
 
+Эти параметры находятся в **Настройки → Массовая загрузка** (хранятся под ключом `"da"` в `data/defaults.json`):
+
 | Настройка | По умолчанию | Описание |
 |-----------|--------------|----------|
-| Макс. параллельных фильтров | 5 | Параллельные HEAD/GET проверки |
-| Макс. параллельных загрузок | 3 | Параллельные chrome.downloads |
-| Мин. размер изображения | 45 КБ | Пропускать изображения меньше этого |
-| Мин. размер видео | 2 МБ | Пропускать видео меньше этого |
-| Исключённые расширения | .svg, .ico, .gif | Не скачивать эти типы файлов |
-| Стоп-слова | ad, banner, icon, logo, avatar, profile, user | Исключить URL содержащие это |
-| Скачивать неизвестные типы | true | Скачивать файлы с неизвестным MIME |
-| Таймаут разрешения | 8 с | Макс. время на разрешение sieve правила |
-| Обработка альбомов | Видимые + эта галерея | Область альбомов при масс-скане: `visible`, `current` (страницы открытой галереи, насколько их раскрывает правило), `all` (все галереи, достижимые со страницы) |
-| Обнаружение галерей | false | Экспериментально: переходить по странице миниатюры, если ссылка не совпала с правилом сайта, и использовать её медиа как альбом |
-| Макс. страниц галереи за скан | 0 (все) | Бюджет обнаружения галерей в масс-скане; считаются только новые загрузки страниц |
-| Показывать вкладку прогресса | true | Автоматически открывать вкладку прогресса |
-| Макс. записей прогресса | 100 | Лимит записей в истории загрузок |
+| Макс. параллельных фильтров | 5 | Параллельные HEAD/GET-проверки кандидатов |
+| Макс. параллельных загрузок | 3 | Параллельные `chrome.downloads`; значение 1 сохраняет файлы в порядке страницы |
+| Мин. размер изображения (КБ) | 45 | Пропускать изображения меньше этого размера; 0 отключает лимит |
+| Мин. размер видео (МБ) | 2 | Пропускать видео меньше этого размера; 0 отключает лимит |
+| Искл. расширения | `.svg, .ico, .gif` | Пропускать эти типы файлов (по MIME и/или расширению URL) |
+| Искл. ключевые слова (CSS/Text) | ad, banner, icon, logo, avatar, profile, user | Пропускать элементы, у которых текст/alt/title или URL совпадает с одним из слов |
+| Загружать неизвестные типы | true | Скачивать файлы с неизвестным MIME-типом |
+| Таймаут разрешения (с) | 8 | Макс. время разрешения превью правилом сайта (минимум 3; также таймаут generic-загрузки страницы) |
+| Показывать вкладку прогресса | true | Автоматически открывать вкладку прогресса при старте скана |
+| Макс. записей прогресса | 100 | Ограничение числа строк, хранимых в списке прогресса |
+| Предупреждать перед загрузкой отложенных изображений альбомов, если их больше N (0 — не спрашивать) | 200 | Спрашивать перед загрузкой отложенных изображений альбома, если их больше N |
+| Обработка альбомов | Видимое + открытая галерея | Область альбомов при массовом скане: **Только видимое**, **Видимое + открытая галерея** или **Все галереи на странице** |
+| Поиск галерей (экспериментально) | false | По умолчанию выключено: если ни одно правило сайта не совпало со страницей по ссылке миниатюры, загрузить её и показать медиа как альбом |
+| Макс. страниц галерей за скан | 0 (все) | Бюджет поиска галерей в массовом скане; считаются только новые загрузки страниц |
 
 Значения лежат под ключом `"da"` в `data/defaults.json`:
 
@@ -865,58 +914,94 @@ git checkout mv3-version
     "genericAlbums": false,
     "genericScanCap": 0,
     "showProgressTab": true,
-    "maxProgressRecords": 100
+    "maxProgressRecords": 100,
+    "albumConfirmMin": 200
 }
 ```
 
-### Редактор правил сит
+### Редактор правил фильтров
 
-Расширение включает встроенный **Ace Editor** для модификации правил сит:
+На вкладке **Фильтры** встроен **Ace Editor** для изменения правил сайтов:
 
-1. Перейти в **Настройки → Сита**
-2. Выбрать шаблон сайта
-3. Редактировать JavaScript правила трансформации
-4. Нажать **Сохранить** для применения
+1. Откройте **Настройки → Фильтры**
+2. Выберите правило или нажмите **+** (подсказка **Новый фильтр**), чтобы создать новое; для переименования используйте значок карандаша (подсказка **Переименовать фильтр**)
+3. Редактируйте поля правила (`link`, `url`, `res`, `img`, `to`, `note`) — JavaScript-тела в `res`/`url`/`to` начинаются с `:` и редактируются в Ace
+4. Нажмите **Сохранить** для применения
 
 ### Источник обновления фильтров
 
 Ссылка, из которой обновляются фильтры, настраивается так:
 
-1. Перейти в **Настройки → Сита**
-2. Нажать кнопку **≡** (детали) в верхней панели списка фильтров
-3. В открывшейся панели задать **URL репозитория фильтров** (raw GitHub или зеркало jsDelivr)
-4. Нажать **Сохранить**
+1. Откройте **Настройки → Фильтры**
+2. Нажмите кнопку **≡** (подсказка **Подробности**) в верхней панели списка правил
+3. В открывшейся панели задайте **URL репозитория фильтров (raw GitHub или зеркало jsDelivr)** и оставьте включённым **Автоматическое обновление фильтров** для еженедельных обновлений
+4. Нажмите **Сохранить**
 
 Еженедельное автоматическое обновление использует этот URL. При ответе GitHub HTTP 429 (превышение лимита) расширение автоматически переключается на зеркало jsDelivr того же репозитория.
 
-Пример правила сита:
-```javascript
-// Пример: Извлечение изображения высокого разрешения из миниатюры
-if (url.match(/\/thumb\/(\d+)\//)) {
-    return url.replace('/thumb/', '/original/');
+Пример правила фильтра (JSON-запись правила):
+```json
+{
+    "Example": {
+        "link": "^example\\.com/thumb/(\\d+)\\.jpg",
+        "to": "https://example.com/full/$1.jpg"
+    }
 }
 ```
 
-### Каталог загрузок и увеличение мелких изображений
+<a id="optional-youtube-rule-ru"></a>
+### Опциональное правило YouTube со звуком (вручную)
 
-Опциональные настройки, унаследованные от upstream Imagus Reborn 2026.9:
+В этой сборке MSE-рантайм YouTube сохранён, но правило `_YOUTUBE` **больше не устанавливается автоматически**. Без него для ссылок YouTube используется стандартное remote-правило `YOUTUBE`, пока вы не добавите опциональное правило `_YOUTUBE` вручную. Ниже приведены два варианта:
 
-- **Каталог загрузок** (Настройки → Сита → панель ⚙): раскладывает загрузки по
-  подпапкам из шаблонов `{page_domain}`, `{link_domain}`, `{file_domain}`,
-  `{y}`, `{m}`, `{d}`, например `{page_domain}/{y}-{m}`. В этой версии домены
-  вычисляются в контент-скрипте, а `{link_domain}` — домен ссылки, на которую
-  наведён курсор (не домен файла — для него есть `{file_domain}`; на сайтах
-  с CDN они различаются).
-- **Увеличение мелких изображений** (хоткей `` ` ``, переназначается): при
-  открытом попапе переключает растягивание маленьких картинок до окна.
+- **Combined (рекомендуется):** основано на rich remote-правиле `YOUTUBE` (сайдбар с миниатюрой/описанием/рейтингом, HLS/Embed, настройка порядка пунктов), в котором silent native-пункт заменяется на MSE-превью видео со звуком, если оно доступно. Если MSE-помощник недоступен, правило возвращает стандартный rich-альбом.
+- **Minimal MSE-only:** миниатюра и один MSE-видео-пункт со звуком и remux Save для 720p+.
 
-> ⚠ **Область действия каталога:** он применяется **только к штатным загрузкам
-> Imagus** — кнопке сохранения на попапе при наведении. В **массовой загрузке
-> (Ctrl+Q)** и в **Gallery Save** каталог намеренно **не используется**: массовые
-> задания сохраняют собственное именование, чтобы сотни файлов не уходили в
-> датированные подпапки. В отличие от upstream, эта сборка реализует каталог без
-> `chrome.downloads.onDeterminingFilename`, поэтому другие расширения и менеджеры
-> загрузок не затрагиваются.
+**Как добавить:** откройте **Настройки → Фильтры**, нажмите кнопку **Импорт** (`↓`, подсказка **Импорт**), вставьте JSON-объект из раздела ниже (или импортируйте его из файла) и нажмите **Сохранить**. При ручном создании нажмите **+** (**Новый фильтр**), переименуйте правило в **`_YOUTUBE`** (с ведущим подчёркиванием), заполните поля `link`/`url`/`res`/`img` из JSON и сохраните. Ключ, начинающийся с `_`, сохраняется при обновлении удалённого набора фильтров и не перезаписывается репозиторием. Используйте только одно правило `_YOUTUBE`; при смене варианта замените минимальное правило на combined (или наоборот).
+
+**Как удалить или отключить:** откройте **Настройки → Фильтры**, отключите правило `_YOUTUBE` кнопкой **Ø** (подсказка **Отключить/включить правило**) или удалите кнопкой **-** (подсказка **Удалить фильтр**) и нажмите **Сохранить**. После этого снова автоматически начинает работать стандартное remote-правило `YOUTUBE`. Если вы обновлялись с v2026.12.23.1 или более ранней версии, в профиле могло остаться старое автоматически созданное правило `_YOUTUBE`: удалите или замените его вручную по этой инструкции.
+
+**Обновления:** ручные правила не обновляются автоматически. Эта README-копия является справочной; при изменении правила замените его вручную. Combined-правило — это ручной форк раскладки стандартного `YOUTUBE` (база: remote-правило, обновлённое 2026-12-15), и оно не получает remote-обновлений. Оно работает только с MSE-поддержкой этого расширения (MSE-превью и remux Save); minimal-правило не будет работать в upstream Imagus или других расширениях.
+
+**Combined-правило `_YOUTUBE` (богатые возможности + MSE-звук):**
+
+<!-- YOUTUBE_COMBINED_RULE_START_RU -->
+~~~json
+{
+    "_YOUTUBE": {
+        "link": "^(?:(?:(?:(?:\\w+\\.)?[yY][oO][uU][tT][uU][bB][eE](?:-nocookie|kids)?\\.com|youtube\\.googleapis\\.com)/(?:.*?\\#/)?(?:(?:(?:v|embed|(?:liv)?e|shorts)/(?!videoseries|live_stream))|(?:(?:(?:watch|movie)(?:_popup)?(?:\\.php)?/?)?(?:\\?|\\#!?)(?:.*?[&;])??v=)))|youtu\\.be/)([0-9A-Za-z_-]{11})(?:\\?(thumb\\b))?(?:[?&](?:star)?t=(\\d+(?:\\.\\d+)?)s?)?(?:&end=(\\d+(?:\\.\\d+)?)s?)?.*$",
+        "url": ": (() => { var disable_on_thumbs = true, disable_on_links = false, disable_on_iframe = true; const n = this.node; if (!this.styleAdded) { const style = document.createElement(\"style\"); style.textContent = ` .ytLockupMetadataViewModelTitle span[role=\"text\"] { pointer-events: none; } `; document.head.appendChild(style); this.styleAdded = true; } if ( disable_on_iframe && n.IMGS_TRG?.localName === 'iframe' || disable_on_links && !n.IMGS_TRG && n.nodeName !== 'IMG' || disable_on_thumbs && (/\\/embed\\/[\\w-]{11}\\?thumb\\?/.test(n.href) || n.id === \"thumbnail\" || this.TRG.matches?.(` .ytd-thumbnail, .ytd-thumbnail-overlay-time-status-renderer, .ytd-thumbnail-overlay-hover-text-renderer, .ytd-thumbnail-overlay-toggle-button-renderer, .ytp-ce-covering-overlay, .ytp-modern-videowall-still-image, .ytLockupViewModelContentImage, .yt-lockup-view-model__content-image `) || this.TRG.closest?.('.ytThumbnailViewModelHost, #thumbnail-container') ) || (n.id !== 'title' && n.id !== 'video-title' && this.TRG.matches(` shreddit-embed, .progress, [class*=\"ytp-impression-link\"], .ytp-youtube-button.ytp-button.yt-uix-sessionlink, .ytp-title-link.yt-uix-sessionlink, .ytd-badge-supported-renderer, .ytd-playlist-panel-video-renderer, .ytd-macro-markers-list-item-renderer, .ytd-structured-description-playlist-lockup-renderer, .ytd-structured-description-video-lockup-renderer, .ytd-video-meta-block, .ytd-compact-movie-renderer, .ytd-compact-video-renderer, .ytp-modern-videowall-still, .ytp-modern-videowall-still-info-content, .yt-simple-endpoint.ytd-comment-view-model, .ytThumbnailBottomOverlayViewModelHost, .ytThumbnailBottomOverlayViewModelBadgeContainer, ytrb-likes, ytrb-dislikes, ytrb-bar, ytrb-no-rating, YTD-BADGE-SUPPORTED-RENDERER, .ytp-ce-video-duration, .ytp-modern-videowall-still-info-author, .ytp-modern-videowall-still-view-count-and-date-info, .ytp-modern-videowall-still-info-duration, yt-simple-endpoint `) || this.TRG.closest?.(`.sponsorThumbnailLabel, .ytp-cued-thumbnail-overlay, .ytThumbnailHoverOverlayToggleActionsViewModelHost, .ytp-chrome-bottom, ytmusic-menu-navigation-item-renderer`) ) ) { this.TRG.IMGS_c = true; throw 'Imagus: ignore element'; } return 'https://www.youtube.com/embed/' + $[1] + '?' + $[2] + '&' + $[3] + '&' + $[4] })()",
+        "res": ":\n/*IMAGUS_ASYNC*/\n// IMAGUS_YT_MSE_COMBINED_V1 (2026-12-24; base remote YOUTUBE 2026-12-15)\n// config options\nvar config = {\n  // change the display order of the image/videos by using 1, 2, 3, or 4. disable with 0\n  order: {\n    \"thumb\": 1,\n    \"native (360p)\": 2, // Shows silent MP4 video.\n    \"hls (1080p/4K)\": 3,\n    \"embed (360p-1080p)\": 4\n  },\n  returnDislikes: true, // get dislikes and rating from ReturnYouTubeDislike.com\n  useSidebar: true, // show description at the left of the thumbnail (Requires either thumbVideoInfo, nativeVideoInfo, or both to be set to true)\n  useSmallerThumbnail: false, // use lower resolution thumbnail\n  thumbVideoInfo: true, // display sidebar or detailed caption on thumbnail\n  nativeVideoInfo: false, // display sidebar or detailed caption on native player\n  nativeVideoTopComments: true, // display top comments with mp4 video\n  showVerticalThumbnail: true // true shows vertical thumbnails on vertical videos\n}\n\nfallback = (error) => {\n  this.TRG.IMGS_ext_data = [['', `<imagus-extension type=\"iframe\" url=\"https://youtube.com/embed/${$[1]}?${timeParam}\"></imagus-extension>${error}`]]\n  return { loop: 'imagus://extension' }\n}\n\n// Optional audio+video MSE item: requires this extension's content/background support.\n// When MSE is unavailable (e.g. upstream Imagus or another extension), the rich\n// standard album below is returned unchanged (native MP4 is video-only, TAB = audio).\nvar __ytMseItem = null;\ntry {\n  var __ytMseRes = await (async function mdYtMseRuleBody($) {\n    const videoId = $[1];\n    if (!videoId) return \"\";\n    const resp = await this.mdYtPlayer(videoId);\n    if (!resp || !resp.ok || !resp.player) return \"\";\n    const o = resp.player;\n    if (o.playabilityStatus?.status !== \"OK\") return \"\";\n\n    const ad = o.streamingData?.adaptiveFormats || [];\n    const isAvcMp4 = (f) => !!(f && f.url && /^video\\/mp4/i.test(f.mimeType || \"\") && /avc1/i.test(f.mimeType || \"\"));\n    const isAacMp4 = (f) => !!(f && f.url && /^audio\\/mp4/i.test(f.mimeType || \"\") && /mp4a/i.test(f.mimeType || \"\"));\n    const hasRanges = (f) => !!(f && f.url && f.initRange && f.indexRange);\n    const mediaRes = (f) => {\n        const w = Number(f.width) || 0, h = Number(f.height) || 0;\n        return w && h ? Math.min(w, h) : (h || w || 0);\n    };\n    const supported = (f) => {\n        try { return typeof MediaSource === \"undefined\" || MediaSource.isTypeSupported(f.mimeType); }\n        catch (_) { return true; }\n    };\n    const rankAudio = (a, b) => {\n        const ad = a.isDrc ? 1 : 0, bd = b.isDrc ? 1 : 0;\n        if (ad !== bd) return ad - bd;\n        const as = supported(a) ? 0 : 1, bs = supported(b) ? 0 : 1;\n        if (as !== bs) return as - bs;\n        const at = a.isDrc || a.xtags ? 1 : 0, bt = b.isDrc || b.xtags ? 1 : 0;\n        if (at !== bt) return at - bt;\n        return (b.bitrate || 0) - (a.bitrate || 0);\n    };\n\n    const videos = ad.filter((f) => isAvcMp4(f) && hasRanges(f))\n        .sort((a, b) => mediaRes(b) - mediaRes(a) || (b.bitrate || 0) - (a.bitrate || 0));\n    const audios = ad.filter((f) => isAacMp4(f) && hasRanges(f));\n    if (!videos.length || !audios.length) return \"\";\n\n    // Preview: highest AVC <=720p (fall back to the lowest available so a\n    // video that only exposes larger renditions can still preview).\n    const previewV = videos.find((f) => mediaRes(f) <= 720) || videos[videos.length - 1];\n    // Save: >=720p and <=1080p; highest first (1080p, then 720p). No silent or\n    // sub-720p save target is produced.\n    const downloadV = videos.find((f) => {\n        const r = mediaRes(f);\n        return r >= 720 && r <= 1080;\n    }) || null;\n    if (!previewV) return \"\";\n\n    // Group audio formats by track, pick the best usable format per track.\n    const groups = new Map();\n    for (const f of audios) {\n        const tr = f.audioTrack || null;\n        const id = tr?.id || \"(no-track)\";\n        let g = groups.get(id);\n        if (!g) {\n            g = { id, track: tr, format: f, isAuto: !!tr?.isAutoDubbed, isDefault: !!tr?.audioIsDefault, name: tr?.displayName || \"\" };\n            groups.set(id, g);\n        }\n        if (rankAudio(f, g.format) < 0) g.format = f;\n        if (tr?.audioIsDefault) g.isDefault = true;\n        if (tr?.displayName) g.name = tr.displayName;\n    }\n    const allGroups = [...groups.values()];\n    const nonAuto = allGroups.filter((g) => !g.isAuto);\n    const norm = (s) => String(s || \"\").toLowerCase();\n    let prefs = [];\n    try {\n        prefs = (navigator.languages && navigator.languages.length ? [...navigator.languages] : [navigator.language || \"en\"]).map(norm);\n    } catch (_) { prefs = [\"en\"]; }\n    const trackCode = (g) => norm(g.id).replace(/\\.\\d+$/, \"\");\n    const matchLang = (g, p) => {\n        if (!g.track) return false;\n        const code = trackCode(g), prim = code.split(\"-\")[0], pp = p.split(\"-\")[0];\n        if (code === p || prim === pp) return true;\n        const name = norm(g.name);\n        return name === p || name.startsWith(p + \" \") || name.startsWith(pp + \" \") || name.includes(\"(\" + pp);\n    };\n    const pickFrom = (pool) => pool.slice().sort((a, b) =>\n        (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0) || rankAudio(a.format, b.format))[0];\n\n    // Hard rule: browser-language track among non-auto-dubs, then original/\n    // default non-auto-dub, then any non-auto-dub, then matching auto-dub,\n    // then any available audio. Never returns \"silence\" when audio exists.\n    let aud = null;\n    for (const lang of prefs) {\n        const m = nonAuto.filter((g) => matchLang(g, lang));\n        if (m.length) { aud = pickFrom(m); break; }\n    }\n    if (!aud) {\n        const def = nonAuto.filter((g) => g.isDefault || /original/i.test(g.name));\n        if (def.length) aud = pickFrom(def);\n    }\n    if (!aud && nonAuto.length) aud = pickFrom(nonAuto);\n    if (!aud) {\n        for (const lang of prefs) {\n            const m = allGroups.filter((g) => matchLang(g, lang));\n            if (m.length) { aud = pickFrom(m); break; }\n        }\n    }\n    if (!aud && allGroups.length) aud = pickFrom(allGroups);\n    if (!aud) return \"\";\n\n    const metaFmt = (f) => {\n        const tr = f.audioTrack || null;\n        return {\n            url: f.url,\n            mime: f.mimeType,\n            itag: f.itag,\n            bitrate: f.bitrate || 0,\n            width: f.width || 0,\n            height: f.height || 0,\n            initRange: f.initRange,\n            indexRange: f.indexRange,\n            contentLength: f.contentLength,\n            approxDurationMs: Number(f.approxDurationMs) || 0,\n            audioTrack: tr ? {\n                id: tr.id || \"\",\n                displayName: tr.displayName || \"\",\n                audioIsDefault: !!tr.audioIsDefault,\n                isAutoDubbed: !!tr.isAutoDubbed\n            } : null,\n            isDrc: !!f.isDrc\n        };\n    };\n\n    const pv = metaFmt(previewV);\n    const av = metaFmt(aud.format);\n    const dv = downloadV ? metaFmt(downloadV) : null;\n    const title = o.videoDetails?.title || \"\";\n    const thumb = o.videoDetails?.thumbnail?.thumbnails?.slice(-1)?.[0]?.url || (\"https://i.ytimg.com/vi/\" + videoId + \"/hqdefault.jpg\");\n    const startTime = Math.max(0, Number(parseFloat($[3]) || 0) || 0);\n    const meta = {\n        kind: \"youtube-mse-v1\",\n        videoId,\n        title,\n        startTime,\n        durationMs: Number(pv.approxDurationMs || av.approxDurationMs || 0) || 0,\n        previewVideo: pv,\n        downloadVideo: dv && dv.itag !== pv.itag ? dv : null,\n        audio: av,\n        canSave: !!downloadV,\n        saveReason: downloadV ? \"\" : \"720p+ AVC MP4 with AAC audio is unavailable\"\n    };\n\n    let b64;\n    try { b64 = btoa(unescape(encodeURIComponent(JSON.stringify(meta)))); }\n    catch (_) { try { b64 = btoa(JSON.stringify(meta)); } catch (e) { return \"\"; } }\n\n    const caption = `<imagus-extension type=\"videojs-ytmse\" data=\"${b64}\"></imagus-extension>` + title;\n    const res = [[thumb, title], [pv.url + \"#mp4\", caption]];\n    return res;\n}).call(this, $);\n  if (__ytMseRes && __ytMseRes[1] && __ytMseRes[1][1] && String(__ytMseRes[1][1]).includes('<imagus-extension type=\"videojs-ytmse\"')) {\n    __ytMseItem = __ytMseRes[1];\n  }\n} catch (__ytMseErr) { console.warn(\"Imagus YouTube MSE selector failed\", __ytMseErr); }\nif (config.order['embed (360p-1080p)'] && !config.order.thumb && !config.order['native (360p)'] && !config.order['hls (1080p/4K)']) return fallback()\n\nconst that = this;\nvar fL, fH, f = {},\n  g = false,\n  cipher, decsig, o, vo, mfr, ps, basejs, hls, player_param, visit_id = $._.match(/\"VISITOR_DATA\":\"([^\"]+)/)?.[1]\nvar x = new XMLHttpRequest\nwindow.imagusCache = window.imagusCache || {}\n\nvar timeParam = ($[3] ? 't=' + $[3] + ($[4] ? ',' + $[4] : '') + '&' : '')\nvar baseJsUrl = 'https://www.youtube.com' + JSON.parse($._.match(/\\\"[^\\\"]+player_[^\\\"]+\\/base.js[^\"]*\\\"/)[0])\nif (window.imagusCache[baseJsUrl]) {\n  basejs = window.imagusCache[baseJsUrl]\n} else {\n  try {\n    x.open('GET', baseJsUrl, false)\n    x.send()\n    basejs = x.responseText\n    window.imagusCache[baseJsUrl] = basejs\n  } catch (e) {\n    return fallback(this)\n  }\n}\n\nconst escapeRegExp = s => s.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')\nconst parseunthrottle = data => {\n  const helper = [/'use strict';(var [A-Za-z0-9_$]+=[\"'][^\\n]+?[\"']\\.split\\([\"'][^\\n]+?[\"']\\)),/.exec(data)?.[1] || /'use strict';(var [A-Za-z0-9_$]+=\\[.+?\\]),[A-Za-z0-9_$]{1,3}[;,]/s.exec(data)?.[1], /[\\n;,]((?:var [A-Za-z0-9_$]{1,3}=function.+?;\\n\\n?){5,})[A-Za-z0-9_$]{1,3}=function/s.exec(data)?.[1]].filter(Boolean).join('\\n')\n  const fnnameresult = /[A-Za-z0-9_$]=[A-Za-z0-9_$]\\[[A-Za-z0-9_$]\\[\\d+\\]\\]\\[[A-Za-z0-9_$]\\[\\d+\\]\\]\\|\\|null\\)&&\\([A-Za-z]=([^(]+?)(?:\\[(\\d+)\\])?\\([a-zA-Z0-9]\\)/.exec(data)\n  var fnname = fnnameresult[1]\n  if (fnnameresult[2]) fnname = new RegExp('var ' + escapeRegExp(fnname) + '\\\\s*=\\\\s*\\\\[(.+?)\\\\][,;]').exec(data)[1].split(',')[parseInt(fnnameresult[2])]\n  const _argnamefnbodyresult = new RegExp(escapeRegExp(fnname) + '=function\\\\(([^\\\\)]+)\\\\){(.+?return \\\\w(?:\\\\.join\\\\([^\\\\)]+|\\\\[[A-Za-z0-9_$]\\\\[\\\\d+\\\\]\\\\]\\\\([A-Za-z0-9_$]\\\\[\\\\d+\\\\])\\\\))};', 's').exec(data)\n  const [_, argname, fnbody] = _argnamefnbodyresult\n  return new Function([argname], helper + '\\n' + fnbody.replace(/if\\(typeof [a-zA-Z0-9\\$_]+===[^\\),;]+\\)return \\w;/, ''))\n}\ntry {\n  var unthrottle = window.imagusCache[baseJsUrl + '_unthrottle'] || parseunthrottle(basejs)\n  window.imagusCache[baseJsUrl + '_unthrottle'] = unthrottle\n} catch (e) {\n  console.error('Imagus: cannot parse unthrottle function. Error:', e)\n}\n\nfunction nt(s) {\n  var u = new URL(s)\n  var p = u.searchParams\n  var n = p.get('n')\n  if (!n) return s\n  p.set('n', unthrottle ? unthrottle(n) : '')\n  u.search = p.toString()\n  return u.toString()\n}\n\nconst getParam = (u = '') => {\n  try {\n    x.open('GET', 'https://www.youtube.com/' + u + '#youtube_pp', false)\n    x.send()\n    var param = x.responseText.match(/\"playerParams\":\"([^\"]+)\",\"playerExtra/)?.[1]\n    this._yt_player_param_ = param\n    return param\n  } catch (e) {\n    console.error('Failed to get player param', e)\n    return null\n  }\n}\nplayer_param = this._yt_player_param_\n\nconst api_key = 'AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8'\nconst client_ver = '2.20211221.00.00'\nconst sigtime = Number(basejs.match(/signatureTimestamp\\s*:\\s*(\\d+)/)[1])\nconst vid = $[1]\n\nfunction player_response(embed) {\n  x.open('POST', 'https://www.youtube.com/youtubei/v1/%70%6C%61%79%65%72?imagus&key=' + api_key, false)\n  x.setRequestHeader('Content-Type', 'application/json')\n  if (player_param) x.setRequestHeader('X-Goog-Visitor-Id', visit_id)\n  var data = {\n    context: {\n      client: {\n        clientName: 'WEB',\n        clientVersion: client_ver\n      }\n    },\n    videoId: vid,\n    playbackContext: {\n      contentPlaybackContext: {\n        signatureTimestamp: sigtime,\n        html5Preference: 'HTML5_PREF_WANTS'\n      }\n    },\n    contentCheckOk: true,\n    racyCheckOk: true\n  }\n  if (embed === 'agegate') data.context.client.clientScreen = 'EMBED'\n  if (embed === 'embed') data.context.client = { clientName: 'TVHTML5_SIMPLY_EMBEDDED_PLAYER', clientVersion: '2.0' }\n  if (embed) data.context.thirdParty = { embedUrl: 'https://www.youtube.com/' }\n  if (player_param) data.params = player_param\n  x.send(JSON.stringify(data))\n  o = JSON.parse(x.responseText)\n  mfr = o.microformat || mfr\n  ps = o.playabilityStatus\n  return ps.status === 'OK'\n}\n\nfunction video_response(embed) {\n  x.open('POST', 'https://www.youtube.com/youtubei/v1/%70%6C%61%79%65%72?imagus&key=' + api_key, false)\n  x.setRequestHeader('Content-Type', 'application/json')\n  if (player_param) x.setRequestHeader('X-Goog-Visitor-Id', visit_id)\n  var data = {\n    context: {\n      client: {\n        clientName: 'ANDROID',\n        clientVersion: '20.10.38',\n        userAgent: 'com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip',\n        osName: 'Android',\n        osVersion: '11',\n      }\n    },\n    videoId: vid,\n    playbackContext: {\n      contentPlaybackContext: {\n        signatureTimestamp: sigtime,\n        html5Preference: 'HTML5_PREF_WANTS'\n      }\n    },\n    contentCheckOk: true,\n    racyCheckOk: true\n  }\n  if (embed === 'agegate') data.context.client.clientScreen = 'EMBED'\n  if (embed === 'embed') data.context.client = { clientName: 'TVHTML5_SIMPLY_EMBEDDED_PLAYER', clientVersion: '2.0' }\n  if (embed) data.context.thirdParty = { embedUrl: 'https://www.youtube.com/' }\n  if (player_param) data.params = player_param\n  x.send(JSON.stringify(data))\n  vo = JSON.parse(x.responseText)\n  ps = o.playabilityStatus\n  return ps.status === 'OK'\n}\n\nfunction getDislikes(id) {\n  if (!config.returnDislikes) return \"\";\n\n  function apply(html, repeat = 1) {\n    let sp = that.DIV.querySelector(`#ds_${id}`);\n    if (sp) {\n      sp.innerHTML = html;\n      that.TRG.IMGS_ext_data[1][1] = that.TRG.IMGS_ext_data[1][1].replace(`<span id=\"ds_${id}\">`, '$&' + html);\n    } else if (repeat < 10) {\n      setTimeout(apply, 1000, html, repeat + 1);\n    }\n  }\n\n  fetch(`https://returnyoutubedislikeapi.com/Votes?videoId=${id}`)\n    .then(resp => resp.json()).then(dl => {\n      if (dl?.rating) {\n        var colorShift = Math.round(120 * Math.max(0, dl.rating - 3) / 2) // rates from 0 to 3 will be red; from 3 to 5: scale from red to green\n        var rateStyle = `background-color: hsl(${colorShift} 100% 31%); padding: 0 3px 0 1px; border-radius: 2px; color: white; line-height: 18px; display: inline-block`;\n        dl.rating = `<span style=\"${rateStyle}\">&#11088;${Math.round(dl.rating * 20 * 10) / 10}%</span>`;\n        apply(`Rating:\\t${dl.rating}  | &#128077;&#127995;${dl.likes?.toLocaleString()}  | &#128078;&#127995;${dl.dislikes?.toLocaleString()} <br>(by returnyoutubedislike.com)`);\n      }\n    });\n\n  return `<span id=\"ds_${id}\"></span>`;\n}\n\nconst prepResult = (res, content) => {\n  // hls\n  if (hls) res.push(['', `<imagus-extension type=\"videojs\" url=\"${hls}\"></imagus-extension>${title}`])\n  // embeded player\n  res.push(['', `<imagus-extension type=\"iframe\" url=\"https://youtube.com/embed/${$[1]}?${timeParam}\"></imagus-extension>`])\n\n  if (config.useSmallerThumbnail) res[0][0] = res[0][0].replace('maxresdefault', '0')\n\n  if (config.useSidebar) {\n    content = content.replace(/https?:\\/\\/[\\w\\.\\/?=&+@#\\-]+/g, '<a href=\"$&\" target=\"_blank\">$&</a>')\n    if (config.nativeVideoInfo && fL?.length) res.find(i => /\\.googlevideo\\.com\\/videoplayback\\?/.test(i[0]))[1] = `<imagus-extension type=\"sidebar\">${content}</imagus-extension>`\n    if (config.thumbVideoInfo) res.find(i => /\\.ytimg\\.com\\//.test(i[0]))[1] = `<imagus-extension type=\"sidebar\">${content}</imagus-extension>`\n  } else {\n    content = content.replace(/https?:\\/\\/[\\w\\.\\/?=&+@#\\-]+/g, '')\n    content = content.replace(/[\\s\\n]*\\n[\\s\\n]*/g, ' | ')\n    if (config.nativeVideoInfo && fL?.length) res.find(i => /\\.googlevideo\\.com\\/videoplayback\\?/.test(i[0]))[1] = content\n    if (config.thumbVideoInfo) res.find(i => /\\.ytimg\\.com\\//.test(i[0]))[1] = content\n  }\n  if (config.nativeVideoTopComments && config.order['native (360p)'] && fL?.length) res.find(i => /\\.googlevideo\\.com\\/videoplayback\\?/.test(i[0]))[1] = `<imagus-extension type=\"sidebar\">${getComments()}</imagus-extension>YouTube's made MP4 video with audio difficult to access. Press TAB to switch to the video's audio`\n  var orderSort = Object.entries(config.order).filter(i => i[1] > 0).sort((a, b) => a[1] - b[1]).map(i => i[0])\n  var ordered = orderSort.map(type => {\n    switch (type) {\n      case 'thumb':\n        return res[0]\n      case 'native (360p)':\n        return res[1] || res[2]\n      case 'hls (1080p/4K)':\n        return res[2] || res[1]\n      case 'embed (360p-1080p)':\n        return res[3] || res[2] || res[1]\n    }\n  })\n  ordered.length = res.length\n  ordered = ordered.filter(Boolean)\n  this.TRG.IMGS_ext_data = ordered\n  return { loop: 'imagus://extension' }\n}\n\nif (!player_param) {\n  for (let i of [null, 'embed', 'agegate'])\n    if (player_response(i)) break\n  if (['ERROR', 'LOGIN_REQUIRED'].indexOf(ps.status) != -1) player_param = getParam() || getParam('results?search_query=z')\n}\n\nif (player_param)\n  for (let i of [null, 'embed', 'agegate'])\n    if (player_response(i)) break\n\nif (['ERROR', 'LOGIN_REQUIRED'].indexOf(ps.status) != -1) return fallback('Failed to get thumbnail and video. Error: [' + ps.status + ', ' + ps.reason + ']. Using embed player as backup')\n// [ps.errorScreen.playerErrorMessageRenderer.thumbnail.thumbnails[0].url, '[' + ps.status + ', ' + ps.reason + ']']\n\n//for (let i of [null, 'embed', 'agegate'])\n//  if (video_response(i)) break\n\nvar q = o.videoDetails,\n  r = mfr.playerMicroformatRenderer\nvar title = q.title,\n  lenSec = parseInt(q.lengthSeconds),\n  sText = r.title.simpleText,\n  thumbnail = r.thumbnail.thumbnails[0].url + '?noloop'\nvar ss = lenSec % 60,\n  mm = (lenSec - ss) / 60 % 60,\n  hh = (lenSec - ss - mm * 60) / 3600\nvar lenStr = (hh === 0 ? '' : hh + ':') + ('0' + mm).slice(-2) + ':' + ('0' + ss).slice(-2)\nvar rt = Number(q.averageRating)\nvar descr = [\n  `<h3>${title}</h3>`,\n  title !== sText && sText,\n  'Author:\\t<a href=\"//www.youtube.com/channel/' + q.channelId + '\" target=\"_blank\" style=\"color:white\">' + q.author + '</a>',\n  'Date:\\t' + (r.publishDate ? new Date(Date.parse(r.publishDate)).toLocaleString() : ''),\n  'Length:\\t' + lenStr,\n  'Views:\\t' + (q.viewCount | 0).toLocaleString(),\n  getDislikes(q.videoId),\n  '\\n' + q.shortDescription\n].filter(Boolean).join('\\n')\n\nif (ps.status !== 'OK') return prepResult([[thumbnail, '']], `<h3>${ps.status} - ${ps.reason}</h3><br>` + descr)\n\nvar fs = vo?.streamingData?.formats||[]\n\nif (config.showVerticalThumbnail && fs?.[0]?.height > fs?.[0]?.width) {\n  try {\n    var oar_thumbnail\n    for (let i of ['default', '2']) {\n      oar_thumbnail = thumbnail.replace(/\\/maxres[^.]+(\\.[^?]+).*/, '/oar' + i + '$1')\n      x.open('HEAD', oar_thumbnail, false)\n      x.send()\n      if (x.status == 200) {\n        thumbnail = oar_thumbnail + '?noloop'\n        break\n      }\n    }\n  } catch (e) {}\n}\n\nfunction getComments() {\n  try {\n    let c, id\n    x.open('GET', 'https://www.youtube.com/watch?v=' + $[1], false)\n    x.send()\n    id = x.responseText.match(/\"continuationCommand\":{\"token\":\"([^\"]+)/)[1]\n    x.open('POST', 'https://www.youtube.com/youtubei/v1/next?prettyPrint=false', false)\n    x.send(`{\"context\":{\"client\":{\"clientName\":\"WEB\",\"clientVersion\":\"2.20251212.01.00\"},},\"continuation\":\"${id}\"}`)\n    c = JSON.parse(x.responseText).frameworkUpdates.entityBatchUpdate.mutations\n    c = c.flatMap(i => i.payload.commentEntityPayload || [])\n    return c.map(i => [i.author?.displayName + ' ' + i.properties?.publishedTime, i.properties?.content?.content, '&#128077;&#127995;' + (/\\d/.test(i.toolbar?.likeCountNotliked) ? i.toolbar.likeCountNotliked : 0) + (/\\d/.test(i.toolbar?.replyCount) ? ' | Replies: ' + i.toolbar.replyCount : '')].join('\\n')).join('\\n\\n')\n  } catch (e) {\n    return 'Error loading comments\\n' + e\n  }\n}\n\nif ((Number(config.order['hls (1080p/4K)']) > 0 || (Number(config.order['native (360p)'])) > 0 ) && visit_id) {\n  x.open('POST', 'https://www.youtube.com/youtubei/v1/%70%6C%61%79%65%72?imagus&key=' + api_key, false)\n  x.setRequestHeader('Content-Type', 'application/json')\n  x.setRequestHeader('X-Goog-Visitor-Id', visit_id)\n  var hls_data = {\n    context: {\n      'client': {\n        'clientName': 'VISIONOS',\n        'clientVersion': '1.02',\n        'deviceMake': 'Apple',\n        'deviceModel': 'RealityDevice17,1',\n        'userAgent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',\n        'osName': 'visionOS',\n        'osVersion': '26.5.23O471',\n      }\n    },\n    videoId: vid,\n    playbackContext: {\n      contentPlaybackContext: {\n        signatureTimestamp: sigtime,\n        html5Preference: 'HTML5_PREF_WANTS'\n      }\n    },\n    contentCheckOk: true,\n    racyCheckOk: true\n  }\n  x.send(JSON.stringify(hls_data))\n  hls = JSON.parse(x.responseText).streamingData\n  vo = hls.adaptiveFormats\n  console.log('imagus',vo)\n  hls = hls?.hlsManifestUrl\n}\nif (!fs) return prepResult([[thumbnail, '']], '<h3>No suitable formats to download, probably livestreaming</h3><br>' + descr)\nfs.forEach(function(format) {\n  if (format.url) { f[format.itag] = nt(format.url); return; }\n  cipher = new URLSearchParams(format.signatureCipher)\n  if (cipher.get('sig')) { f[format.itag] = `${cipher.get('url')}&signature=${cipher.get('sig')}`; return; }\n  g = true\n})\nif (g) {\n  try {\n    descr = '*' + descr\n    const parseDecsig = data => {\n      if (data.startsWith('var script')) {\n        // they inject the script via script tag\n        const obj = {}\n        const document = {\n          createElement: () => obj,\n          head: { appendChild: () => {} }\n        }\n        eval(data)\n        data = obj.innerHTML\n      }\n      const fnnameresult = /=([a-zA-Z0-9\\$_]+?)\\(decodeURIComponent/.exec(data)\n      const fnname = fnnameresult[1]\n      const _argnamefnbodyresult = new RegExp(escapeRegExp(fnname) + '=function\\\\((.+?)\\\\){(.+?)}').exec(data)\n      const [_, argname, fnbody] = _argnamefnbodyresult\n      const helpernameresult = /;(.+?)\\..+?\\(/.exec(fnbody) || /;([A-Za-z0-9_$]+)/.exec(fnbody)\n      const helpername = helpernameresult[1]\n      const helperresult = new RegExp('var ' + escapeRegExp(helpername) + '={[\\\\s\\\\S]+?};').exec(data)\n      const helper = helperresult[0]\n      const helper2 = /'use strict';(var [A-Za-z0-9_$]+=[\"'][^\\n]+?[\"']\\.split\\([\"'][^\\n]+?[\"']\\)),/.exec(data)?.[1] || /'use strict';(var [A-Za-z0-9_$]+=\\[.+?\\]),[A-Za-z0-9_$]{1,3}[;,]/s.exec(data)?.[1] || ''\n      return new Function([argname], helper + '\\n' + helper2 + '\\n' + fnbody)\n    }\n    decsig = parseDecsig(basejs)\n  } catch (ex) {\n    decsig = () => { return }\n    console.error(ex)\n  }\n  fs.forEach(function(format) {\n    if (f[format.itag]) return\n    cipher = new URLSearchParams(format.signatureCipher)\n    f[format.itag] = nt(`${cipher.get('url')}&${cipher.get('sp') || 'signature'}=${decsig(cipher.get('s'))}`)\n  })\n}\n\nif (__ytMseItem) {\n  fL = null\n  fH = null\n} else {\n  fL = vo && vo.find(i=>i.mimeType.includes('audio'))?.url\n  fH = vo && vo.find(i=>i.height < window.screen.height)?.url\n}\nvar ct = (timeParam ? '#' + timeParam : '') + '#mp4'\n\nvar res = [[thumbnail, title]]\nif (__ytMseItem) {\n  res.push(__ytMseItem)\n} else if (fH) {\n  fH = ['#' + fH + ct, fL + ct]\n  res.push([fH, \"YouTube's made MP4 video with audio difficult to access. Press TAB to switch to the video's audio\"])\n}\nreturn prepResult(res, descr)",
+        "useimg": 1,
+        "img": "^(?:i(?:\\d|mg)?\\.ytimg\\.com/(?:vi|an_webp)[^/]*/([\\w\\-]{11})/(?:[\\w]+?)\\.(?:\\w+)(?!.*[&?]noloop)|^(?:(?:(?:(?:\\w+\\.)?[yY][oO][uU][tT][uU][bB][eE](?:-nocookie|kids)?\\.com|youtube\\.googleapis\\.com)/(?:.*?\\#/)?(?:(?:(?:v|embed|e|shorts)/(?!videoseries|live_stream))|(?:(?:(?:watch|movie)(?:_popup)?(?:\\.php)?/?)?(?:\\?|\\#!?)(?:.*?[&;])??v=)))|youtu\\.be/)([0-9A-Za-z_-]{11})(?!&lc=)(?:\\?(thumb\\b))?(?:[?&](?:star)?t=(\\d+(?:\\.\\d+)?)s?)?(?:&end=(\\d+(?:\\.\\d+)?)s?)?.*$)",
+        "loop": 2,
+        "note": "Combined official-like YouTube filter + optional MSE sound item for Imagus Reborn MD.\nRequires extension support for videojs-ytmse markers (MSE preview + 720p+ remux Save).\nIf MSE is unavailable, falls back to the standard rich YouTube album (native MP4 is video-only).\nKey must be _YOUTUBE (leading underscore) so sieve updates preserve this manual override.\nBase rich rule: Imagus-Sieve-RuBoard YOUTUBE (2026-12-15). Updated manually with README; not auto-updated."
+    }
+}
+~~~
+<!-- YOUTUBE_COMBINED_RULE_END_RU -->
+
+**Minimal-правило `_YOUTUBE` (MSE-превью + только Save):**
+
+<!-- YOUTUBE_MINIMAL_RULE_START_RU -->
+~~~json
+{
+    "_YOUTUBE": {
+        "link": "^(?:(?:(?:(?:\\w+\\.)?[yY][oO][uU][tT][uU][bB][eE](?:-nocookie|kids)?\\.com|youtube\\.googleapis\\.com)/(?:.*?\\#/)?(?:(?:(?:v|embed|(?:liv)?e|shorts)/(?!videoseries|live_stream))|(?:(?:(?:watch|movie)(?:_popup)?(?:\\.php)?/?)?(?:\\?|\\#!?)(?:.*?[&;])??v=)))|youtu\\.be/)([0-9A-Za-z_-]{11})(?:\\?(thumb\\b))?(?:[?&](?:star)?t=(\\d+(?:\\.\\d+)?)s?)?(?:&end=(\\d+(?:\\.\\d+)?)s?)?.*$",
+        "res": ":\n/*IMAGUS_ASYNC*/\n// IMAGUS_YT_MSE_RULE_V1\nreturn (async function mdYtMseRuleBody($) {\n    const videoId = $[1];\n    if (!videoId) return \"\";\n    const resp = await this.mdYtPlayer(videoId);\n    if (!resp || !resp.ok || !resp.player) return \"\";\n    const o = resp.player;\n    if (o.playabilityStatus?.status !== \"OK\") return \"\";\n\n    const ad = o.streamingData?.adaptiveFormats || [];\n    const isAvcMp4 = (f) => !!(f && f.url && /^video\\/mp4/i.test(f.mimeType || \"\") && /avc1/i.test(f.mimeType || \"\"));\n    const isAacMp4 = (f) => !!(f && f.url && /^audio\\/mp4/i.test(f.mimeType || \"\") && /mp4a/i.test(f.mimeType || \"\"));\n    const hasRanges = (f) => !!(f && f.url && f.initRange && f.indexRange);\n    const mediaRes = (f) => {\n        const w = Number(f.width) || 0, h = Number(f.height) || 0;\n        return w && h ? Math.min(w, h) : (h || w || 0);\n    };\n    const supported = (f) => {\n        try { return typeof MediaSource === \"undefined\" || MediaSource.isTypeSupported(f.mimeType); }\n        catch (_) { return true; }\n    };\n    const rankAudio = (a, b) => {\n        const ad = a.isDrc ? 1 : 0, bd = b.isDrc ? 1 : 0;\n        if (ad !== bd) return ad - bd;\n        const as = supported(a) ? 0 : 1, bs = supported(b) ? 0 : 1;\n        if (as !== bs) return as - bs;\n        const at = a.isDrc || a.xtags ? 1 : 0, bt = b.isDrc || b.xtags ? 1 : 0;\n        if (at !== bt) return at - bt;\n        return (b.bitrate || 0) - (a.bitrate || 0);\n    };\n\n    const videos = ad.filter((f) => isAvcMp4(f) && hasRanges(f))\n        .sort((a, b) => mediaRes(b) - mediaRes(a) || (b.bitrate || 0) - (a.bitrate || 0));\n    const audios = ad.filter((f) => isAacMp4(f) && hasRanges(f));\n    if (!videos.length || !audios.length) return \"\";\n\n    // Preview: highest AVC <=720p (fall back to the lowest available so a\n    // video that only exposes larger renditions can still preview).\n    const previewV = videos.find((f) => mediaRes(f) <= 720) || videos[videos.length - 1];\n    // Save: >=720p and <=1080p; highest first (1080p, then 720p). No silent or\n    // sub-720p save target is produced.\n    const downloadV = videos.find((f) => {\n        const r = mediaRes(f);\n        return r >= 720 && r <= 1080;\n    }) || null;\n    if (!previewV) return \"\";\n\n    // Group audio formats by track, pick the best usable format per track.\n    const groups = new Map();\n    for (const f of audios) {\n        const tr = f.audioTrack || null;\n        const id = tr?.id || \"(no-track)\";\n        let g = groups.get(id);\n        if (!g) {\n            g = { id, track: tr, format: f, isAuto: !!tr?.isAutoDubbed, isDefault: !!tr?.audioIsDefault, name: tr?.displayName || \"\" };\n            groups.set(id, g);\n        }\n        if (rankAudio(f, g.format) < 0) g.format = f;\n        if (tr?.audioIsDefault) g.isDefault = true;\n        if (tr?.displayName) g.name = tr.displayName;\n    }\n    const allGroups = [...groups.values()];\n    const nonAuto = allGroups.filter((g) => !g.isAuto);\n    const norm = (s) => String(s || \"\").toLowerCase();\n    let prefs = [];\n    try {\n        prefs = (navigator.languages && navigator.languages.length ? [...navigator.languages] : [navigator.language || \"en\"]).map(norm);\n    } catch (_) { prefs = [\"en\"]; }\n    const trackCode = (g) => norm(g.id).replace(/\\.\\d+$/, \"\");\n    const matchLang = (g, p) => {\n        if (!g.track) return false;\n        const code = trackCode(g), prim = code.split(\"-\")[0], pp = p.split(\"-\")[0];\n        if (code === p || prim === pp) return true;\n        const name = norm(g.name);\n        return name === p || name.startsWith(p + \" \") || name.startsWith(pp + \" \") || name.includes(\"(\" + pp);\n    };\n    const pickFrom = (pool) => pool.slice().sort((a, b) =>\n        (b.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0) || rankAudio(a.format, b.format))[0];\n\n    // Hard rule: browser-language track among non-auto-dubs, then original/\n    // default non-auto-dub, then any non-auto-dub, then matching auto-dub,\n    // then any available audio. Never returns \"silence\" when audio exists.\n    let aud = null;\n    for (const lang of prefs) {\n        const m = nonAuto.filter((g) => matchLang(g, lang));\n        if (m.length) { aud = pickFrom(m); break; }\n    }\n    if (!aud) {\n        const def = nonAuto.filter((g) => g.isDefault || /original/i.test(g.name));\n        if (def.length) aud = pickFrom(def);\n    }\n    if (!aud && nonAuto.length) aud = pickFrom(nonAuto);\n    if (!aud) {\n        for (const lang of prefs) {\n            const m = allGroups.filter((g) => matchLang(g, lang));\n            if (m.length) { aud = pickFrom(m); break; }\n        }\n    }\n    if (!aud && allGroups.length) aud = pickFrom(allGroups);\n    if (!aud) return \"\";\n\n    const metaFmt = (f) => {\n        const tr = f.audioTrack || null;\n        return {\n            url: f.url,\n            mime: f.mimeType,\n            itag: f.itag,\n            bitrate: f.bitrate || 0,\n            width: f.width || 0,\n            height: f.height || 0,\n            initRange: f.initRange,\n            indexRange: f.indexRange,\n            contentLength: f.contentLength,\n            approxDurationMs: Number(f.approxDurationMs) || 0,\n            audioTrack: tr ? {\n                id: tr.id || \"\",\n                displayName: tr.displayName || \"\",\n                audioIsDefault: !!tr.audioIsDefault,\n                isAutoDubbed: !!tr.isAutoDubbed\n            } : null,\n            isDrc: !!f.isDrc\n        };\n    };\n\n    const pv = metaFmt(previewV);\n    const av = metaFmt(aud.format);\n    const dv = downloadV ? metaFmt(downloadV) : null;\n    const title = o.videoDetails?.title || \"\";\n    const thumb = o.videoDetails?.thumbnail?.thumbnails?.slice(-1)?.[0]?.url || (\"https://i.ytimg.com/vi/\" + videoId + \"/hqdefault.jpg\");\n    const startTime = Math.max(0, Number(parseFloat($[3]) || 0) || 0);\n    const meta = {\n        kind: \"youtube-mse-v1\",\n        videoId,\n        title,\n        startTime,\n        durationMs: Number(pv.approxDurationMs || av.approxDurationMs || 0) || 0,\n        previewVideo: pv,\n        downloadVideo: dv && dv.itag !== pv.itag ? dv : null,\n        audio: av,\n        canSave: !!downloadV,\n        saveReason: downloadV ? \"\" : \"720p+ AVC MP4 with AAC audio is unavailable\"\n    };\n\n    let b64;\n    try { b64 = btoa(unescape(encodeURIComponent(JSON.stringify(meta)))); }\n    catch (_) { try { b64 = btoa(JSON.stringify(meta)); } catch (e) { return \"\"; } }\n\n    const caption = `<imagus-extension type=\"videojs-ytmse\" data=\"${b64}\"></imagus-extension>` + title;\n    const res = [[thumb, title], [pv.url + \"#mp4\", caption]];\n    return res;\n}).call(this, $);"
+    }
+}
+~~~
+<!-- YOUTUBE_MINIMAL_RULE_END_RU -->
+
+### Папка загрузок и увеличение маленьких изображений
+
+Обе настройки находятся на странице настроек:
+
+- **Папка в Загрузках для сохранения** (**Настройки → Общие**): подпапка внутри папки «Загрузки» браузера. Оставьте пустой, чтобы сохранять непосредственно в «Загрузки». Поддерживаются заполнители: `{page_domain}`, `{link_domain}` (домен ссылки, на которую наведён курсор, а не медиафайла), `{file_domain}` (домен самого медиафайла), `{y}`, `{m}`, `{d}` — например `{page_domain}/{y}-{m}`. Неизвестные заполнители заменяются на `unknown`, небезопасные сегменты пути очищаются.
+- **Масштабировать маленькие изображения по размеру окна** (**Настройки → Внешний вид**, горячая клавиша по умолчанию `` ` ``, переназначается): при открытом попапе переключает растягивание маленьких изображений до размера окна.
+
+> **Область действия:** папка загрузок применяется и к одиночному **Save** на попапе при наведении, и к массовым загрузкам (**Массовая загрузка** / **Gallery Save**): все они передают вычисленную папку как префикс `filename` в `chrome.downloads.download()`. Расширение не использует `chrome.downloads.onDeterminingFilename`, поэтому другие расширения и менеджеры загрузок не затрагиваются.
 
 ---
 
@@ -935,19 +1020,54 @@ if (url.match(/\/thumb\/(\d+)\//)) {
 
 ```
 1. Перейти на страницу с несколькими изображениями/видео
-2. Нажать Ctrl+Q (или расширение → Скачать всё)
+2. Нажать Ctrl+Q (или нажать кнопку **Download All Media** в попапе расширения)
 3. Вкладка прогресса открывается автоматически
 4. Отслеживать статус загрузки в реальном времени
 5. Отменить или повторить неудачные загрузки по мере необходимости
 ```
 
+### Поиск галерей (экспериментально)
+
+```
+1. Настройки → Массовая загрузка → включите Поиск галерей (экспериментально) (по умолчанию выключено)
+2. Откройте сайт, где страница по ссылке миниатюры не совпадает с regex `link` правила сайта (например, коллекция магазина)
+3. Наведите на миниатюру: страница по ссылке откроется как альбом, если на ней 2+ подходящих изображений
+4. Листайте альбом колесом, нажмите A для сетки или используйте Save Selected / Save All
+5. Для массового скана выберите Обработка альбомов → "Все галереи на странице",
+   а при необходимости задайте Макс. страниц галерей за скан (0 — все страницы)
+```
+
+Правила сайта в приоритете: если regex `link` какого-либо правила совпадает с URL страницы по ссылке, generic-разбор пропускается.
+
+**Два параметра**
+
+- **Поиск галерей (экспериментально)** — главный переключатель; по умолчанию выключен. Если включён,
+  страница по ссылке миниатюры с 2+ подходящими изображениями открывается как альбом, но только
+  если ни одно правило сайта не совпало с URL этой страницы.
+- **Макс. страниц галерей за скан** — сколько страниц по ссылкам массовый скан может открыть
+  в поисках галерей. `0` — все страницы. Считаются только новые загрузки страниц; альбом,
+  уже найденный при наведении, переиспользуется, а само наведение этим лимитом не ограничено.
+
+**Взаимодействие с обработкой альбомов**
+
+| Обработка альбомов | Поиск галерей в массовом скане |
+|---|---|
+| Только видимое | Выключен: только элементы, видимые на странице, ссылки на страницы не открываются |
+| Видимое + открытая галерея | Только собственная галерея страницы; карточки по ссылкам не открываются (пагинация идёт по правилу, не generic) |
+| Все галереи на странице | Страницы по ссылкам, включая другие сайты в этом режиме, в пределах лимита страниц |
+
+Режим считывается при старте скана, поэтому его изменение во время скана применится к следующему.
+Наведение на том же сайте работает в любом режиме; страница на другом сайте открывается только
+в режиме **Все галереи на странице**. Эти параметры управляют только поиском — Gallery Save всегда
+использует полный альбом открытой галереи.
+
 ### Gallery Save (сохранение из галереи)
 
 ```
 1. Навести на ссылку с альбомом и открыть сетку галереи (кнопка G в тулбаре или клавиша A)
-2. Отметить элементы чекбоксами или использовать «Выбрать все»
-3. Нажать Save — проверенные полноразмерные URL уходят прямо в очередь загрузок
-4. Ссылки без загруженной превью автоматически разрешаются через движок Imagus
+2. Отметить элементы чекбоксами или нажать Select all
+3. Нажать Save Selected (N) или Save All — проверенные полноразмерные URL уходят прямо в очередь загрузок
+4. Ссылки без загруженной превью автоматически разрешаются через движок Imagus при сохранении
 5. Прогресс отображается в той же вкладке, что и при массовой загрузке
 ```
 
@@ -955,40 +1075,33 @@ if (url.match(/\/thumb\/(\d+)\//)) {
 
 | Функция | Описание |
 |---------|----------|
-| **Статистика** | Общее, завершено, ошибок, пропущено |
-| **Прогресс бар** | Визуальный прогресс загрузки |
-| **Список файлов** | Статус каждого файла с опцией повтора |
-| **Кнопка отмены** | Остановить все ожидающие загрузки |
-| **Экспорт лога** | Сохранить историю загрузок в файл |
+| **Основные счётчики** | **Downloaded**, **In progress**, **Failed** |
+| **Details** | Раскрываемый блок: **Found (elements)**, **Prefiltered**, **Skipped**, **Rows in List**, **Completed in List**, **Failed (rows)**, **Canceled** |
+| **Список файлов** | Превью, информация о файле, размер, статус, прогресс и действия; у неудачных/отменённых строк есть кнопка **Retry** |
+| **Управление** | **Pause** / **Resume**, **Cancel All**, **Clear Completed**, **Clear All**, **Refresh** |
+| **Save Log** | Экспортирует текстовый диагностический файл: таблицу элементов, статистику сеанса, **Event timeline**, диагностику сканирования, активные настройки и версию расширения |
 
-### Расширенная фильтрация
+### Параметры фильтрации
 
-```javascript
-// Конфигурация пользовательских стоп-слов
-// Настройки → Скачать всё → Стоп-слова
-avatar, profile, icon, logo, watermark, preview
+Эти настройки находятся в **Настройки → Массовая загрузка**:
 
-// Фильтрация по размеру
-// Мин: 10 КБ (избегать мелких UI элементов)
-// Макс: 500 МБ (избегать случайных загрузок видео)
-
-// Фильтрация по типу
-// Разрешить: image/jpeg, image/png, image/webp, video/mp4
-// Блокировать: image/svg+xml, image/gif, text/html
-```
+- **Искл. расширения** — расширения/MIME-типы через запятую, которые нужно пропускать (по умолчанию `.svg, .ico, .gif`).
+- **Искл. ключевые слова (CSS/Text)** — слова через запятую; элемент пропускается, если слово совпадает с его текстом/alt/title как отдельное слово или встречается как сегмент/параметр URL (по умолчанию `ad, banner, icon, logo, avatar, profile, user`).
+- **Мин. размер изображения (КБ)** / **Мин. размер видео (МБ)** — пропускать файлы меньше этих значений; `0` отключает соответствующий лимит (по умолчанию `45` КБ и `2` МБ).
+- **Загружать неизвестные типы** — если снято, элементы с нераспознанным MIME-типом (не изображение/видео) пропускаются.
 
 ### Горячие клавиши
 
-Глобальные хоткеи страницы (переназначаются в настройках; отключены в полях ввода):
+Горячие клавиши по умолчанию (переназначаются в **Настройки → Сочетания клавиш**; настройка **Неактивные сочетания клавиш при редактировании текста** отключает их при вводе текста):
 
 | Клавиши | Действие |
 |---------|----------|
-| `Ctrl+Q` | Запустить массовую загрузку |
-| `A` | Открыть/закрыть сетку галереи (затем отметка + Save) |
-| `Tab` | Переключить предпочтение HD/стандарт (hiRes, при открытом оверлее) |
-| `P` | Открыть попап настроек |
+| `Ctrl+Q` | Запустить массовую загрузку на текущей странице |
+| `A` | Открыть/закрыть сетку галереи при открытом попапе (затем отметить элементы и нажать **Save Selected (N)** / **Save All**) |
+| `Tab` | Переключить предпочтение HD/стандартного разрешения (hiRes) при открытом оверлее |
+| `P` | Открыть страницу настроек при открытом попапе |
 
-Отмена всегда доступна кнопкой **Cancel** во вкладке прогресса.
+Отмена доступна кнопкой **Cancel All** на вкладке прогресса; **Pause** / **Resume** останавливают и продолжают очередь.
 
 ---
 
@@ -998,11 +1111,11 @@ avatar, profile, icon, logo, watermark, preview
 
 | Проблема | Решение |
 |----------|---------|
-| Расширение не загружается | Убедитесь, что режим разработчика включен |
-| Массовая загрузка не запускается | Проверьте разрешения страницы в настройках |
-| Загрузки не работают | Увеличьте тайм-аут в настройках "Скачать всё" |
-| Service Worker приостанавливается | Периодический alarm в service worker удерживает его активным во время длинных сканирований; контент скрипт также проигрывает тихий зацикленный аудиопоток как вторичный keep-alive |
-| Правила сита не работают | Проверьте синтаксис JavaScript в редакторе |
+| Расширение не загружается | Включите режим разработчика (Chrome); в Firefox повторите загрузку временного дополнения после перезапуска браузера |
+| Расширение неактивно / массовая загрузка не запускается | Разрешите user scripts для расширения: Chrome — страница «Детали» расширения → **Allow user scripts**; Firefox — выдайте опциональное разрешение **userScripts**, когда его запросит страница настроек. Обновите страницу и повторите |
+| Загрузки не работают | Проверьте **Таймаут разрешения (с)**, **Искл. расширения** и **Искл. ключевые слова (CSS/Text)** в **Настройки → Массовая загрузка** |
+| Service Worker приостанавливается | Периодический alarm удерживает воркер активным во время длинных сканирований; контент-скрипт также проигрывает тихий зацикленный аудиопоток как вторичный keep-alive |
+| Правила фильтров не работают | Проверьте синтаксис JavaScript и регулярных выражений в правиле на вкладке **Фильтры**; при необходимости включите **Включить отладку правил** в панели **≡** (**Подробности**) |
 
 ### Режим отладки
 
@@ -1017,58 +1130,41 @@ chrome.storage.local.get(null, console.log)
 ### Оптимизация производительности
 
 ```
-1. Уменьшить параллелизм на медленных соединениях (3 вместо 5)
-2. Увеличить мин. размер файла для пропуска мелких изображений
-3. Добавить больше стоп-слов для проблемных сайтов
-4. Отключить валидацию на сайтах с высоким процентом ошибок
+1. Уменьшите параллелизм на медленных соединениях (например, Макс. параллельных фильтров 3 вместо 5)
+2. Увеличьте Мин. размер изображения / Мин. размер видео, чтобы пропускать мелкие файлы
+3. Добавьте больше исключённых ключевых слов для проблемных сайтов
+4. Увеличьте Таймаут разрешения (с) для медленных хостов; уменьшите Макс. параллельных фильтров при rate-limit
 ```
 
 ---
 
 ## Что изменилось относительно стабильной 2026.7.25.1
 
-Эта сборка — экспериментальный оверлей поверх Imagus Reborn. По сравнению со стабильной веткой 2026.7.25.1 подсистема массовой загрузки существенно переработана:
+Эта сборка — экспериментальный оверлей поверх Imagus Reborn. По сравнению со стабильной веткой 2026.7.25.1 подсистема массовой загрузки существенно переработана, а поздние исправления upstream (по v2026.12.14) портированы:
 
-### Портировано из upstream v2026.9.6 (v2026.9.6.1)
+### Массовая загрузка и альбомы
+- Двухфазное сканирование: контент-скрипт собирает медиа и применяет правила сайтов; service worker валидирует кандидатов через HEAD/GET, применяет фильтры по размеру/типу/ключевым словам и скачивает через очередь с ограничением параллелизма и circuit breaker на хост.
+- Режимы **Обработка альбомов** (**Только видимое** / **Видимое + открытая галерея** / **Все галереи на странице**) применяются к массовому сканированию; альбомы при наведении и Gallery Save сохраняют полный альбом. Альбомы из ссылок-страниц (например, `/s/`-просмотрщики) становятся ленивыми шагами обхода, а не скачиваются как HTML.
+- **Поиск галерей (экспериментально, по умолчанию выключен)**: если regex `link` ни одного правила сайта не совпал с URL страницы по ссылке миниатюры, расширение может загрузить эту страницу и показать её медиа как альбом. Наведение открывает не более одной страницы на наведение; массовый скан ограничен параметром **Макс. страниц галерей за скан**; на другие сайты переходит только в режиме **Все галереи на странице**.
+- **Gallery Save**: в сетке галереи есть чекбоксы и кнопки **Select all**, **Save Selected (N)** и **Save All**; ещё не загруженные превью разрешаются через движок расширения по требованию, отправка идёт чанками.
+- Большие альбомы могут придерживаться до подтверждения перед скачиванием (порог **Предупреждать перед загрузкой отложенных изображений альбомов, если их больше N (0 — не спрашивать)**); вкладка прогресса предлагает **Resume** / **Cancel**.
+- Управление на вкладке прогресса: **Pause** / **Resume**, **Cancel All** (с подтверждением), **Clear Completed**, **Clear All**, **Refresh**, построчный **Retry**; основные счётчики **Downloaded / In progress / Failed** и раскрываемый блок **Details**.
+- **Save Log** экспортирует диагностику: таблицу элементов, статистику сеанса, **Event timeline**, диагностику сканирования, активные настройки и версию расширения.
+- **Обход hotlink-защиты**: при 403/404 разрешение повторяется через вкладку-инициатор (same-origin cookies + Referer); ответы 429/503 считаются rate-limit и не вызывают шквал повторов.
+- Массовая загрузка и одиночное сохранение используют `chrome.downloads.download()` вместо клика по `a download`, поэтому запуск загрузки не навигирует сканирующую вкладку; keepalive-alarm и тихий аудиопоток удерживают service worker во время долгих сеансов; состояние сеанса восстанавливается после перезапуска worker.
+- **Папка в Загрузках для сохранения** поддерживает `{page_domain}`, `{link_domain}`, `{file_domain}`, `{y}`, `{m}`, `{d}` и применяется и к одиночному сохранению, и к массовой загрузке/Gallery Save (реализовано без `chrome.downloads.onDeterminingFilename`).
 
-- **Кнопка Copy URL (C)** в тулбаре попапа; двойной клик копирует весь альбом чистыми URL.
-- **Новые домены каталога загрузок:** `{file_domain}` (домен самого файла) и исправленный `{link_domain}` — оба теперь вычисляются в контент-скрипте.
-- **Приглушённое видео больше не паузится** при наведении (фикс upstream: muted/нулевая громкость `<video>` продолжает играть).
-- **Позиционирование попапа в iframe:** bounding box триггера передаётся из фрейма в топ-окно, поэтому попап больше не падает с `TypeError: box is undefined` в режиме «no cover» ([upstream #135](https://github.com/hababr/Imagus-Reborn/issues/135)).
-- **Редактор сит:** кнопка Format форматирует **все** открытые редакторы, а не только сфокусированный; обновлён встроенный beautify.
-- **Кнопки тулбара** — настоящие `<button>` с анимацией нажатия.
-- **Свежие установки** по умолчанию используют режим full-zoom «original» вместо «memory» (существующие установки сохраняют свою настройку).
+### Портировано из upstream
+- **v2026.9.6**: кнопка **Copy URL (C)** в тулбаре попапа (двойной клик копирует весь альбом чистыми URL); `{file_domain}` и исправленный `{link_domain}` вычисляются в контент-скрипте; приглушённые видео больше не ставятся на паузу при наведении; исправлено позиционирование попапа в iframe ([upstream #135](https://github.com/hababr/Imagus-Reborn/issues/135)); **Format** в редакторе фильтров форматирует все открытые редакторы; кнопки тулбара — настоящие `<button>`; свежие установки по умолчанию используют режим full-zoom original.
+- **v2026.9.14 – v2026.11.14**: полный заголовок при наведении, кнопка **T** для копирования заголовка, **Ctrl+Space** play/pause и ускорение при удержании, опция перехода по времени альбома одной стрелкой, копирование изображения и окно сообщений в попапе, исправление переключателя grants, перетаскивание/поиск/удаление и горячие клавиши в SieveUI, турецкая локаль, ориентация регулятора громкости, перенос заголовка, подстановки имён файлов/доменов и CSP-безопасная обработка заголовка/галереи.
+- **v2026.11.14 – v2026.12.14**: runtime-сообщения, мост iframe и MAIN-world hook, асинхронное преобразование правил и безопасная обработка resolve, улучшенное определение источника медиа в `find`, защита от отменённого resolve и сохранение заголовка, исправления повёрнутого видео и попапа альбома, подсказки действий колёса мыши и улучшения редактора горячих клавиш.
+- **YouTube MSE-превью со звуком**: опциональные правила `_YOUTUBE` (см. **Опциональное правило YouTube со звуком (вручную)**) добавляют MSE-пункт видео со звуком и remux Save для 720p+ AAC, когда это доступно; стандартное remote-правило `YOUTUBE` не изменяется, а правило с префиксом `_` переживает обновление фильтров.
+- Намеренно НЕ портировано из upstream 9.6: SPA-reinit при каждой смене URL ([upstream #143](https://github.com/hababr/Imagus-Reborn/issues/143)) и переделка Ctrl+C ([upstream #144](https://github.com/hababr/Imagus-Reborn/issues/144)); копирование заголовка по Ctrl+C сохранено, а копирование альбома вынесено на кнопку **C**.
 
-**Намеренно НЕ портировано из upstream 9.6** (подтверждённые регрессии в их трекере):
-
-- *SPA-reinit на каждую смену URL* — фикс upstream для [#140](https://github.com/hababr/Imagus-Reborn/issues/140) сломал ховер-попапы на Instagram и подобных SPA-сайтах после каждой внутристраничной навигации ([upstream #143](https://github.com/hababr/Imagus-Reborn/issues/143)). Наши сборки сохраняют стабильное поведение 8.20.
-- *Переделка Ctrl+C* — upstream заменил копирование заголовка по двойному нажатию на копирование альбома; пользователи сразу попросили вернуть старое ([upstream #144](https://github.com/hababr/Imagus-Reborn/issues/144)). Мы сохранили copy-title на Ctrl+C, а новое копирование вынесли в отдельную кнопку **C**.
-
-### Обновление фильтров (sieves)
-- URL репозитория фильтров теперь настраивается (Настройки → Сита → кнопка ≡).
-- При ответе GitHub 429 (превышение лимита) расширение автоматически переключается на зеркало jsDelivr того же репозитория.
-- Обновления используют условные запросы `If-Modified-Since`.
-- Индикатор «доступно обновление» теперь основан на etag и корректно сбрасывается после успешного обновления (ранее мог оставаться подсвеченным).
-- Принудительные обновления обходят `If-Modified-Since`/304, поэтому восстановление стандартных правил работает даже если сохранены только пользовательские.
-
-### Обнаружение медиа
-- Нормализованный ключ дедупликации используется и контент скриптом, и service worker: он убирает HD-маркер `#`, сворачивает `//`, отбрасывает строку запроса и считает `.jpeg` равным `.jpg`. Это объединяет HD- и обычную вариации одного файла в одну запись.
-- Элемент-контейнер, разрешающийся в медиа, теперь покрывает вложенные `<img>`/`<video>`, поэтому ссылка с картинкой внутри считается один раз.
-- Протокольно-относительные URL (`//host/...`) приводятся к абсолютному виду перед запросом или загрузкой.
-
-### Загрузка медиа
-- Если выбранный URL оказывается мёртвым 404, автоматически используется следующий кандидат из цепочки вместо отказа по элементу.
-- При ответах 403/404 на этапе фильтрации URL повторяется через fetch в контексте страницы (с cookie + Referer браузера), а затем загружается из полученного blob/object URL.
-- Старый механизм загрузки кликом по `<a download>` заменён на `chrome.downloads.download()`, поэтому запуск загрузки никогда не навигирует сканирующую вкладку (клик по якорю мог перенаправить вкладку и прервать сканирование).
-- Alarm-keepalive в service worker не даёт воркеру заснуть во время длинных или «тихих» фаз загрузки; вкладка прогресса — управляемое push-событиями зеркало состояния воркера.
-
-### Сохранение лога
-- Вкладка прогресса содержит кнопку **Save Log**, которая экспортирует текстовый диагностический файл: для каждого элемента — тип контента, размер файла, HTTP-статус, метод фильтрации, время фильтрации, источник и HD-флаг — плюс статистика загрузок, версия расширения и активные настройки `da`/`hz`.
-
-### Gallery Save (v2026.7.25.8)
-- В сетке галереи появились чекбоксы с панелью **Выбрать все / Save**. Сохранение передаёт проверенные полноразмерные URL альбома прямо в конвейер массовой загрузки (валидация, дедуп, referer-retry и прогресс переиспользуются).
-- Ссылки, чья превью ещё не разрешена, разрешаются через движок Imagus по требованию; разрешения сериализуются (у движка один общий таймер резолва), негативный кэш неудачной попытки сбрасывается перед каждым новым Save.
-- Отправки чанками, чтобы выбор сотен элементов не перегрузил порт сообщений.
+### Обновление фильтров и обработка медиа
+- URL репозитория фильтров настраивается в **Настройки → Фильтры → ≡ (Подробности)**; при ответе GitHub 429 обновление переключается на зеркало jsDelivr; используются условные запросы, индикатор обновления сбрасывается после успешного обновления, а принудительные обновления обходят условные запросы.
+- Общий ключ дедупликации нормализует HD-маркер `#`, `//`, query у медиафайлов и `.jpeg`/`.jpg`; элементы-контейнеры покрывают вложенные медиа; протокольно-относительные URL приводятся к абсолютному виду; при мёртвом кандидате берётся следующий; HTML-страницы не считаются скачанными файлами.
+- Правила, начинающиеся с `_`, сохраняются при автоматическом обновлении.
 
 > **Статус:** движок массовой загрузки находится в активной разработке и может меняться между релизами.
 
@@ -1093,8 +1189,14 @@ copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```
+
+Bundled third-party components retain their own licenses — for example, MP4Box.js is covered by `vendor/LICENSE-mp4box.txt`, and Video.js / videojs-contrib-quality-levels components are under Apache License 2.0.
 
 ---
 
@@ -1105,9 +1207,9 @@ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
 | **Original Imagus** | https://github.com/Zren/chrome-extension-imagus |
 | **Imagus Reborn (MV3)** | https://github.com/hababr/Imagus-Reborn |
 | **This Repository** | https://github.com/Sucotasch/Imagus-Mass-Download-Mod |
-| **Chrome Web Store** | (Developer mode installation required) |
+| **Chrome Web Store** | Not published; install as an unpacked extension (see Installation) |
 | **Manifest V3 Docs** | https://developer.chrome.com/docs/extensions/mv3/intro/ |
 
 ---
 
-*Last Updated: 2026-12-23 | Version: 2026.12.23.1 (Chrome + Firefox 136+)*
+*Last Updated: 2026-12-24 | Version: 2026.12.24.1 (Chrome + Firefox 136+)*

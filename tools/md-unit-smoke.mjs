@@ -492,14 +492,15 @@ return { mdDnrRequestFor: mdDnrRequestFor, mdRuleIdForHost: mdRuleIdForHost, hos
         const ffManifest = JSON.parse(readFileSync(
             join(repoRoot, 'src-mv3-overlay-firefox/manifest.json'), 'utf8'));
         const ffBg = ffManifest.background?.scripts || [];
-        assert.ok(ffBg.length === 7, 'FF Fix 1: background.scripts lists 7 files');
+        assert.ok(ffBg.length === 6, 'FF Fix 1: background.scripts lists 6 files');
         assert.equal(ffBg[0], 'lib/acorn.min.js', 'FF Fix 1: acorn loads first for async transform');
         assert.equal(ffBg[1], 'background/async_transform.js', 'FF Fix 1: async transform loads before service.js');
-        assert.equal(ffBg[2], 'data/youtube-rule.js', 'FF Fix 1: The own YouTube rule data loads before service.js');
-        assert.equal(ffBg[3], 'mass-download/service-init.js', 'FF Fix 1: init module first of mass modules');
-        assert.equal(ffBg[4], 'mass-download/service-core.js', 'FF Fix 1: core module second');
-        assert.equal(ffBg[5], 'mass-download/md-dnr.js', 'FF Fix 1: dnr module third');
-        assert.equal(ffBg[6], 'background/service.js', 'FF Fix 1: service.js runs after the modules');
+        assert.equal(ffBg[2], 'mass-download/service-init.js', 'FF Fix 1: init module first of mass modules');
+        assert.equal(ffBg[3], 'mass-download/service-core.js', 'FF Fix 1: core module second');
+        assert.equal(ffBg[4], 'mass-download/md-dnr.js', 'FF Fix 1: dnr module third');
+        assert.equal(ffBg[5], 'background/service.js', 'FF Fix 1: service.js runs after the modules');
+        assert.ok(!ffBg.includes('data/youtube-rule.js'),
+            'FF Fix 1: the optional YouTube rule is manual (README), not auto-loaded');
         const ffServiceSrc = readFileSync(
             join(repoRoot, 'src-mv3-overlay-firefox/background/service.js'), 'utf8');
         assert.ok(!/^\s*importScripts\s*\(/m.test(ffServiceSrc),
@@ -4850,7 +4851,7 @@ const resolve = (${methodBody('resolve')});
 return resolve;`)(PVI, { sieve: { 1: { res: true } }, hz: { delay: 0 } }, { send: () => {} }, /#.*$/);
     const makeRule = () => ({ id: 1, $: ['https://e-hentai.org/g/1/aaaa/'] });
 
-    const elA = {}, elB = {};
+    const elA = { nodeType: 1 }, elB = { nodeType: 1 };
     {
         const PVI = makePVI();
         PVI.res = ['stale-gallery'];
@@ -4890,6 +4891,33 @@ const chainOwns = (${methodBody('chainOwns')});
 return chainOwns;`)(PVI);
         assert.strictEqual(owns(elB), true, `ALBUM-CHAIN: ${tree} — the current element owns the chain`);
         assert.strictEqual(owns(elA), false, `ALBUM-CHAIN: ${tree} — the abandoned element does not`);
+    }
+    {
+        // RuTracker {loop} calls this.find({src: thumbnail}); an img+res rule such as
+        // FASTPIC_2 resolves with a synthetic {src} target. That nested lookup must
+        // not take the active chain away from the real hover element.
+        const PVI = makePVI();
+        PVI.res = ['page-1-of-rutracker-album'];
+        PVI.res_trg = elA;
+        const thumbProbe = { src: 'https://i123.fastpic.org/thumb/2024/0101/ab/cd1234567890abcdef1234567890abcdef.jpg' };
+        makeResolve(PVI)('https://i123.fastpic.org/big/2024/0101/ab/cd1234567890abcdef1234567890abcdef.jpg', makeRule(), thumbProbe);
+        clearTimeout(PVI.timers.resolver);
+        assert.deepStrictEqual(PVI.res, ['page-1-of-rutracker-album'],
+            `ALBUM-CHAIN: ${tree} — a nested synthetic source lookup must keep the active accumulator`);
+        assert.strictEqual(PVI.res_trg, elA,
+            `ALBUM-CHAIN: ${tree} — a nested synthetic source lookup must not steal chain ownership`);
+        assert.strictEqual(thumbProbe.IMGS_album_src, undefined,
+            `ALBUM-CHAIN: ${tree} — the synthetic source probe is not an album chain`);
+    }
+    {
+        // Gallery Save's synthetic target is top-level (sendNow) and still owns its chain.
+        const PVI = makePVI();
+        const fakeSave = { href: 'https://rutracker.org/forum/viewtopic.php?t=1' };
+        makeResolve(PVI)('https://rutracker.org/forum/viewtopic.php?t=1', makeRule(), fakeSave, true, true);
+        assert.strictEqual(PVI.res_trg, fakeSave,
+            `ALBUM-CHAIN: ${tree} — a sendNow synthetic target (Gallery Save) owns its chain`);
+        assert.strictEqual(fakeSave.IMGS_album_src, 'https://rutracker.org/forum/viewtopic.php?t=1',
+            `ALBUM-CHAIN: ${tree} — Gallery Save keeps its own album key`);
     }
     assert.ok(/if \(!PVI\.chainOwns\(trg\)\) return;/.test(contentSrc),
         `ALBUM-CHAIN: ${tree} — an orphaned {loop} round must be dropped before it re-enters resolve()`);
@@ -5266,6 +5294,12 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
     const scanAlbum = cutMethodFn(c, 'genericScanAlbum');
     assert.ok(!/_genericHoverTimer/.test(scanAlbum) && !/cfg\.hz\.delay/.test(scanAlbum),
         `GENERIC-DELAY: ${tree} — the mass scan must not inherit the hover intent delay`);
+    // A generic page fetch that found no album falls back to PVI.find(). If a
+    // site rule there is async, find() returns null; resetting the hover drops
+    // that pending answer (nhentai album thumbnails went dead). Keep the
+    // normal loader flow for null and let the rule engine finish.
+    assert.ok(/var s = PVI\.find\(showTrg, x, y\);[\s\S]*?else if \(s === null\)[\s\S]*?PVI\.load\(null\);/.test(hoverAlbum),
+        `GENERIC: ${tree} — generic hover fallback must keep a pending async rule resolve instead of resetting it`);
     assert.ok(/prevTrg && PVI\.state >= 2 && prevAnchor !== nextAnchor[\s\S]{0,160}PVI\.reset\(\)[\s\S]{0,160}PVI\.genericHoverAlbum\(trg/.test(c),
         `GENERIC-DELAY: ${tree} — a delayed generic hover closes the previously shown popup immediately`);
     assert.ok(/if \(!PVI\.genericScanAlbum \|\| !PVI\.genericScanAlbum\(el,/.test(c),
@@ -5337,41 +5371,54 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
 }
 console.log('md-unit-smoke: generic albums read inline JSON when the DOM has no media');
 
-// --- YouTube own MSE rule: migrate generated overrides, preserve user overrides ---
+// --- YouTube MSE rule is manual (README opt-in), never auto-installed -------
+function readReadmeYoutubeRule(markerStart, markerEnd) {
+    const readme = readFileSync(join(repoRoot, 'README.md'), 'utf8');
+    const i = readme.indexOf(markerStart);
+    const j = readme.indexOf(markerEnd, i);
+    assert.ok(i >= 0 && j > i, `YT-RULE: README markers missing: ${markerStart}`);
+    const m = /~~~json\r?\n([\s\S]*?)\r?\n~~~/.exec(readme.slice(i, j));
+    assert.ok(m, `YT-RULE: README JSON block missing: ${markerStart}`);
+    return JSON.parse(m[1])._YOUTUBE;
+}
 for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
     const svc = readNorm(tree, 'background/service.js');
-    const fnIs = cutFnBalanced(svc, 'mdIsGeneratedYoutubeRule');
-    const fnEnsure = cutFnBalanced(svc, 'mdEnsureYoutubeRule');
-    const ruleSrc = readNorm(tree, 'data/youtube-rule.js');
-    const rule = new Function(ruleSrc + '\nreturn MD_YT_MSE_RULE;')();
-    const ensure = new Function('MD_YT_MSE_RULE', `${fnIs}\n${fnEnsure}\nreturn mdEnsureYoutubeRule;`)(rule);
-    const marker = "YouTube's made MP4 video with audio difficult to access";
-    const broken = {
-        OTHER: { link: 'other' },
-        YOUTUBE: { link: '^youtube', res: `:\n// ${marker}`, off: 1 },
-        _YOUTUBE: { link: '^youtube', res: ":\nconst pickAudioTrack = () => ''; adaptiveFormats" },
-    };
-    const out = ensure(broken);
-    assert.ok(out && Object.keys(out)[0] === '_YOUTUBE'
-        && out._YOUTUBE.res.includes('IMAGUS_YT_MSE_RULE_V1') && out !== broken
-        && out.YOUTUBE.off === undefined && out.YOUTUBE.res === broken.YOUTUBE.res
-        && out.OTHER.link === 'other' && broken._YOUTUBE.res.includes('pickAudioTrack'),
-        `YT-RULE: ${tree} - old generated _YOUTUBE is replaced by the shipped rule first, remote YOUTUBE re-enabled`);
-    const custom = { OTHER: { link: 'other' }, YOUTUBE: { link: '^youtube', res: marker, off: 1 }, _YOUTUBE: { link: '^youtube', res: ':\n// user custom' } };
-    assert.strictEqual(ensure(custom), null, `YT-RULE: ${tree} - a user's own _YOUTUBE override is kept`);
-    const already = { _YOUTUBE: JSON.parse(JSON.stringify(rule)), OTHER: { link: 'other' } };
-    assert.strictEqual(ensure(already), null, `YT-RULE: ${tree} - an already installed up-to-date rule is a no-op`);
-    const moved = { OTHER: { link: 'other' }, _YOUTUBE: JSON.parse(JSON.stringify(rule)) };
-    const movedOut = ensure(moved);
-    assert.ok(movedOut && Object.keys(movedOut)[0] === '_YOUTUBE', `YT-RULE: ${tree} - shipped rule is moved first before remote rules`);
-    assert.ok(/const restoredSieve = mdEnsureYoutubeRule\(changes\.sieve\)/.test(svc)
-        && /const restoredSieve = mdEnsureYoutubeRule\(storedSieve\)/.test(svc)
-        && /const restoredSieve = mdEnsureYoutubeRule\(newSieve\)/.test(svc),
-        `YT-RULE: ${tree} - ensure runs for saved/updated, stored boot and updateSieve`);
-    assert.ok(/importScripts\([^)]*data\/youtube-rule\.js/.test(readFileSync(join(repoRoot, 'src-mv3-overlay/background/service.js'), 'utf8'))
-        || tree === 'src-mv3-overlay-firefox', `YT-RULE: ${tree} - shipped rule is loaded in the background`);
+    assert.ok(!svc.includes('mdEnsureYoutubeRule') && !svc.includes('mdIsGeneratedYoutubeRule'),
+        `YT-RULE: ${tree} - no automatic _YOUTUBE rule installer in the background`);
+    assert.ok(!svc.includes("importScripts('../data/youtube-rule.js')")
+        && !svc.includes('youtube-rule.js'),
+        `YT-RULE: ${tree} - no shipped youtube-rule.js load in service.js`);
+    assert.ok(!existsSync(join(repoRoot, tree, 'data/youtube-rule.js')),
+        `YT-RULE: ${tree} - data/youtube-rule.js must not be shipped inside the extension`);
+    // Remote sieve updates still preserve manual `_` rules (including _YOUTUBE).
+    assert.ok(/if \(key\.startsWith\("_"\)\) \{\s*\n\s*merged\[key\] = curSieve\[key\];/.test(svc),
+        `YT-RULE: ${tree} - sieve update merge keeps _-prefixed manual rules`);
 }
-console.log('md-unit-smoke: YouTube own rule migration preserves user overrides');
+{
+    const minimal = readReadmeYoutubeRule('<!-- YOUTUBE_MINIMAL_RULE_START -->', '<!-- YOUTUBE_MINIMAL_RULE_END -->');
+    assert.ok(minimal.link && minimal.res.includes('IMAGUS_YT_MSE_RULE_V1') && minimal.res.includes('videojs-ytmse'),
+        'YT-RULE: README minimal _YOUTUBE rule carries the MSE marker and link');
+    const combined = readReadmeYoutubeRule('<!-- YOUTUBE_COMBINED_RULE_START -->', '<!-- YOUTUBE_COMBINED_RULE_END -->');
+    assert.ok(combined.link && combined.res.includes('IMAGUS_YT_MSE_COMBINED_V1')
+        && combined.res.includes('videojs-ytmse') && combined.res.includes("YouTube's made MP4 video with audio difficult to access"),
+        'YT-RULE: README combined _YOUTUBE rule keeps the rich YouTube album + MSE item');
+    assert.ok(!combined.res.includes('@@YOUTUBE_') && !minimal.res.includes('@@YOUTUBE_'),
+        'YT-RULE: README rule blocks contain no unreplaced template markers');
+    new (Object.getPrototypeOf(async function () {}).constructor)('$', combined.res.replace(/^:\n?/, ''));
+    assert.ok(combined.url && combined.img && combined.useimg === 1,
+        'YT-RULE: README combined _YOUTUBE keeps the rich rule match/url fields');
+    const ruMinimal = readReadmeYoutubeRule('<!-- YOUTUBE_MINIMAL_RULE_START_RU -->', '<!-- YOUTUBE_MINIMAL_RULE_END_RU -->');
+    const ruCombined = readReadmeYoutubeRule('<!-- YOUTUBE_COMBINED_RULE_START_RU -->', '<!-- YOUTUBE_COMBINED_RULE_END_RU -->');
+    assert.deepStrictEqual(ruMinimal, minimal, 'YT-RULE: Russian README minimal _YOUTUBE matches the English one');
+    assert.deepStrictEqual(ruCombined, combined, 'YT-RULE: Russian README combined _YOUTUBE matches the English one');
+    const readme = readFileSync(join(repoRoot, 'README.md'), 'utf8');
+    const ruVersionAt = readme.indexOf('# Русская Версия');
+    const enSectionAt = readme.indexOf('<a id="optional-youtube-rule"></a>');
+    const ruSectionAt = readme.indexOf('<a id="optional-youtube-rule-ru"></a>');
+    assert.ok(ruVersionAt > 0 && enSectionAt > 0 && enSectionAt < ruVersionAt && ruSectionAt > ruVersionAt,
+        'YT-RULE: README keeps the English YouTube section before the Russian version and the Russian one inside it');
+}
+console.log('md-unit-smoke: YouTube rule is manual opt-in only and README blocks are valid');
 
 // --- DNR wildcard: googlevideo redirects send Origin: null -----------------
 // System Chrome/Edge fetched a cms_redirect from rr5-... to rr2-... ; the
@@ -5391,16 +5438,18 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
 }
 console.log('md-unit-smoke: YouTube MSE DNR rule uses wildcard ACAO for redirected requests');
 
-// --- Own YouTube rule audio selection: never silence when preferred language is absent ---
+// --- Manual YouTube rule audio selection: never silence when preferred language is absent ---
 {
-    const ruleSrc = readFileSync(join(repoRoot, 'src-mv3-overlay/data/youtube-rule.js'), 'utf8');
+    const minimal = readReadmeYoutubeRule('<!-- YOUTUBE_MINIMAL_RULE_START -->', '<!-- YOUTUBE_MINIMAL_RULE_END -->');
+    const mseMatch = /return \((async function mdYtMseRuleBody\(\$\) \{[\s\S]*\})\)\.call\(this, \$\);/.exec(minimal.res);
+    assert.ok(mseMatch, 'YT-RULE: README minimal rule must carry mdYtMseRuleBody');
     const base = { url: 'https://rr1.googlevideo.com/videoplayback?x=1', initRange: { start: '0', end: '99' }, indexRange: { start: '100', end: '199' }, contentLength: '1000', approxDurationMs: '10000' };
     const aFmt = (itag, track, extra = {}) => ({ ...base, itag, mimeType: 'audio/mp4; codecs="mp4a.40.2"', bitrate: 130000, audioTrack: track, ...extra });
     const vFmt = (itag, h, w = Math.round(h * 16 / 9)) => ({ ...base, itag, mimeType: 'video/mp4; codecs="avc1.4D401F"', width: w, height: h, bitrate: 2500000, audioTrack: null });
     const tr = (id, name, def = false, auto = false) => ({ id, displayName: name, audioIsDefault: def, isAutoDubbed: auto });
     const player = (ad) => ({ playabilityStatus: { status: 'OK' }, videoDetails: { title: 'T', thumbnail: { thumbnails: [{ url: 'https://i.ytimg.com/t.jpg' }] } }, streamingData: { adaptiveFormats: ad } });
     const ctx = vm.createContext({ navigator: { languages: ['en-US'] }, MediaSource: undefined, btoa, atob, console });
-    vm.runInContext(ruleSrc, ctx);
+    vm.runInContext('globalThis.mdYtMseRuleBody = (' + mseMatch[1] + ');', ctx);
     const runRule = async (pl, langs) => {
         vm.runInContext(`navigator.languages = ${JSON.stringify(langs)};`, ctx);
         const res = await ctx.mdYtMseRuleBody.call({ mdYtPlayer: async () => ({ ok: true, player: pl }) }, ['x', 'dQw4w9WgXcQ']);

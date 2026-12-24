@@ -3184,6 +3184,15 @@
                         var s = PVI.find(showTrg, x, y);
                         if (s === 1) return;
                         if (s && s !== false) { PVI.TRG = showTrg; PVI.load(s); PVI.show(); }
+                        else if (s === null) {
+                            // Pending async rule resolve: keep the same hover
+                            // flow as m_over instead of resetting and dropping
+                            // the answer as a canceled hover.
+                            PVI.TRG = showTrg;
+                            PVI.SRC = null;
+                            PVI.fireHide = true;
+                            PVI.load(null);
+                        }
                         else PVI.reset();
                     } catch (e) { PVI.reset(); }
                 };
