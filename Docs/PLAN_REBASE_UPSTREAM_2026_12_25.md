@@ -4,7 +4,9 @@
 **Ветка:** `rebase-upstream-v2026.12.25` (worktree `../Imagus-Mass-Download-Mod-rebase-1225`)
 **База ветки:** `c5cc280` (`v2026.12.24.1`)
 **Целевой upstream:** `v2026.12.25` = `52eb309c961e` (master совпадает с тегом)
-**Статус:** Фаза 0 выполнена (инвентаризация — `Docs/REBASE_INVENTORY_2026_12_25.md`, baseline 23/23 PASS); продуктовый код ещё не менялся.
+**Статус:** Фазы 0–3 и §6 реализованы (2026-12-26/27), версия `2026.12.27.1`.
+24/24 статических гейта + `test/keybindings.test.mjs` (20/20) зелёные; CFT Chrome и FF smoke
+пройдены. Ветка готова к ревью/валидации в системном браузере; релиз/тег не публиковались.
 
 Этот документ объединяет:
 
@@ -617,3 +619,47 @@ FF свежий профиль (BiDi smoke) — без JS-ошибок.
    Mass Download без смеси языков, warning до/после разрешения, скрытие после успеха,
    курсор ползунков, иконка расширения; FF — свежий профиль без JS-ошибок и с грантом.
 4. Проверить, что `md-ff-delta` по-прежнему видит ровно 3 канонических файла.
+
+---
+
+## 7. Итог реализации (2026-12-27)
+
+**Статические проверки:** 24/24 (`tools/md-unit-smoke.mjs`, `md-marker-check.mjs`,
+`md-ff-delta.mjs`, `keybindings-smoke.mjs`, `_chk_defaults.mjs`, `verify-album-mode.mjs`,
+`verify-phase1..5.mjs`, `scripts/verify-*.mjs`), `node --test test/keybindings.test.mjs` — 20/20.
+
+**CFT Chrome (свежий профиль, только lab CFT):**
+- чистый запуск без dev mode: SW не бросает unhandled rejection (фикс try-getter), Options
+  показывает компактный баннер devmode; после dev mode/регистрации баннер скрывается,
+  опрос останавливается, после снятия скриптов ошибка показывается снова и скрывается после
+  регистрации;
+- ru-RU: 27/27 подписей `#mass_sec` совпадают с `messages.json`; иконки/logo/favicon — наши
+  (SHA-256), курсор range — `default`, живой `.resize-handle` — `ns-resize`; beforeunload:
+  без user activation диалога/warning нет, после клика — диалог;
+- hotkeys: конфликт `Ctrl+S` с `save.save` отображается, переназначение
+  `mass.downloadAll → Shift+Q` и `save.saveAlbum → Alt+B` сохраняется после reload,
+  `Shift+Q` запускает скан, `Alt+B` сохраняет generic-альбом, старый `Ctrl+Q` больше не
+  запускает скан;
+- Gallery Mode: `Save All` — 3 файла; `Save Selected` (1 ячейка) — ровно 1 файл;
+  generic-альбом 25 изображений — 25/25; toolbar D + hover/FZ album save — 3 файла;
+- Options: поиск/очистка `#mass_sec`, Ctrl+двойной Reset сбрасывает только активную секцию
+  (обычный двойной клик = Reset all по подписи кнопки), Save/Reload, export JSON содержит
+  `da`/`keybindings`, import сохраняет `da`, legacy JSON с `keys.downloadAll=K` мигрирует в
+  `ctrl+K` и сохраняет `da`;
+- Sieve UI: 850 правил загружены, поиск E-Hentai → 1 строка, редактор/полный экран работают,
+  живой resize-handle — `ns-resize`; темы light/dark переключают `--surface`
+  (`#ffffff`/`#202124`);
+- масс-скан: Pause/Resume, Cancel (остановка файлов), второй скан после Cancel — 6/6 файлов;
+- миграции: toolbar old defaults → `XSDOCFTIG#RP`, custom toolbar не трогается,
+  `keys.downloadAll=Q/K` → корректные overrides.
+
+**Firefox:** свежий профиль (BiDi) — JS-ошибок нет, Options открывается; грант/hover/сохранение
+альбома проверялись ранее (completed 3). Ограничение среды: BiDi не управляет кликами в
+`moz-extension://` Options и физическим путём загрузки; статические FF-гейты и дельта 3 файла
+зелёные.
+
+**Не проверено вживую (покрыто executed unit-локами):** реальные страницы e-hentai / RuTracker /
+YouTube MSE (сетевые/аккаунтные ограничения лаборатории), а также живой рендер всех 14 локалей
+(проверены ru/en + статические ключи). Релиз/тег и проверка в системном браузере не выполнялись
+сознательно: лабораторное правило запрещает системный Chrome, а прошлый опыт требует проверки
+релиза в реальном браузере.

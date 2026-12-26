@@ -2,7 +2,8 @@
 
 > **Назначение:** единственный входной документ перед любым изменением кода. Прочитал — понимаешь
 > архитектуру, правила, уже принятые/отклонённые решения и не повторяешь проведённые исследования.
-> Живой документ: актуализирован **2026-10-29** по коду HEAD `453ace7` (`v2026.10.28.1`, оба дерева).
+> Живой документ: актуализирован **2026-12-27** по ветке `rebase-upstream-v2026.12.25`
+> (upstream `v2026.12.25`, база `v2026.12.24.1`, оба дерева).
 >
 > Роли, которые НЕ здесь: текущие задачи — `Docs/PLAN.md` (живой реестр MAIN/RESEARCH); статус
 > каждого бага — `Audit/AUDIT_STATUS_CURRENT.md`; датированная история — `knowledge.md`;
@@ -47,7 +48,7 @@
    `Docs/MASS_DOWNLOAD_STRATEGY.md` (overlay-контракт, re-base), `Docs/FIREFOX_OVERLAY.md` (FF),
    `Docs/LAB_ENVIRONMENT.md` (живые прогоны), `knowledge.md` (gotchas + журнал).
 
-## 2. Верификация — 17 гейтов (все зелёные на 2026-10-29)
+## 2. Верификация — 24 статических гейта + keybindings (зелёные на 2026-12-27)
 
 Запускать из корня репо. После **любого** контентного MD-изменения — гейты 1–2; после изменения
 FF-дельты — также 3.
@@ -57,8 +58,10 @@ FF-дельты — также 3.
 | 1 | `node tools/md-unit-smoke.mjs` | вырезает реальные функции из `service-core.js`/`content.js` **обоих деревьев** и ассертит: контракт дедупа `fileKey==_normalizeUrlKey` (rule34-collapse / ArtUntamed-distinct / e-hentai), MIME/ext-хелперы, `.3gp/.3g2/.7z`/`file.a`, ремедиационные контракты F-04…F-13 (session snapshot, stop survives restart, own-candidate), offscreen delivery (SAVE-2), cut-function локи queue/adopt guard |
 | 2 | `node tools/md-marker-check.mjs` | байт-синхронность 5 маркерных секций `content.js` ↔ `content-block.js` (оба дерева) |
 | 3 | `node tools/md-ff-delta.mjs` | FF-дерево отличается **ровно 3 каноническими файлами** (`manifest.json`, `background/service.js`, `mass-download/service-core.js`), `--ignore-cr-at-eol` |
-| 4 | `node tools/_chk_defaults.mjs` | `da` / `keys.downloadAll` / `hz.saveDir` / `hz.scaleUp` в обоих `defaults.json` |
+| 4 | `node tools/_chk_defaults.mjs` | `da` / `keybindings` / toolbar `XSDOCFTIG#RP` (`D` после `S`) / `hz.saveDir` / `hz.scaleUp` / `hz.customCss` в обоих `defaults.json` |
 | 5–17 | `node scripts/verify-syntax.mjs` (+ `verify-content`, `verify-sw-core`, `verify-security`, `verify-resource-race`, `verify-regressions`, `verify-integration`, `verify-interfaces`, `verify-ui-config`, `verify-f17`, `verify-f10c`, `verify-restore-prefilter`, `verify-audit`) | `node --check` по runtime-JS обоих деревьев; DOM-фильтрация; изоляция сессий (`task._session`); security/firefox-инварианты; гонки ресурсов; регресс-локи; интеграция; интерфейсы; инварианты конфига UI; wall-clock контракт F-17; ре-очередь стёртых записей (F-10c); adoption до фильтра; структурные ассерты архивного аудита (`Audit/archive/Audit.md`) |
+| 18–24 | `node tools/keybindings-smoke.mjs`, `verify-album-mode.mjs`, `verify-phase1.mjs`…`verify-phase5.mjs` | реестр хоткеев (`mass.downloadAll`, `save.saveAlbum`, миграция `keys`), тулбар `D`, альбом-режимы, фазовые контракты overlay |
+| 25 | `node --test test/keybindings.test.mjs` | upstream-тесты реестра/редактора хоткеев (20/20) |
 
 ⚠ Ограничение экстрактора `md-unit-smoke`: режет функции из текста, предполагая top-level декларации
 в колонке 0 — **реформат `service-core.js`/`content.js` ломает извлечение** (см. антипаттерны).
