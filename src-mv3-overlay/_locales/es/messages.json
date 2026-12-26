@@ -546,7 +546,7 @@
 		"message": "Nunca bucle"
 	},
 	"HZ_TOOLBAR_BTNS_TIP": {
-		"message": "Botones posibles:\n<b>X</b> - ocultar barra de herramientas\n<b>S</b> - guardar (descargar)\n<b>O</b> - abrir en nueva pestaña/ventana\n<b>C</b> - copiar URL (o álbum)\n<b>T</b> - copiar texto del pie de foto\n<b>I</b> - copiar imagen o fotograma de vídeo\n<b>G</b> - modo galería\n<b>#</b> - ir a / buscar\n<b>R</b> - rotar\n<b>F</b> - alternar pantalla completa\n<b>P</b> - abrir preferencias\n\nPredeterminado: XSOCTIG#RP"
+		"message": "Botones posibles:\n<b>X</b> - ocultar barra de herramientas\n<b>S</b> - guardar (descargar)\n<b>D</b> - save whole album\n<b>O</b> - abrir en nueva pestaña/ventana\n<b>C</b> - copiar URL (o álbum)\n<b>T</b> - copiar texto del pie de foto\n<b>I</b> - copiar imagen o fotograma de vídeo\n<b>G</b> - modo galería\n<b>#</b> - ir a / buscar\n<b>R</b> - rotar\n<b>F</b> - alternar pantalla completa\n<b>P</b> - abrir preferencias\n\nPredeterminado: XSDOCFTIG#RP"
 	},
 	"IGNORE_ELEMENT": {
 		"message": "Ignorar elemento..."
@@ -1276,5 +1276,17 @@
 	},
 	"DA_GENERIC_SCAN_CAP_HINT": {
 		"message": "How many linked pages the scan may open to look for a gallery. 0 = no limit. Only new fetches count; albums already found by a hover are reused."
+	},
+	"SC_ACTION_SAVE_SAVE_ALBUM": {
+		"message": "Save whole album"
+	},
+	"SC_ACTION_GENERAL_MASS_DOWNLOAD": {
+		"message": "Mass-download from the current page"
+	},
+	"SAVE_ALBUM": {
+		"message": "Save whole album"
+	},
+	"ALBUM_SAVE_START": {
+		"message": "Saving album…"
 	}
 }

@@ -420,11 +420,22 @@ content/image-load домен; модовый `_candidates` — download дом�
 
 ### 9.3 Новые горячие клавиши
 
-1. Ключ в `defaults.json` (секция `keys`).
-2. Обработчик в `PVI.key_action` (content.js) — туда попадают и keydown, и клавиши плеера/оверлея;
-   отдельного `onKeyDown` в коде нет.
-3. Поле ввода в `options.html` / `options.js`. Имя поля с дефисом (`keys_hz-copy`) нормализуется в
-   underscore (`hz_copy`) при сохранении. Помнить: `e.key` для букв, `e.code === "Space"`/`e.key === " "` для пробела.
+Начиная с upstream `v2026.12.25` горячие клавиши живут в реестре
+`common/keybindings.js` (`ACTIONS`), а не в `cfg.keys` / `PVI.key_action`:
+
+1. Новое действие — запись в `ACTIONS` (наша небольшая помеченная правка `IMAGUS-MD`:
+   `mass.downloadAll`, default `Ctrl+Q`; `save.saveAlbum`, default `Ctrl+Shift+S`, контекст
+   `popup && album`).
+2. Обработчик — `PVI.shortcutActions[actionId]` в `content/content.js` (вызывается через
+   `PVI.runShortcutAction`; проверки `isTrusted` в `key_action`/`tbarClick` не убирать).
+3. Редактор — Options → Shortcuts (`options/shortcuts.js`); старые профили мигрирует
+   `common/keybindings-legacy.js` (`LegacyKeys.toOverrides/view`).
+4. `Shift+Q`/`Ctrl+Shift+Q` больше не скрытый дубль скана: при необходимости пользователь
+   назначает `Shift+Q` на `mass.downloadAll` сам через редактор.
+
+Overlay-контракт после re-base: `PVI.ROOT_SHADOW` (closed shadow root, F-03) вместо
+upstream `PVI.ROOT.shadowRoot`; `da_*` настройки — во вкладке Options **Mass Download**
+(`#mass` / `#mass_sec`). Подробности — `Docs/PLAN_REBASE_UPSTREAM_2026_12_25.md`.
 
 ### 9.4 Referer для downloads (v2026.8.20.7+)
 

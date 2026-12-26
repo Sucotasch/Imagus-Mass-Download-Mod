@@ -121,7 +121,7 @@ const scriptMessages = {
     "INVALID_URL": "", "DOWNLOAD_FAILED": "", "HIDE_TOOLBAR": "", "SAVE": "", "OPEN_IN_NEW_TAB": "", "GALLERY": "", "GOTO_SEARCH": "", "ROTATE_RIGHT": "",
     "PREFERENCES": "", "CANNOT_FIND_URL": "", "ADD_TO_IGNORE_LIST": "", "COPY_URL": "", "COPY_CAPTION": "", "DOWNLOAD_START": "", "DOWNLOAD_DONE": "",
     "COPY_IMG": "", "COPY_IMG_START": "", "COPY_IMG_DONE": "", "COPY_IMG_FAIL": "", "COPY_URL_DONE": "", "COPY_URLS_DONE": "", "COPY_CAPTION_DONE": "",
-    "FULLSCREEN": "", "SC_FULLSCREEN": "",
+    "FULLSCREEN": "", "SC_FULLSCREEN": "", "SAVE_ALBUM": "", "ALBUM_SAVE_START": "",
 };
 for (let key in scriptMessages) {
     scriptMessages[key] = _(key) || key;
@@ -1409,26 +1409,6 @@ function handleMessage(message, sender, sendResponse) {
             });
             return true;
 
-        case "transform_to_async":
-            try {
-                if (!asyncRequest) throw new Error("Async request code not loaded");
-                let code = transformToAsync(msg.code);
-                sendResponse({ code: asyncRequest + code });
-            } catch (error) {
-                sendResponse({ error: error.message });
-            }
-            break;
-
-        case "from_frame":
-            // send to parent document (top-level frame)
-            msg.frameId = sender.frameId;
-            sendTabMessage(sender.tab.id, msg, { frameId: 0 });
-            break;
-
-        case "to_frame":
-            sendTabMessage(sender.tab.id, msg, { frameId: msg.frameId });
-            break;
-
         case "open":
             openUrl(msg, sender);
             break;
@@ -1959,13 +1939,7 @@ async function download(msg, tab, sendResponse) {
     }
 
     // Audit U-02: keep the object URL so it can be revoked once the download
-    // reaches a terminal state (see onChanged below). SAVE-1: msg._offscreenObjectUrl
-    // is the single-save offscreen retry's payload — a blob: URL created in the
-    // offscreen document (mdSaveViaOffscreen, mass-download/service-core.js),
-    // already materialized, so nothing is created for it here. It is CONSUMED here
-    // on purpose: if this download is refused too, the page-fetch fallback re-enters
-    // this function with the same msg object, and it must then download msg.url (the
-    // page's fresh blob), not a stale — by then revoked — offscreen URL.
+    // reaches a terminal state (see onChanged below).
     const objectUrl = msg.blob ? URL.createObjectURL(msg.blob) : null;
     const params = {
         url: objectUrl || msg.url,
@@ -2274,7 +2248,8 @@ async function initTab(sender, sendResponse) {
 
 async function toggleTab(tab) {
     if (!tab.url) return;
-    if (grantsIsBlocked(tab.url)) {
+    const toAllow = grantsIsBlocked(tab.url);
+    if (toAllow) {
         await grantsRemove(tab.url);
         if (grantsIsBlocked(tab.url)) {
             // still blocked, most probably RegEx is used - should be handled manually
@@ -2333,69 +2308,6 @@ function openUrl(msg, sender) {
             });
         }
     }
-}
-
-// Stored grants are plain {op,url}; compile once per preference load so the
-// per-navigation check never builds a RegExp from stored text.
-let mdGrantCache = [];
-let mdGrantCacheReady = false;
-
-function mdCompileGrants(grants) {
-    if (!Array.isArray(grants)) return;
-    mdGrantCache = [];
-    mdGrantCacheReady = true;
-    for (const grant of grants) {
-        if (!grant || typeof grant.op !== "string" || typeof grant.url !== "string") continue;
-        if (grant.op === ";" || grant.op.length < 1 || grant.op.length > 2 || !grant.url) continue;
-        let re = null;
-        if (grant.op.length === 2) {
-            try {
-                re = new RegExp(grant.url, "i");
-            } catch (e) {
-                continue;
-            }
-        }
-        mdGrantCache.push({ op: grant.op, url: grant.url, re });
-    }
-}
-
-// GRANTS-1 (2026-11-05, upstream #164): a single-char op ("!:" / "+:") is
-// host-anchored — "x.com/" must match x.com and its subdomains, not
-// yandex.com (whose name ends in "x.com/"). Double-char ops stay
-// user-authored regexes, unanchored by design.
-function mdGrantHostRule(grant) {
-    if (grant._host !== undefined) return grant;
-    // A rule is "[scheme://]host[:port][/path]". Toggles store the ORIGIN
-    // (upstream 11.14 a62847b), so the scheme has to go before the authority is
-    // read: "https://x.com/" used to parse as host "https" and never matched.
-    // URL does the authority work — it also covers IPv6 ("[::1]:8080") and
-    // default ports, which the old first-slash/indexOf(":") split mangled.
-    const m = /^(?:[a-z][a-z0-9+.-]*:\/\/)?([^/?#]*)(.*)$/i.exec(grant.url) || [];
-    let u = null;
-    try { u = new URL("http://" + (m[1] || "")); } catch (e) { /* not a URL — legacy path below */ }
-    grant._host = u ? u.hostname.toLowerCase() : (m[1] || "").toLowerCase();
-    grant._port = u ? u.port : "";
-    grant._path = (m[2] || "").toLowerCase();
-    return grant;
-}
-
-function mdGrantMatches(grant, url) {
-    if (!grant || typeof grant.url !== "string" || typeof grant.op !== "string" || !grant.op) return false;
-    if (grant.url === "*") return true;
-    if (grant.re) return grant.re.test(url);
-    if (grant.op.length === 2) {
-        try { return new RegExp(grant.url, "i").test(url); } catch (e) { return false; }
-    }
-    const g = mdGrantHostRule(grant);
-    if (!g._host) return url.indexOf(grant.url) > -1; // degenerate rule ("/path") — legacy behaviour
-    let u;
-    try { u = new URL(url); } catch (e) { return false; }
-    const host = u.hostname.toLowerCase();
-    if (!(host === g._host || host.endsWith("." + g._host))) return false;
-    // upstream 11.14: a port rule matches only that port (a no-port rule
-    // matches any port, as before).
-    if (g._port && u.port !== g._port) return false;
-    return !g._path || url.toLowerCase().includes(g._path);
 }
 
 // check if Imagus is disabled on the given URL
@@ -2523,8 +2435,8 @@ chrome.runtime.onInstalled.addListener(function (e) {
         registerContentScripts();
         // IMAGUS-MD: migrate our historical toolbar defaults on every update.
         cfg.get("hz", ({ hz }) => {
-            if (hz?.toolbarButtons === "XSOCGIRP" || hz?.toolbarButtons === "XSOCTGIRP" || hz?.toolbarButtons === "XSOCTIG#RP") {
-                hz.toolbarButtons = "XSOCFTIG#RP";
+            if (["XSOCGIRP", "XSOCTGIRP", "XSOCTIG#RP", "XSOCFTIG#RP"].includes(hz?.toolbarButtons)) {
+                hz.toolbarButtons = "XSDOCFTIG#RP";
                 updatePrefs({ hz });
             }
         });

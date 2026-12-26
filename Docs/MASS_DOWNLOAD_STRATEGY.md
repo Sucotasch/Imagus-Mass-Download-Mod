@@ -26,10 +26,18 @@
 1. **Не** мержить `archive/src-mv3/` в upstream — там монолит старого мода.  
 2. **Не** пытаться вынести content mass-download в отдельный runtime-файл: **`PVI` — IIFE-local**.  
 3. **Делай:** свежий upstream → `src-mv3-overlay/` + скопируй `mass-download/` + **~15 точечных вставок** (ниже) + UI-файлы мода + `DA_*` + `da` в defaults/hello.  
-4. **Источник правды для вставок content:** `mass-download/content-block.js` (не «из головы»).  
-5. **Источник правды для SW logic:** `mass-download/service-init.js` + `service-core.js` + `md-dnr.js` (не размазывать обратно в `service.js`).  
-6. После вставок — **чеклист API contract** (§5) и **smoke** (§8).  
+4. **Источник правды для вставок content:** `mass-download/content-block.js` (не «из головы»).
+5. **Источник правды для SW logic:** `mass-download/service-init.js` + `service-core.js` + `md-dnr.js` (не размазывать обратно в `service.js`).
+6. После вставок — **чеклист API contract** (§5) и **smoke** (§8).
 7. Residual bugs (pathname ext, foreign onChanged, …) — **после** re-base, см. STATUS/Dev Guide; не блокируют саму процедуру наката.
+
+> **Актуально для базы `v2026.12.25` (re-base 2026-12-25):** hotkeys теперь в
+> `common/keybindings.js` (`ACTIONS`: `mass.downloadAll` = `Ctrl+Q`,
+> `save.saveAlbum` = `Ctrl+Shift+S` c контекстом `popup && album`), а не в `cfg.keys`;
+> `da_*` вынесены в отдельную вкладку Options **Mass Download** (`#mass` / `#mass_sec`);
+> shadow root закрыт (`PVI.ROOT_SHADOW` = `attachShadow({mode:"closed"})`) вместо
+> upstream `PVI.ROOT.shadowRoot`. Детали и полный список overlay-правок —
+> `Docs/PLAN_REBASE_UPSTREAM_2026_12_25.md`.
 
 **Оценка времени при стабильном upstream API:** 45–90 минут (не 1–2 дня reverse-engineering).
 

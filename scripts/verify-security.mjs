@@ -59,7 +59,11 @@ if(check==='firefox' || check==='all'){
   // on it, so the FF tree loads its modules through manifest.background.scripts
   // instead. Assert what each tree actually needs, including the load ORDER
   // (core defines the message handlers, init defines the queues they read).
-  assert(chromeSvc.includes('importScripts(') && chromeSvc.includes('mass-download/service-core.js'), 'chrome service must import mass-download via importScripts');
+  // Chrome's SW is background/bg_wrapper.js (upstream 12.25): the wrapper owns
+  // importScripts and the load order, and service.js itself must stay free of it.
+  let chromeBgWrapper = read('src-mv3-overlay/background/bg_wrapper.js');
+  assert(chromeBgWrapper.includes('importScripts(') && chromeBgWrapper.includes('mass-download/service-core.js') && chromeBgWrapper.includes('service.js'), 'chrome bg_wrapper must import mass-download and service.js via importScripts');
+  assert(!/^\s*importScripts\s*\(/m.test(chromeSvc), 'chrome service.js must NOT call importScripts (bg_wrapper owns the load order)');
   assert(!ffSvc.includes('importScripts('), 'firefox service must NOT call importScripts (event page has none)');
   const ffScripts = Array.isArray(ffManifest.background?.scripts) ? ffManifest.background.scripts : [];
   const ffIdx = (m) => ffScripts.findIndex(s => typeof s === 'string' && s.endsWith(m));

@@ -73,8 +73,12 @@ var Keybindings = (() => {
         { id: "media.playPause", group: "media", labelMessage: "SC_ACTION_MEDIA_PLAY_PAUSE", when: "visible && video", defaults: ["Space", "ctrl+Space"] },
         { id: "general.preload", group: "general", labelMessage: "SC_ACTION_GENERAL_PRELOAD", when: "", defaults: ["shift+alt+L"] },
         { id: "general.toggleSite", group: "general", labelMessage: "SC_ACTION_GENERAL_TOGGLE_SITE", when: "", defaults: ["shift+alt+D"] },
+        // IMAGUS-MD: mass-download from the current page (global, like the old downloadAll key)
+        { id: "mass.downloadAll", group: "general", labelMessage: "SC_ACTION_GENERAL_MASS_DOWNLOAD", when: "", defaults: ["ctrl+Q"] },
         { id: "view.fullscreen", group: "view", labelMessage: "SC_FULLSCREEN", when: "visible", defaults: ["F"] },
         { id: "save.save", group: "save", labelMessage: "SC_ACTION_SAVE_SAVE", when: "popup", defaults: ["ctrl+S"] },
+        // IMAGUS-MD: save the whole active album without opening Gallery Mode
+        { id: "save.saveAlbum", group: "save", labelMessage: "SC_ACTION_SAVE_SAVE_ALBUM", when: "popup && album", defaults: ["ctrl+shift+S"] },
         { id: "save.copyImage", group: "save", labelMessage: "SC_ACTION_SAVE_COPY_IMAGE", when: "visible", defaults: ["I"] },
         { id: "save.copyUrl", group: "save", labelMessage: "SC_ACTION_SAVE_COPY_URL", when: "visible", defaults: ["ctrl+C"] },
         { id: "view.zoomIn", group: "view", labelMessage: "SC_ACTION_VIEW_ZOOM_IN", when: "popup", defaults: ["+", "="] },

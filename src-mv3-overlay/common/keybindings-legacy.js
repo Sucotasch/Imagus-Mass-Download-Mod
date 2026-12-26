@@ -42,6 +42,8 @@ var LegacyKeys = (() => {
         frameNext: ".",
         pause: "Space",
         hz_history: "H",
+        // IMAGUS-MD: old mass-download key; mapped to Ctrl+<key> only
+        downloadAll: "Q",
     };
 
     const MOUSE_KEYS = new Set(["M1", "M3", "M4"]);
@@ -81,6 +83,8 @@ var LegacyKeys = (() => {
             "media.playPause": [key("pause"), "ctrl+Space"],
             "general.preload": [prefixed("shift+alt+", "hz_preload")],
             "general.toggleSite": [prefixed("shift+alt+", "hz_toggle")],
+            // IMAGUS-MD: one Ctrl+<key> binding, no shift variants
+            "mass.downloadAll": [prefixed("ctrl+", "downloadAll")],
             "save.save": ["ctrl+S", key("hz_save")],
             "save.copyImage": [key("copyImg")],
             "save.copyUrl": ["ctrl+C", key("hz_copy")],
@@ -167,6 +171,8 @@ var LegacyKeys = (() => {
         hz_save: { actionId: "save.save" },
         hz_copy: { actionId: "save.copyUrl" },
         hz_reset: { actionId: "popup.reset", skip: "Esc" },
+        // IMAGUS-MD: keep the old read-only cfg.keys.downloadAll view
+        downloadAll: { actionId: "mass.downloadAll", prefix: "ctrl+" },
     };
 
     // Builds a read-only, `keys`-shaped object from the current bindings, for sieve rules that

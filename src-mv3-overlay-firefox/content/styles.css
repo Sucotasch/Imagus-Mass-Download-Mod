@@ -427,7 +427,7 @@
     color: black;
     backdrop-filter: blur(6px);
 }
-#imagus-popup:not(.album) > #imagus-toolbar :is([data-action="gallery"], [data-action="goto"]) {
+#imagus-popup:not(.album) > #imagus-toolbar :is([data-action="gallery"], [data-action="goto"], [data-action="savealbum"]) {
     display: none;
 }
 #imagus-popup.fz > #imagus-toolbar {
@@ -510,6 +510,9 @@ div:hover > #imagus-toolbar:hover {
 }
 #imagus-toolbar .icon-download {
     --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12'/%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3Cpath d='M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2'/%3E%3C/svg%3E");
+}
+#imagus-toolbar .icon-download-album {
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='6' width='16' height='15' rx='2'/%3E%3Cpath d='M8 3h8'/%3E%3Cpath d='M12 10v6'/%3E%3Cpath d='m9 14 3 3 3-3'/%3E%3C/svg%3E");
 }
 #imagus-toolbar .icon-open {
     --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'/%3E%3Cpath d='M15 3h6v6'/%3E%3Cpath d='M10 14 21 3'/%3E%3C/svg%3E");

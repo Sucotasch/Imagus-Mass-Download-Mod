@@ -6,7 +6,7 @@ import vm from "node:vm";
 // The shared modules are classic scripts that define globals, so load them into a fresh context.
 function loadModules() {
     const context = vm.createContext({});
-    for (const file of ["../src/common/keybindings.js", "../src/common/keybindings-legacy.js"]) {
+    for (const file of ["../src-mv3-overlay/common/keybindings.js", "../src-mv3-overlay/common/keybindings-legacy.js"]) {
         vm.runInContext(fs.readFileSync(new URL(file, import.meta.url), "utf8"), context, { filename: file });
     }
     return { Keybindings: context.Keybindings, LegacyKeys: context.LegacyKeys };
@@ -17,7 +17,7 @@ const plain = value => JSON.parse(JSON.stringify(value));
 
 // The English messages, looked up the way chrome.i18n.getMessage() does, but failing loudly for a
 // missing message instead of returning "".
-const englishMessages = JSON.parse(fs.readFileSync(new URL("../src/_locales/en/messages.json", import.meta.url), "utf8"));
+const englishMessages = JSON.parse(fs.readFileSync(new URL("../src-mv3-overlay/_locales/en/messages.json", import.meta.url), "utf8"));
 const localize = (name, ...substitutions) => {
     if (!Object.hasOwn(englishMessages, name)) throw new Error(`missing message ${name}`);
     return englishMessages[name].message.replace(/\$(\d)/g, (placeholder, index) => substitutions[index - 1] ?? "");
@@ -112,7 +112,7 @@ test("every message the registry and the editor use exists in English", () => {
     }
     Keybindings.describeWhen(Object.keys(Keybindings.CONTEXTS).map(flag => "!" + flag).join(" || "), localize);
     // every message name the editor and the options page mention
-    const sources = ["../src/options/shortcuts.js", "../src/options/options.html"].map(file => fs.readFileSync(new URL(file, import.meta.url), "utf8")).join("\n");
+    const sources = ["../src-mv3-overlay/options/shortcuts.js", "../src-mv3-overlay/options/options.html"].map(file => fs.readFileSync(new URL(file, import.meta.url), "utf8")).join("\n");
     const mentioned = new Set(sources.match(/\bSC_[A-Z0-9_]+\b/g));
     const missing = [...mentioned].filter(name => !Object.hasOwn(englishMessages, name));
     assert.deepEqual(missing, []);
@@ -261,4 +261,31 @@ test("the legacy view mirrors the current bindings", () => {
     const customized = { ...LegacyKeys.DEFAULT_KEYS, openTab: "T", hz_save: "S", send: "", hz_preload: "K", hz_reset: "X", hz_fullZm2: "", fullscreen2: "V" };
     const customizedView = plain(LegacyKeys.view(Keybindings.createKeymap(LegacyKeys.toOverrides(customized))));
     assert.deepEqual(customizedView, { ...customized, hz_copy: "", hz_open: "" });
+});
+
+// IMAGUS-MD: overlay actions added on top of upstream 12.25
+test("overlay album-save and mass-download actions are registered with the right contexts", () => {
+    const saveAlbum = Keybindings.getAction("save.saveAlbum");
+    assert.equal(saveAlbum.group, "save");
+    assert.equal(saveAlbum.labelMessage, "SC_ACTION_SAVE_SAVE_ALBUM");
+    assert.equal(saveAlbum.when, "popup && album");
+    assert.deepEqual(plain(Keybindings.defaultBindings("save.saveAlbum")), [{ key: "ctrl+shift+S", when: "" }]);
+    const mass = Keybindings.getAction("mass.downloadAll");
+    assert.equal(mass.group, "general");
+    assert.equal(mass.labelMessage, "SC_ACTION_GENERAL_MASS_DOWNLOAD");
+    assert.equal(mass.when, "");
+    assert.deepEqual(plain(Keybindings.defaultBindings("mass.downloadAll")), [{ key: "ctrl+Q", when: "" }]);
+    const keymap = Keybindings.createKeymap({});
+    assert.equal(keymap.resolve("ctrl+shift+S", visibleImageAlbum).action.id, "save.saveAlbum");
+    assert.equal(keymap.resolve("ctrl+shift+S", visibleImage), null);
+    assert.equal(keymap.resolve("ctrl+Q", stateFlags).action.id, "mass.downloadAll");
+    assert.equal(keymap.resolve("shift+Q", visibleImageAlbum), null);
+    assert.equal(keymap.resolve("ctrl+shift+Q", visibleImageAlbum), null);
+});
+
+test("legacy keys.downloadAll migrates to Ctrl+key only", () => {
+    assert.deepEqual(plain(LegacyKeys.toOverrides({ ...LegacyKeys.DEFAULT_KEYS, downloadAll: "Q" })), {});
+    assert.deepEqual(plain(LegacyKeys.toOverrides({ ...LegacyKeys.DEFAULT_KEYS, downloadAll: "K" })), { "mass.downloadAll": ["ctrl+K"] });
+    assert.deepEqual(plain(LegacyKeys.toOverrides({ ...LegacyKeys.DEFAULT_KEYS, downloadAll: "" })), { "mass.downloadAll": [] });
+    assert.equal(plain(LegacyKeys.view(Keybindings.createKeymap(LegacyKeys.toOverrides({ ...LegacyKeys.DEFAULT_KEYS, downloadAll: "K" })))).downloadAll, "K");
 });

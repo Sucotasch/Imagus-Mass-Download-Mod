@@ -1,23 +1,24 @@
 import { readFileSync } from 'fs';
 
-// 2026-11-29: this file used to print defaults-ok=false and still exit 0, so it
-// could never fail. It now asserts, and it pins hz.toolbarButtons: the string is
-// the toolbar ORDER (content.js builds the bar from its characters), and the
-// 11.14 port added the I/T/# buttons while leaving the default on the old
-// "XSOCGIRP" — fresh installs and Settings→Reset silently lost T and #.
-const EXPECTED_TOOLBAR = 'XSOCTIG#RP';
+// 2026-12-26 (upstream 12.25 rebase): defaults moved from legacy `keys` to
+// `keybindings` (empty overrides = registry defaults) and the toolbar gained
+// the album-save D button between S and O.  hz.toolbarButtons is the toolbar
+// ORDER (content.js builds the bar from its characters), so it is pinned here.
+const EXPECTED_TOOLBAR = 'XSDOCFTIG#RP';
 let failed = false;
 
 for (const t of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
     const d = JSON.parse(readFileSync(`${t}/data/defaults.json`, 'utf8'));
     const ok = !!d.da
-        && d.keys.downloadAll === 'Q'
+        && !!d.keybindings && typeof d.keybindings === 'object' && !Array.isArray(d.keybindings)
+        && !('keys' in d)
         && d.hz.saveDir === ''
         && d.hz.scaleUp === false
-        && d.keys.toggleScaleUp === '`'
         && d.hz.customCss.length < 400
+        && d.hz.asyncRules === true
+        && d.hz.displayMessages === true
         && d.hz.toolbarButtons === EXPECTED_TOOLBAR;
-    console.log(`${t}: defaults-ok=${ok} (da=${!!d.da}, dl=${d.keys.downloadOrder ?? d.keys.downloadAll}, saveDir='${d.hz.saveDir}', scaleUp=${d.hz.scaleUp}, toggle='${d.keys.toggleScaleUp}', cssLen=${d.hz.customCss.length}, toolbar='${d.hz.toolbarButtons}')`);
+    console.log(`${t}: defaults-ok=${ok} (da=${!!d.da}, keybindings=${JSON.stringify(d.keybindings)}, saveDir='${d.hz.saveDir}', scaleUp=${d.hz.scaleUp}, cssLen=${d.hz.customCss.length}, toolbar='${d.hz.toolbarButtons}')`);
     if (!ok) failed = true;
 }
 

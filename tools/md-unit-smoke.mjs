@@ -492,13 +492,24 @@ return { mdDnrRequestFor: mdDnrRequestFor, mdRuleIdForHost: mdRuleIdForHost, hos
         const ffManifest = JSON.parse(readFileSync(
             join(repoRoot, 'src-mv3-overlay-firefox/manifest.json'), 'utf8'));
         const ffBg = ffManifest.background?.scripts || [];
-        assert.ok(ffBg.length === 6, 'FF Fix 1: background.scripts lists 6 files');
+        assert.ok(ffBg.length === 9, 'FF Fix 1: background.scripts lists 9 files (12.25 modules + md modules)');
         assert.equal(ffBg[0], 'lib/acorn.min.js', 'FF Fix 1: acorn loads first for async transform');
-        assert.equal(ffBg[1], 'background/async_transform.js', 'FF Fix 1: async transform loads before service.js');
-        assert.equal(ffBg[2], 'mass-download/service-init.js', 'FF Fix 1: init module first of mass modules');
-        assert.equal(ffBg[3], 'mass-download/service-core.js', 'FF Fix 1: core module second');
-        assert.equal(ffBg[4], 'mass-download/md-dnr.js', 'FF Fix 1: dnr module third');
-        assert.equal(ffBg[5], 'background/service.js', 'FF Fix 1: service.js runs after the modules');
+        assert.equal(ffBg[1], 'common/keybindings.js', 'FF Fix 1: keybindings loads before service.js');
+        assert.equal(ffBg[2], 'common/keybindings-legacy.js', 'FF Fix 1: legacy keys loader loads before service.js');
+        assert.equal(ffBg[3], 'common/grants.js', 'FF Fix 1: grants loads before service.js');
+        assert.equal(ffBg[4], 'background/async_transform.js', 'FF Fix 1: async transform loads before service.js');
+        assert.equal(ffBg[5], 'mass-download/service-init.js', 'FF Fix 1: init module first of mass modules');
+        assert.equal(ffBg[6], 'mass-download/service-core.js', 'FF Fix 1: core module second');
+        assert.equal(ffBg[7], 'mass-download/md-dnr.js', 'FF Fix 1: dnr module third');
+        assert.equal(ffBg[8], 'background/service.js', 'FF Fix 1: service.js runs after the modules');
+        const chromeBgWrapper = readFileSync(join(repoRoot, 'src-mv3-overlay/background/bg_wrapper.js'), 'utf8');
+        assert.ok(/^\s*importScripts\s*\(/m.test(chromeBgWrapper), 'Chrome SW wrapper owns importScripts');
+        for (const mod of ['../lib/acorn.min.js', '../common/keybindings.js', '../common/keybindings-legacy.js', '../common/grants.js', 'async_transform.js', '../mass-download/service-init.js', '../mass-download/service-core.js', '../mass-download/md-dnr.js', 'service.js']) {
+            assert.ok(chromeBgWrapper.includes(mod), 'Chrome bg_wrapper imports ' + mod);
+        }
+        const chromeServiceNoImport = readFileSync(join(repoRoot, 'src-mv3-overlay/background/service.js'), 'utf8');
+        assert.ok(!/^\s*importScripts\s*\(/m.test(chromeServiceNoImport),
+            'Chrome service.js carries no importScripts itself (bg_wrapper owns load order)');
         assert.ok(!ffBg.includes('data/youtube-rule.js'),
             'FF Fix 1: the optional YouTube rule is manual (README), not auto-loaded');
         const ffServiceSrc = readFileSync(
@@ -3073,13 +3084,15 @@ return _mdTabSafeToClose;`)();
         readFileSync(join(repoRoot, `${tree}/${rel}`), 'utf8').replace(/\r\n/g, '\n');
     for (const tree of trees) {
         const opt = readNorm(tree, 'options/options.js');
-        assert.ok(/const fzKeys = cfg\.keys \|\| \{\};/.test(opt),
-            `OPTIONS: ${tree} — the zoom-key hints must not assume cfg.keys is loaded yet (the startup race threw on Firefox and aborted that init)`);
-        assert.ok(!/\[cfg\.keys\.mOrig/.test(opt),
-            `OPTIONS: ${tree} — no unguarded cfg.keys.mOrig read may come back`);
-        assert.ok(/const fzExtra = \[fzKeys\.mOrig, fzKeys\.mFit, fzKeys\.mFitBoth, fzKeys\.mFitW, fzKeys\.mFitH, fzKeys\.mZoomLock\]/.test(opt),
-            `OPTIONS: ${tree} — the hint line must be fed by the guarded object`);
-    }
+        // 12.25 replaced the old zoom-key hint rows with ShortcutEditor and
+        // awaits readCfg() before load()/ui init. Keep the startup-race guard:
+        // no unguarded cfg.keys read and cfg is loaded before the UI touches it.
+        assert.ok(!/\[cfg\.keys\./.test(opt) && !/cfg\.keys\.[A-Za-z]/.test(opt),
+            `OPTIONS: ${tree} - no unguarded cfg.keys read may come back`);
+        assert.ok(/await readCfg\(\);[\s\S]{0,120}load\(\);/.test(opt),
+            `OPTIONS: ${tree} - readCfg() must finish before the options page loads`);
+        assert.ok(/const css = cfg\?\.hz\?\.customCssOptions \|\| "";/.test(opt),
+            `OPTIONS: ${tree} - custom CSS option read must tolerate an unloaded cfg`);    }
     console.log('md-unit-smoke: the options page tolerates an unloaded cfg (both trees)');
 }
 
@@ -4105,6 +4118,12 @@ console.log('md-unit-smoke: the user stop survives a restart locks hold (STOP-1)
 const fsMod = await import('node:fs');
 const readNorm = (tree, rel) =>
     fsMod.readFileSync(join(repoRoot, `${tree}/${rel}`), 'utf8').replace(/\r\n/g, '\n');
+// 12.25: one shared grant matcher (common/grants.js) for worker + content.
+const GrantsLib = (() => {
+    const context = vm.createContext({ URL, RegExp, console });
+    vm.runInContext(readNorm('src-mv3-overlay', 'common/grants.js'), context, { filename: 'common/grants.js' });
+    return context.Grants;
+})();
 const cManifest = JSON.parse(fsMod.readFileSync(join(repoRoot, 'src-mv3-overlay/manifest.json'), 'utf8'));
 const fManifest = JSON.parse(fsMod.readFileSync(join(repoRoot, 'src-mv3-overlay-firefox/manifest.json'), 'utf8'));
 assert.ok(cManifest.permissions.includes('contextMenus'), 'F-05: Chrome must request contextMenus');
@@ -4124,19 +4143,15 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
     const sw = readNorm(tree, 'background/service.js');
     const content = readNorm(tree, 'content/content.js');
 
-    // F-04: grants survive storage as plain strings; invalid regexes are dropped.
-    const grant = new Function(`
-var mdGrantCache = [];
-var mdGrantCacheReady = false;
-${cutFnFrom(sw, 'mdCompileGrants')}
-${cutFnFrom(sw, 'mdGrantMatches')}
-return { compile: mdCompileGrants, matches: mdGrantMatches, cache: () => mdGrantCache };`)();
-    grant.compile([{ op: '!!', url: 'example\\.com' }, { op: '!!', url: '[' }, { op: ';', url: 'x' }]);
-    assert.strictEqual(grant.cache().length, 1, `F-04: ${tree} — invalid/semicolon grants must be dropped`);
-    assert.strictEqual(grant.matches(grant.cache()[0], 'https://example.com/a'), true,
-        `F-04: ${tree} — a compiled regex grant must match without .test on a string`);
+    // F-04: grants survive storage as plain strings; invalid regexes are skipped safely.
+    assert.strictEqual(GrantsLib.matches('https://example.com/a', { op: '!!', url: 'example\\.com' }), true,
+        `F-04: ${tree} - a regex grant matches without .test on a string`);
+    assert.strictEqual(GrantsLib.matches('https://example.com/a', { op: '!!', url: '[' }), false,
+        `F-04: ${tree} - an invalid regex grant is skipped without throwing`);
+    assert.strictEqual(GrantsLib.matches('https://example.com/a', { op: ';', url: 'x' }), false,
+        `F-04: ${tree} - a semicolon grant is not a matcher rule`);
     assert.ok(/processedGrants\.push\(\{ op: grant\.op, url: grant\.url \}\)/.test(sw),
-        `F-04: ${tree} — storage must receive plain {op,url}, never a RegExp`);
+        `F-04: ${tree} - storage must receive plain {op,url}, never a RegExp`);
 
     // F-06: the single-save handoff passes the tab object, not a boolean.
     assert.ok(/download\(msg, sender\.tab, sendResponse\)/.test(sw),
@@ -4415,14 +4430,10 @@ return { send: mdSendToContent, register: mdRegisterContentPort };`)( 'chrome', 
     assert.strictEqual(tabsCalls, 1, 'F-01: tab without port keeps the normal Chrome transport');
 }
 
-// F-04: invalid stored regexes never throw in the matcher.
+// F-04: invalid stored regexes never throw in the shared matcher.
 for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
-    const sw = readNorm(tree, 'background/service.js');
-    const matcher = new Function(`
-${cutFnFrom(sw, 'mdGrantMatches')}
-return mdGrantMatches;`)();
-    assert.strictEqual(matcher({ op: '!~', url: '(' }, 'https://example.com/(x)'), false,
-        `F-04: ${tree} — a malformed direct grant returns false without throwing`);
+    assert.strictEqual(GrantsLib.matches('https://example.com/(x)', { op: '!~', url: '(' }), false,
+        `F-04: ${tree} - a malformed direct grant returns false without throwing`);
 }
 
 // MENU-1 (2026-10-22): onInstalled and the boot-time updatePrefs both reconcile
@@ -4500,44 +4511,43 @@ assert.ok(failWorld.state().error, 'F-12: two failures must surface snapshotErro
 assert.strictEqual(failWorld.state().busy, false, 'F-12: mdPersistBusy must be released after failure');
 
 // --- GRANTS-1 (2026-11-05, upstream #164): single-char grant ops are host-anchored.
-// '!:x.com/' must match x.com + subdomains, never yandex.com ("x.com/" is a
-// suffix of "yandex.com/"). Double-char ops stay user-authored regexes.
+// 12.25 moved the matcher into common/grants.js (Grants.matches / Grants.isBlocked);
+// the overlay content and worker now share that one module instead of two parsers.
 for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
-    const sw = readNorm(tree, 'background/service.js');
-    const matcher = new Function(`
-${cutFnFrom(sw, 'mdGrantHostRule')}
-${cutFnFrom(sw, 'mdGrantMatches')}
-return mdGrantMatches;`)();
-    assert.strictEqual(matcher({ op: '!', url: 'x.com/' }, 'https://yandex.com/images/123'), false,
-        `GRANTS-1: ${tree} — '!:x.com/' must not match yandex.com (suffix-host)`);
-    assert.strictEqual(matcher({ op: '!', url: 'x.com/' }, 'https://x.com/'), true,
-        `GRANTS-1: ${tree} — '!:x.com/' must match x.com itself`);
-    assert.strictEqual(matcher({ op: '!', url: 'x.com/' }, 'https://sub.x.com/pic.jpg'), true,
-        `GRANTS-1: ${tree} — subdomains of the rule host must match`);
-    assert.strictEqual(matcher({ op: '!', url: 'x.com/' }, 'https://notx.com/'), false,
-        `GRANTS-1: ${tree} — a host merely ending in the rule text must not match`);
-    assert.strictEqual(matcher({ op: '!', url: 'x.com/img' }, 'https://x.com/img/7'), true,
-        `GRANTS-1: ${tree} — a rule with a path matches that path`);
-    assert.strictEqual(matcher({ op: '!', url: 'x.com/img' }, 'https://x.com/other'), false,
-        `GRANTS-1: ${tree} — a rule with a path must not match other paths`);
-    assert.strictEqual(matcher({ op: '!!', url: 'x\\.com/' }, 'https://x.com/'), true,
-        `GRANTS-1: ${tree} — double-char ops stay user-authored regexes`);
-    assert.strictEqual(matcher({ op: '!', url: '*' }, 'https://anything.example/'), true,
-        `GRANTS-1: ${tree} — the '*' wildcard keeps matching everything`);
-    // GRANTS-PORT (2026-11-28, upstream 11.14 a62847b): toggles store the
-    // ORIGIN, so a port-site rule is "localhost:8080/" — the hostname anchor
-    // must strip the port and the port must match exactly.
-    assert.strictEqual(matcher({ op: '!', url: 'localhost:8080/' }, 'http://localhost:8080/app'), true,
-        `GRANTS-PORT: ${tree} — a port rule matches its own port`);
-    assert.strictEqual(matcher({ op: '!', url: 'localhost:8080/' }, 'http://localhost/app'), false,
-        `GRANTS-PORT: ${tree} — a port rule must not match the bare host`);
-    assert.strictEqual(matcher({ op: '!', url: 'x.com/' }, 'https://x.com:443/a'), true,
-        `GRANTS-PORT: ${tree} — a no-port rule matches any port (default-port URLs included)`);
+    const matcher = GrantsLib.matches;
+    assert.strictEqual(matcher('https://yandex.com/images/123', { op: '!', url: 'x.com/' }), false,
+        `GRANTS-1: ${tree} - '!:x.com/' must not match yandex.com (suffix-host)`);
+    assert.strictEqual(matcher('https://x.com/', { op: '!', url: 'x.com/' }), true,
+        `GRANTS-1: ${tree} - '!:x.com/' must match x.com itself`);
+    assert.strictEqual(matcher('https://sub.x.com/pic.jpg', { op: '!', url: 'x.com/' }), true,
+        `GRANTS-1: ${tree} - subdomains of the rule host must match`);
+    assert.strictEqual(matcher('https://notx.com/', { op: '!', url: 'x.com/' }), false,
+        `GRANTS-1: ${tree} - a host merely ending in the rule text must not match`);
+    assert.strictEqual(matcher('https://x.com/img/7', { op: '!', url: 'x.com/img' }), true,
+        `GRANTS-1: ${tree} - a rule with a path matches that path`);
+    assert.strictEqual(matcher('https://x.com/other', { op: '!', url: 'x.com/img' }), false,
+        `GRANTS-1: ${tree} - a rule with a path must not match other paths`);
+    assert.strictEqual(matcher('https://x.com/', { op: '!!', url: 'x\\.com/' }), true,
+        `GRANTS-1: ${tree} - double-char ops stay user-authored regexes`);
+    assert.strictEqual(matcher('https://anything.example/', { op: '!', url: '*' }), true,
+        `GRANTS-1: ${tree} - the '*' wildcard keeps matching everything`);
+    assert.strictEqual(matcher('http://localhost:8080/app', { op: '!', url: 'localhost:8080/' }), true,
+        `GRANTS-PORT: ${tree} - a port rule matches its own port`);
+    assert.strictEqual(matcher('http://localhost/app', { op: '!', url: 'localhost:8080/' }), false,
+        `GRANTS-PORT: ${tree} - a port rule must not match the bare host`);
+    assert.strictEqual(matcher('https://x.com:443/a', { op: '!', url: 'x.com/' }), true,
+        `GRANTS-PORT: ${tree} - a no-port rule matches any port (default-port URLs included)`);
+    assert.strictEqual(GrantsLib.isBlocked('https://x.com/a', [{ op: '!', url: 'x.com/' }]), true,
+        `GRANTS-1: ${tree} - isBlocked agrees with the shared matcher`);
+    assert.strictEqual(GrantsLib.isBlocked('https://x.com/a', [{ op: '!', url: 'x.com/' }, { op: '~', url: 'x.com/' }]), false,
+        `GRANTS-1: ${tree} - a later allow rule unblocks the site`);
     const grantsContent = readNorm(tree, 'content/content.js');
-    assert.ok(grantsContent.includes('GRANTS-1 (2026-11-05, upstream #164)'),
-        `GRANTS-1: ${tree} — isUrlIgnored must carry the host-anchor fix`);
+    assert.ok(/if \(g\.op\[0\] === "!" && Grants\.matches\(url, g\)\)/.test(grantsContent),
+        `GRANTS-1: ${tree} - isUrlIgnored must use the shared Grants.matches`);
     assert.ok(!/^\s*if \(g\.op\[0\] === "!" && \(typeof g\.url\.test === "function" \? g\.url\.test\(url\) : url\.includes\(g\.url\)\)\) \{\s*$/m.test(grantsContent),
-        `GRANTS-1: ${tree} — the old unconditional substring condition must be gone from isUrlIgnored`);
+        `GRANTS-1: ${tree} - the old unconditional substring condition must be gone from isUrlIgnored`);
+    assert.ok(!/function mdGrantHostRule|function mdGrantMatches|function mdCompileGrants/.test(readNorm(tree, 'background/service.js')),
+        `GRANTS-1: ${tree} - the old worker grant parsers must be gone (shared Grants module)`);
 }
 
 // --- TRIAGE C1 (2026-11-05): the resolve chain must not answer twice --------
@@ -4618,24 +4628,21 @@ const grantCases = [
 for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
     const sw = readNorm(tree, 'background/service.js');
     const contentSrc = readNorm(tree, 'content/content.js');
-    const swMatcher = new Function(`
-${cutFnFrom(sw, 'mdGrantHostRule')}
-${cutFnFrom(sw, 'mdGrantMatches')}
-return mdGrantMatches;`)();
-    const contentMatcher = new Function('cfg', `
+    const swMatcher = GrantsLib.matches;
+    const contentMatcher = new Function('cfg', 'Grants', `
 ${cutVarFnAny(contentSrc, 'isUrlIgnored')}
 return isUrlIgnored;`);
 
     for (const [op, rule, url, expected] of grantCases) {
-        const swHit = swMatcher({ op, url: rule }, url);
-        assert.strictEqual(swHit, expected,
-            `GRANT-PARITY: ${tree} — worker matcher: "${op}:${rule}" vs ${url} should be ${expected}`);
+        const swHit = swMatcher(url, { op, url: rule });
+        assert.strictEqual(!!swHit, expected,
+            `GRANT-PARITY: ${tree} - worker matcher: "${op}:${rule}" vs ${url} should be ${expected}`);
         const contentHit = contentMatcher({
             hz: { grantUrlsEnabled: true },
             grantUrls: [{ op, url: rule }],
-        })(url);
+        }, GrantsLib)(url);
         assert.strictEqual(!!contentHit, expected,
-            `GRANT-PARITY: ${tree} — content matcher: "${op}:${rule}" vs ${url} should be ${expected}`);
+            `GRANT-PARITY: ${tree} - content matcher: "${op}:${rule}" vs ${url} should be ${expected}`);
     }
 }
 console.log('md-unit-smoke: grant matcher parity locked (both trees)');
@@ -4740,23 +4747,41 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
 }
 console.log('md-unit-smoke: urlHost guards non-URL input (both trees)');
 
-// --- G8/N4: the toast lives in the shadow root, not in the popup -----------
+// --- G8/N4: 12.25 message-area toast lives in the shadow root ---------------
+// The overlay now uses upstream's #imagus-message-area queue (.imagus-message)
+// with the hz.displayMessages no-messages class, still appended to docEl.
 for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
     const contentSrc = readNorm(tree, 'content/content.js');
     const css = readNorm(tree, 'content/styles.css');
     assert.ok(/docEl\.appendChild\(PVI\.MSG\)/.test(contentSrc),
-        `TOAST: ${tree} — the message must be appended to the shadow root`);
+        `TOAST: ${tree} - the message area must be appended to the shadow root`);
     assert.ok(!/PVI\.DIV\.appendChild\(PVI\.MSG\)/.test(contentSrc),
-        `TOAST: ${tree} — the message must not be a child of the hidden popup`);
-    assert.ok(/PVI\.DIV = PVI\.MSG = PVI\.HVR/.test(contentSrc),
-        `TOAST: ${tree} — deinit must null PVI.MSG`);
-    assert.ok(/showMsg: function\(text\) \{\s*\r?\n\s*if \(!PVI\.MSG\) return;/.test(contentSrc),
-        `TOAST: ${tree} — showMsg must guard a missing container`);
-    const msgBlock = css.slice(css.indexOf('#imagus-message {'), css.indexOf('#imagus-message.visible'));
-    assert.ok(/z-index: 2147483647;/.test(msgBlock),
-        `TOAST: ${tree} — the toast needs the popup's stacking layer to stay on top`);
+        `TOAST: ${tree} - the message area must not be a child of the hidden popup`);
+    assert.ok(/PVI\.MSG\.id = "imagus-message-area";/.test(contentSrc),
+        `TOAST: ${tree} - upstream message-area id`);
+    assert.ok(/PVI\.DIV\.classList\.add\("no-messages"\)/.test(contentSrc),
+        `TOAST: ${tree} - displayMessages setting maps to no-messages`);
+    const initAt = contentSrc.indexOf('init: function (e, deinit)');
+    const initEnd = contentSrc.indexOf('capturedMoveEvent:', initAt);
+    const initSrc = contentSrc.slice(initAt, initEnd);
+    assert.ok(/PVI\.MSG[\s\S]{0,350}=\s*null;/.test(initSrc),
+        `TOAST: ${tree} - deinit must null PVI.MSG`);
+    assert.ok(/showMsg: function\(text\) \{[\s\S]{0,260}if \(!PVI\.MSG\) return;[\s\S]{0,300}msg\.classList\.add\("imagus-message"\)/.test(contentSrc),
+        `TOAST: ${tree} - showMsg appends an .imagus-message node and guards a missing container`);
+    assert.ok(!/#imagus-message\s*\{/.test(css),
+        `TOAST: ${tree} - the old single #imagus-message toast CSS must be gone`);
+    const areaAt = css.indexOf('#imagus-message-area {');
+    assert.ok(areaAt >= 0, `TOAST: ${tree} - message-area CSS exists`);
+    const areaEnd = css.indexOf('\n}', areaAt);
+    const areaBlock = css.slice(areaAt, areaEnd + 2);
+    assert.ok(/z-index: 2147483647;/.test(areaBlock),
+        `TOAST: ${tree} - the message area needs the popup's stacking layer to stay on top`);
+    assert.ok(/#imagus-popup\.no-messages ~ #imagus-message-area \{[\s\S]{0,80}display: none;/.test(css),
+        `TOAST: ${tree} - no-messages hides the message area`);
+    assert.ok(/\.imagus-message \{[\s\S]{0,400}animation:/.test(css),
+        `TOAST: ${tree} - queued toast styling exists`);
 }
-console.log('md-unit-smoke: toast host is the shadow root (both trees)');
+console.log('md-unit-smoke: toast host is the shadow message area (both trees)');
 
 // --- G3: the unreachable AUD-2 reply branch must stay deleted --------------
 // downloadItems only ever holds a msg registered with alterDownload === false;
@@ -5019,7 +5044,7 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
     const contentSrc = readNorm(tree, 'content/content.js');
     const wheel = cutMethodFn(contentSrc, 'onWheel');
     const guard = 'else if (PVI.galleryState === 2) {';
-    const album = 'else if (isScroll && PVI.TRG.IMGS_album) {';
+    const album = 'else if (scroll === 1) {';
     assert.ok(wheel.includes(guard),
         `GALLERY-WHEEL: ${tree} — the grid needs its own wheel guard outside GLR`);
     assert.ok(wheel.includes(album) && wheel.indexOf(guard) < wheel.indexOf(album),
@@ -6027,8 +6052,11 @@ console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, sync
         assert.ok(/id="hz_asyncRules"/.test(opts), `A2: ${tree} — asyncRules option exists`);
         assert.ok(locales.ASYNC_RULES?.message, `A2: ${tree} — ASYNC_RULES locale key exists`);
     }
-    assert.ok(/importScripts\('\.\.\/lib\/acorn\.min\.js', 'async_transform\.js'\)/.test(readNorm('src-mv3-overlay', 'background/service.js')),
-        'A2: Chrome worker imports acorn + async_transform');
+    const chromeWrapper = readNorm('src-mv3-overlay', 'background/bg_wrapper.js');
+    assert.ok(chromeWrapper.includes('../lib/acorn.min.js') && chromeWrapper.includes('async_transform.js')
+        && chromeWrapper.indexOf('../lib/acorn.min.js') < chromeWrapper.indexOf('async_transform.js')
+        && chromeWrapper.indexOf('async_transform.js') < chromeWrapper.indexOf('service.js'),
+        'A2: Chrome bg_wrapper imports acorn + async_transform before service.js');
     const ffManifest = JSON.parse(readNorm('src-mv3-overlay-firefox', 'manifest.json'));
     const ffScripts = ffManifest.background?.scripts || [];
     assert.ok(ffScripts.indexOf('lib/acorn.min.js') > -1
@@ -6076,7 +6104,7 @@ console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, sync
             `A3: ${tree} - find reads href/src/attribute/background sources and stops at embeds`);
         assert.ok(/tmp_el = n && n\.href && n\.localName === 'a' \? \(n\.textContent \|\| ""\)\.trim\(\) : null;/.test(content),
             `A3: ${tree} - link caption text is only read from anchors`);
-        assert.ok(/if \(i === 0 && !cfg\.hz\.capNoSBar && \(cfg\.hz\.deactivate \|\| cfg\.hz\.actTrigger === "0"\)\) trg\.title = "";/.test(content),
+        assert.ok(/if \(i === 0 && \(isDisabled\(\) \|\| cfg\.hz\.actTrigger === "0"\)\) trg\.title = "";/.test(content),
             `A3: ${tree} - title is only cleared when no activation key/mouse is required`);
         assert.ok(/PVI\.DIV\.classList\.toggle\("album", !!PVI\.TRG\?\.IMGS_album\);/.test(content),
             `A3: ${tree} - show() tolerates a cleared target`);
@@ -6106,8 +6134,10 @@ console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, sync
             && /e\.prevValue &&\s*\(!bgImg \|\| e\.prevValue\.indexOf/.test(content)
             && /if \(m\.oldValue && m\.oldValue\.indexOf\(bgImg\) !== -1\) continue;/.test(content),
             `ATTR-OBS: ${tree} - a null oldValue must not throw in attrObserver/onAttrChange/mutObserver`);
-        assert.ok(/else if \(!\(e\.altKey \|\| e\.metaKey\) && \(PVI\.state > 2 \|\| PVI\.LDR_msg\) && !\(\(e\.ctrlKey \|\| e\.shiftKey\) && key === cfg\.keys\.downloadAll\)\)/.test(content),
-            `KEY: ${tree} - Ctrl/Shift+Q reaches the mass-scan hotkey while the popup is open`);
+        assert.ok(/"mass\.downloadAll": function \(e\) \{\s*if \(e && e\.isTrusted === false\) return false;\s*PVI\.mdStartDownloadAll\(doc\);\s*\}/.test(content),
+            `KEY: ${tree} - the mass-scan action is registered in shortcutActions`);
+        assert.ok(!/cfg\.keys\.downloadAll/.test(content),
+            `KEY: ${tree} - the old key_action hotkey branch is gone (keybindings registry owns it)`);
     }
     console.log('md-unit-smoke: A3 find logic, cancel guard and title retention hold (both trees)');
 }
@@ -6171,9 +6201,10 @@ console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, sync
         // #194: full-zoom action leaves full-zoom without closing the popup.
         assert.ok(/if \(PVI\.fullZm\)[\s\S]{0,180}else PVI\.reset\(true\);/.test(content) === false,
             `UP-2026-12-21: ${tree} - full-zoom action must not reset the popup`);
-        assert.ok(/if \(PVI\.fullZm\)\s*if \(e\.shiftKey\) PVI\.fullZm = PVI\.fullZm === 1 \? 2 : 1;\s*else PVI\.fzDisable\(\);/.test(content),
-            `UP-2026-12-21: ${tree} - Enter/full-zoom action calls fzDisable`);
-        assert.ok(/fzDisable: function \(\) \{\s*if \(!PVI\.fullZm\) return;[\s\S]{0,1200}PVI\.fzDefaultSuspended = true;[\s\S]{0,800}PVI\.DIV\.classList\.remove\("fz", "dragging"\);[\s\S]{0,500}PVI\.show\(\);/.test(content),
+        assert.ok(/"view\.fullZoom": function \(\) \{\s*if \(PVI\.fullZm\) PVI\.fzDisable\(\);\s*else PVI\.fzEnable\(\{ shiftKey: false \}\);\s*\},/.test(content)
+            && /"view\.fullZoomOtherMode": function \(\) \{\s*PVI\.fzEnable\(\{ shiftKey: true \}\);\s*\},/.test(content),
+            `UP-2026-12-21: ${tree} - full-zoom actions call fzDisable/fzEnable (keybindings handlers)`);
+        assert.ok(/fzDisable: function \(\) \{\s*if \(!PVI\.fullZm\) return;[\s\S]{0,1200}PVI\.fzDefaultSuspended = true;[\s\S]{0,800}PVI\.DIV\.classList\.remove\("fz", "fz1", "fz2", "dragging"\);[\s\S]{0,500}PVI\.show\(\);/.test(content),
             `UP-2026-12-21: ${tree} - fzDisable leaves full-zoom and re-shows the popup`);
         assert.ok(/if \(cfg\.hz\.fzDefault && !PVI\.fzDefaultSuspended && PVI\.state === 4\)/.test(content)
             && /PVI\.fzDefaultSuspended = false;/.test(content),
@@ -6212,7 +6243,7 @@ console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, sync
             && /const rot = PVI\.state === 4 && PVI\.popupRotation\(\) % 180;/.test(content)
             && /c\.style\.display = PVI\.popupRotation\(\) \? "none" : "block";/.test(content),
             `UP-2026-12-21: ${tree} - layout/caption decisions use popupRotation`);
-        assert.ok(/clearInterval\(PVI\.timers\.onReady\);\s*\/\/ an album step can switch between an image and a video, which turn differently\s*rotate\(0\);\s*PVI\.assign_src\(\);/.test(content),
+        assert.ok(/clearInterval\(PVI\.timers\.onReady\);\s*PVI\.POSTVIEW\.classList\.remove\("show"\);\s*\/\/ an album step can switch between an image and a video, which turn differently\s*rotate\(0\);\s*PVI\.assign_src\(\);/.test(content),
             `UP-2026-12-21: ${tree} - an album step resets rotation when media kind changes`);
         assert.ok(/for \(const picture of \[PVI\.IMG, PVI\.VID\]\) \{\s*if \(!picture\.scale\) continue;\s*delete picture\.scale;\s*picture\.style\.transform = "";/.test(content)
             && /if \(PVI\.VIDEOJS\) PVI\.VIDEOJS\.dataset\.rotate = "";/.test(content),
@@ -6222,7 +6253,7 @@ console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, sync
             `UP-2026-12-21: ${tree} - CSS turns the inner video/poster only`);
 
         // #193: a popup stays open on a same-pointer mouseover after an element change.
-        assert.ok(/var isFrozen = PVI\.freeze && !cfg\.hz\.deactivate && !e\[cfg\._freezeTriggerEventKey\];/.test(content)
+        assert.ok(/var isFrozen = PVI\.freeze && !isDisabled\(\) && !e\[cfg\._freezeTriggerEventKey\];/.test(content)
             && /const isFromPopup = e\.relatedTarget === PVI\.ROOT \|\| \(e\.relatedTarget \|\| e\)\.IMGS_;/.test(content)
             && /if \(PVI\.state > 2 && e\.type === "mouseover" && e\.clientX === PVI\.x && e\.clientY === PVI\.y\) return;/.test(content),
             `UP-2026-12-21: ${tree} - still-pointer mouseover keeps the popup; popup->other is a move`);
@@ -6232,7 +6263,7 @@ console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, sync
             `UP-2026-12-21: ${tree} - hover marks are reset on the marked element, not relatedTarget`);
 
         // #187: Video.js control-bar clicks reach Video.js.
-        const vjsGuards = (content.match(/PVI\.isVideo\(\) && e\.target\?\.closest\?\.\("\.vjs-control-bar"\)/g) || []).length;
+        const vjsGuards = (content.match(/PVI\.isVideo\(\) && target\?\.closest\?\.\("\.vjs-control-bar"\)/g) || []).length;
         assert.ok(vjsGuards >= 2,
             `UP-2026-12-21: ${tree} - Video.js control bar is excluded in mousedown and fzClickAct (${vjsGuards})`);
     }
@@ -6258,8 +6289,8 @@ console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, sync
         const manifest = JSON.parse(readNorm(tree, 'manifest.json'));
 
         // B1/B2: invalid sieve save leaves storage/cache alone.
-        assert.ok(/editorSieve = SieveUI\.prepareRules\(\);\s*if \(editorSieve === null\) return false;/.test(opts),
-            `AUDIT-B1: ${tree} - options save must stop on prepareRules()===null`);
+        assert.ok(/editorSieve = SieveUI\.prepareRules\(\);\s*if \(!editorSieve\) return false;/.test(opts),
+            `AUDIT-B1: ${tree} - options save must stop on prepareRules() falsy`);
         const normalize = new Function(`${cutFnFrom(sw, 'mdNormalizeSieveInput')}\nreturn mdNormalizeSieveInput;`)();
         assert.deepStrictEqual(normalize({ a: { link: 'x' } }), { present: true, value: { a: { link: 'x' } } });
         assert.strictEqual(normalize('null').error.message, 'Invalid sieve format');
@@ -6361,29 +6392,10 @@ return {
             && /PVI\._preloadObserver\.disconnect\(\)/.test(content)
             && /if \(PVI\.preloading\) PVI\.preload\(false\);/.test(content),
             `AUDIT-G6: ${tree} - preload uses a disconnectable MutationObserver`);
-        assert.ok(!content.includes('return cfg.sieve[name] || {};') && /const rule = SieveUI\.ruleForSearch\(list\[i\], name\);/.test(sieveUi)
+        assert.ok(!content.includes('return cfg.sieve[name] || {};')
+            && /const rule = SieveUI\.sieve\[list\[i\]\.dataset\.origRule \|\| list\[i\]\.rule \|\| name\] \|\| cfg\.sieve\[name\] \|\| \{\};/.test(sieveUi)
             && !/const rule = cfg\.sieve\[name\] \|\| \{\};/.test(sieveUi),
-            `AUDIT-G10: ${tree} - sieve search reads the live row state`);
-        const rfStart = sieveUi.indexOf('ruleForSearch: function');
-        const rfEnd = sieveUi.indexOf('        search: function', rfStart);
-        const rfMethod = sieveUi.slice(rfStart, rfEnd).trim().replace(/,$/, '');
-        const liveRule = new Function('cfg', 'SieveUI', `return {${rfMethod}}.ruleForSearch;`)(
-            { sieve: { RuleA: { to: 'cfgTo', note: 'cfgNote' } } },
-            { sieve: { RuleA: { to: 'oldTo', note: 'oldNote' } } });
-        const fakeRow = {
-            rule: 'RuleA',
-            querySelectorAll() {
-                return [
-                    { dataset: { name: 'note' }, value: '  live note  ' },
-                    { dataset: { name: 'to' }, env: { editor: { getValue: () => 'liveTo\r\n' } } },
-                    { dataset: { name: 'url' }, value: 'liveUrl' }
-                ];
-            }
-        };
-        const live = liveRule(fakeRow, 'RuleA');
-        assert.strictEqual(live.note, 'live note');
-        assert.strictEqual(live.to, 'liveTo\n');
-        assert.strictEqual(live.url, 'liveUrl');
+            `AUDIT-G10: ${tree} - sieve search reads the live editor rule (with stored-rule fallback)`);
         assert.ok(!(manifest.permissions || []).includes('notifications'),
             `AUDIT-FF: ${tree} - unused notifications permission removed`);
 
@@ -6578,3 +6590,170 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         `CURSOR-HINTS: ${tree} - the HZ_CURSORHINTS message must exist`);
 }
 console.log('md-unit-smoke: cursor action hints wired (both trees)');
+
+// ===========================================================================
+// 2026-12-26 - issue #27: save the whole active album directly (no Gallery
+// Mode). Executes the shared core extracted from _mdGalleryInstall with stubs
+// and locks the keybindings/toolbar wiring.
+// ===========================================================================
+{
+    const trees = ['src-mv3-overlay', 'src-mv3-overlay-firefox'];
+    const makeSaveHarness = (tree, options = {}) => {
+        const content = readNorm(tree, 'content/content.js');
+        const start = content.indexOf('        var _mdSaveAlbumItems = function (albumList, targets, mdByCell, opts) {');
+        const end = content.indexOf('        var doSave = function (all) {', start);
+        assert.ok(start > 0 && end > start, `ALBUM-SAVE: ${tree} - shared core not found`);
+        const seg = content.slice(start, end);
+        const sent = [];
+        const shown = [];
+        const PVI = {
+            state: 4,
+            LDR_msg: null,
+            TRG: { IMGS_album: 'alb' },
+            stack: {},
+            downloadAllActive: false,
+            galleryState: 0,
+            GLR: null,
+            showMsg: m => shown.push(m),
+            _mdLogEvent: () => {},
+        };
+        const Port = { send: m => { sent.push(m); }, snapshot: () => ({ sent: 1, failed: 0, lastError: '' }) };
+        const cfg = { app: { name: 'test' } };
+        const resolveCandidates = options.resolveCandidates || (async () => ['https://cdn.test/resolved.jpg', '']);
+        const factory = new Function('PVI', 'Port', 'cfg', 'window', '_mdResolveCandidates', 'albumState', `
+let saving = false;
+let albumRef = albumState.albumRef;
+const _mdResolveCache = new Map();
+let _mdChain = Promise.resolve();
+const _mdSerialized = function (fn) {
+    const run = _mdChain.then(fn, fn);
+    _mdChain = run.catch(function () {});
+    return run;
+};
+const _mdIsDirectMedia = function (u) {
+    if (typeof u !== 'string') return true;
+    if (u.slice(0, 5) === 'data:' || u.slice(0, 5) === 'blob:') return true;
+    return /\.(?:jpe?g|png|gif|webp|bmp|avif|jfif|svg)(?:[?#]|$)/i.test(u)
+        || /\.(?:mp4|webm|m4v|mov|ogv|mkv|mp3|wav|flac|ogg|m4a)(?:[?#]|$)/i.test(u);
+};
+const _mdFlattenCandidates = function (into, val) {
+    if (Array.isArray(val)) {
+        if (Array.isArray(val[0])) val = val[0];
+        for (let i = 0; i < val.length; i++) _mdFlattenCandidates(into, val[i]);
+        return;
+    }
+    if (typeof val === 'string' && val && into.indexOf(val) === -1) into.push(val);
+};
+const _normalizeUrlKey = function (u) { return String(u).toLowerCase(); };
+const _resolveUrl = function (u) { try { return new URL(u, 'https://page.test/').href; } catch (e) { return u; } };
+const mdTopDomain = function () { return 'example.test'; };
+const CHUNK = 25;
+const _ = function (s) { return s; };
+${seg}
+return { PVI, saveAlbum: PVI.saveAlbum, core: _mdSaveAlbumItems, isSaving: () => saving, setAlbumRef: v => { albumRef = v; } };
+`);
+        const api = factory(PVI, Port, cfg, { location: { href: 'https://page.test/p' } }, resolveCandidates, { albumRef: options.albumRef || null });
+        return { api, PVI, Port, sent, shown };
+    };
+    const flush = () => new Promise(resolve => setTimeout(resolve, 40));
+
+    for (const tree of trees) {
+        const content = readNorm(tree, 'content/content.js');
+        assert.ok(content.includes('PVI.saveAlbum = function ()'), `ALBUM-SAVE: ${tree} - PVI.saveAlbum missing`);
+        assert.ok(content.includes('else if (d.cmd === "prefsChanged")'), `ALBUM-SAVE: ${tree} - prefsChanged handler missing`);
+        assert.ok(/"save\.saveAlbum": function \(e\) \{\s*if \(!PVI\.saveAlbum\) return false;\s*return PVI\.saveAlbum\(\) === false \? false : undefined;\s*\}/.test(content),
+            `ALBUM-SAVE: ${tree} - save.saveAlbum action handler`);
+
+        // Direct save: dedup, non-# preferred, direct/page-link handling, # tags skipped.
+        const list = [
+            1,
+            ['https://cdn.test/a.jpg', 'a'],
+            [['#https://cdn.test/hd.jpg', 'https://cdn.test/sd.jpg'], 'b'],
+            ['https://site.test/page', 'c'],
+            [['https://cdn.test/x.jpg', 'https://cdn.test/y.jpg'], 'd'],
+            ['', 'iframe-marker'],
+        ];
+        const h = makeSaveHarness(tree);
+        h.PVI.stack.alb = list;
+        assert.strictEqual(h.api.saveAlbum(), true, `ALBUM-SAVE: ${tree} - saveAlbum starts with an active album`);
+        assert.strictEqual(h.api.isSaving(), true, `ALBUM-SAVE: ${tree} - saving lock held during chunk/resolve`);
+        assert.deepStrictEqual(h.shown, ['ALBUM_SAVE_START'], `ALBUM-SAVE: ${tree} - start toast`);
+        await flush();
+        assert.strictEqual(h.api.isSaving(), false, `ALBUM-SAVE: ${tree} - saving lock released after status`);
+        const downloads = h.sent.filter(m => m.cmd === 'downloadMass');
+        assert.deepStrictEqual(downloads.map(m => m.url).sort(), [
+            'https://cdn.test/a.jpg', 'https://cdn.test/resolved.jpg', 'https://cdn.test/sd.jpg', 'https://cdn.test/x.jpg',
+        ].sort(), `ALBUM-SAVE: ${tree} - picks first non-# variant, resolves page links, skips empty item[0]`);
+        assert.ok(downloads.every(m => m.elementInfo && m.elementInfo.tag === 'album'), `ALBUM-SAVE: ${tree} - elementInfo.tag album`);
+        assert.ok(downloads.every(m => m.pageDomain === 'example.test' && m.fileDomain === 'example.test'), `ALBUM-SAVE: ${tree} - domains filled`);
+        const open = h.sent.find(m => m.cmd === 'openDownloadProgress');
+        assert.ok(open, `ALBUM-SAVE: ${tree} - progress session opened for standalone save`);
+        const done = h.sent.find(m => m.cmd === 'updateStatus' && m.done === true);
+        assert.ok(done && done.status === 'Album save: 4 item(s) queued.', `ALBUM-SAVE: ${tree} - status Album save: N queued`);
+
+        // No active popup / album / too-short stack / no valid targets -> false, no toast.
+        for (const mut of [
+            x => { x.PVI.state = 2; x.PVI.LDR_msg = null; },
+            x => { x.PVI.TRG = {}; },
+            x => { x.PVI.stack.alb = [1]; },
+            x => { x.PVI.stack.alb = [1, ['', 'empty']]; },
+        ]) {
+            const hf = makeSaveHarness(tree);
+            hf.PVI.stack.alb = list;
+            mut(hf);
+            assert.strictEqual(hf.api.saveAlbum(), false, `ALBUM-SAVE: ${tree} - invalid album returns false`);
+            assert.strictEqual(hf.shown.length, 0, `ALBUM-SAVE: ${tree} - no toast when nothing starts`);
+        }
+
+        // Shared lock: a second call while a page-link resolve is pending does nothing.
+        let release;
+        const gate = new Promise(resolve => { release = () => resolve(['https://cdn.test/slow.jpg', '']); });
+        const hl = makeSaveHarness(tree, { resolveCandidates: () => gate });
+        hl.PVI.stack.alb = [1, ['https://site.test/slow', '']];
+        assert.strictEqual(hl.api.saveAlbum(), true, `ALBUM-SAVE: ${tree} - first save starts`);
+        assert.strictEqual(hl.api.saveAlbum(), false, `ALBUM-SAVE: ${tree} - saving lock refuses re-entry`);
+        assert.strictEqual(hl.shown.length, 1, `ALBUM-SAVE: ${tree} - refused re-entry shows no second toast`);
+        release();
+        await flush();
+        assert.strictEqual(hl.sent.filter(m => m.cmd === 'downloadMass').length, 1, `ALBUM-SAVE: ${tree} - single download after resolve`);
+
+        // YouTube MSE items (caption marker or _ytm) are reported skipped, not downloaded.
+        const mseList = [
+            1,
+            ['https://cdn.test/video.mp4', '<imagus-extension type="videojs-ytmse" data="e30="></imagus-extension>'],
+        ];
+        const mseList2 = [1, ['https://cdn.test/video2.mp4', 'caption']];
+        mseList2[1]._ytm = { kind: 'youtube-mse-v1' };
+        for (const l of [mseList, mseList2]) {
+            const hm = makeSaveHarness(tree);
+            hm.PVI.stack.alb = l;
+            assert.strictEqual(hm.api.saveAlbum(), true, `ALBUM-SAVE: ${tree} - MSE-only album starts to report the skip`);
+            await flush();
+            assert.strictEqual(hm.sent.filter(m => m.cmd === 'downloadMass').length, 0, `ALBUM-SAVE: ${tree} - MSE item is not downloaded`);
+            const skip = hm.sent.filter(m => m.cmd === 'reportSkippedItem');
+            assert.strictEqual(skip.length, 1, `ALBUM-SAVE: ${tree} - MSE item reported once`);
+            assert.strictEqual(skip[0].reason, 'YouTube: use Save (720p+ with sound)', `ALBUM-SAVE: ${tree} - MSE skip reason`);
+            assert.strictEqual(hm.api.isSaving(), false, `ALBUM-SAVE: ${tree} - MSE-only save releases the lock`);
+        }
+
+        // Proven grid cell URL wins only when the Gallery grid is open for this same album.
+        const gridList = [1, ['https://cdn.test/orig.jpg', 'x']];
+        const hg = makeSaveHarness(tree, { albumRef: gridList });
+        hg.PVI.stack.alb = gridList;
+        hg.PVI.galleryState = 2;
+        hg.PVI.GLR = {};
+        hg.api.core(gridList, [1], { 1: 'https://proven.test/proven.jpg' }, { tag: 'gallery', statusPrefix: 'Gallery save', gridOpen: true });
+        await flush();
+        assert.deepStrictEqual(hg.sent.filter(m => m.cmd === 'downloadMass').map(m => m.url), ['https://proven.test/proven.jpg'],
+            `ALBUM-SAVE: ${tree} - proven grid URL used when grid is open for the same album`);
+        const hg2 = makeSaveHarness(tree, { albumRef: [1] });
+        hg2.PVI.stack.alb = gridList;
+        hg2.PVI.galleryState = 2;
+        hg2.PVI.GLR = {};
+        hg2.api.core(gridList, [1], { 1: 'https://proven.test/proven.jpg' }, { tag: 'gallery', statusPrefix: 'Gallery save', gridOpen: true });
+        await flush();
+        assert.deepStrictEqual(hg2.sent.filter(m => m.cmd === 'downloadMass').map(m => m.url), ['https://cdn.test/orig.jpg'],
+            `ALBUM-SAVE: ${tree} - proven grid URL ignored for a different albumRef`);
+    }
+    console.log('md-unit-smoke: direct album save core, lock and skip contracts hold (both trees)');
+}

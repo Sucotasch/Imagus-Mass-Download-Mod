@@ -268,7 +268,7 @@ var color_change = function () {
 var setDefault = function (query) {
     if (!query) return;
     [].forEach.call(typeof query === "string" ? document.querySelectorAll(query) : [query], function (el) {
-        if (el.type === "checkbox") el.checked = el.defaultChecked;
+        if (el.type === "checkbox" || el.type === "radio") el.checked = el.defaultChecked;
         else if (/^SELECT/i.test(el.type))
             for (var i = el.length; i--; ) {
                 if (el[i].hasAttribute("selected")) {
@@ -323,6 +323,7 @@ var load = function () {
             fld_type = fld.getAttribute("type") || "text";
             if (fld.type !== fld_type) fld_type = fld.type;
             if (fld_type === "checkbox") fld.checked = fld.defChecked = !!prefs[pref[0]][pref[1]];
+            else if (fld_type === "radio") fld.checked = fld.defChecked = String(prefs[pref[0]][pref[1]]) === fld.value;
             else {
                 fld.value = fld.defValue = prefs[pref[0]][pref[1]];
                 if (fld_type === "range") {
@@ -417,6 +418,7 @@ var save = async function () {
         } else if (prefs[pref[0]]) {
             fldType = fld.getAttribute("type");
             if (fldType === "checkbox") prefs[pref[0]][pref[1]] = fld.checked;
+            else if (fldType === "radio") { if (fld.checked) prefs[pref[0]][pref[1]] = fld.value; }
             else if (fldType === "range" || fldType === "number" || fld.classList.contains("number")) {
                 prefs[pref[0]][pref[1]] = fld.min ? Math.max(fld.min, Math.min(fld.max, parseFloat(fld.value))) : parseFloat(fld.value);
                 if (typeof prefs[pref[0]][pref[1]] !== "number") prefs[pref[0]][pref[1]] = parseFloat(fld.defaultValue);
@@ -484,6 +486,20 @@ if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged)
     });
 }
 
+
+// Keep the album-mode radios in step with the popup's select: both write the
+// same da.albumMode pref, and the popup's save reaches chrome.storage.local.
+try {
+    chrome.storage.onChanged.addListener(function (changes, area) {
+        if (area !== "local" || !changes.da) return;
+        let next = changes.da.newValue;
+        try { if (typeof next === "string") next = JSON.parse(next); } catch (_) { return; }
+        if (!next || typeof next.albumMode !== "string") return;
+        document.querySelectorAll('input[name="da_albumMode"]').forEach(function (r) {
+            r.checked = r.value === next.albumMode;
+        });
+    });
+} catch (_) { /* the options page still loads the pref on open */ }
 
 var download = function (data, filename, exportAsText) {
     var a = document.createElement("a");
@@ -558,6 +574,11 @@ function onValueChange(e) {
         const baseline = t.defChecked !== undefined ? t.defChecked : false;
         if (baseline !== t.checked) input_changes[id] = true;
         else delete input_changes[id];
+    } else if (t.type === "radio") {
+        const group = [...document.querySelectorAll('input[type="radio"]')].filter(r => r.name === t.name);
+        const changed = group.some(r => r.checked !== (r.defChecked !== undefined ? r.defChecked : r.defaultChecked));
+        if (changed) input_changes[id] = true;
+        else delete input_changes[id];
     } else {
         const value = getFieldValue(t);
         const baseline = t.defValue !== undefined ? String(t.defValue) : "";
@@ -591,7 +612,7 @@ function updateSavedValues() {
     input_changes = {};
     const elements = document.querySelectorAll("input, textarea, select");
     for (const el of elements) {
-        if (el.matches('input[type="checkbox"]')) {
+        if (el.matches('input[type="checkbox"], input[type="radio"]')) {
             el.defChecked = !!el.checked;
         } else {
             el.defValue = getFieldValue(el);
@@ -915,6 +936,7 @@ window.addEventListener(
                     if (!window.confirm(_("RESET_CONFIRM"))) {
                         return;
                     }
+                    try { localStorage.removeItem("customCssOptions"); } catch (_) { }
                     await chrome.storage.local.clear();
                     await chrome.storage.local.set({ open_settings: true })
                     chrome.runtime.reload();

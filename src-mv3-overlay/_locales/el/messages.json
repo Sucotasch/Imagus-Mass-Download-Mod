@@ -546,7 +546,7 @@
 		"message": "Ποτέ μην κάνετε βρόχο"
 	},
 	"HZ_TOOLBAR_BTNS_TIP": {
-		"message": "Πιθανά κουμπιά:\n<b>X</b> - απόκρυψη γραμμής εργαλείων\n<b>S</b> - αποθήκευση (λήψη)\n<b>O</b> - άνοιγμα σε νέα καρτέλα/παράθυρο\n<b>C</b> - αντιγραφή URL (ή άλμπουμ)\n<b>T</b> - αντιγραφή κειμένου λεζάντας\n<b>I</b> - αντιγραφή εικόνας ή καρέ βίντεο\n<b>G</b> - λειτουργία συλλογής\n<b>#</b> - μετάβαση / αναζήτηση\n<b>R</b> - περιστροφή\n<b>F</b> - εναλλαγή πλήρους οθόνης\n<b>P</b> - άνοιγμα προτιμήσεων\n\nΠροεπιλογή: XSOCTIG#RP"
+		"message": "Πιθανά κουμπιά:\n<b>X</b> - απόκρυψη γραμμής εργαλείων\n<b>S</b> - αποθήκευση (λήψη)\n<b>D</b> - save whole album\n<b>O</b> - άνοιγμα σε νέα καρτέλα/παράθυρο\n<b>C</b> - αντιγραφή URL (ή άλμπουμ)\n<b>T</b> - αντιγραφή κειμένου λεζάντας\n<b>I</b> - αντιγραφή εικόνας ή καρέ βίντεο\n<b>G</b> - λειτουργία συλλογής\n<b>#</b> - μετάβαση / αναζήτηση\n<b>R</b> - περιστροφή\n<b>F</b> - εναλλαγή πλήρους οθόνης\n<b>P</b> - άνοιγμα προτιμήσεων\n\nΠροεπιλογή: XSDOCFTIG#RP"
 	},
 	"IGNORE_ELEMENT": {
 		"message": "Παράβλεψη στοιχείου..."
@@ -1357,5 +1357,17 @@
 	},
 	"DA_GENERIC_SCAN_CAP_HINT": {
 		"message": "How many linked pages the scan may open to look for a gallery. 0 = no limit. Only new fetches count; albums already found by a hover are reused."
+	},
+	"SC_ACTION_SAVE_SAVE_ALBUM": {
+		"message": "Save whole album"
+	},
+	"SC_ACTION_GENERAL_MASS_DOWNLOAD": {
+		"message": "Mass-download from the current page"
+	},
+	"SAVE_ALBUM": {
+		"message": "Save whole album"
+	},
+	"ALBUM_SAVE_START": {
+		"message": "Saving album…"
 	}
 }

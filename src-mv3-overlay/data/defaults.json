@@ -49,7 +49,7 @@
 		"fzOnPress": 1,
 		"lockedZoom": 1,
 		"toolbar": 1,
-		"toolbarButtons": "XSOCFTIG#RP",
+		"toolbarButtons": "XSDOCFTIG#RP",
 		"resizeModeType": "orig",
 		"follow": true,
 		"move": true,

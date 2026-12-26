@@ -546,7 +546,7 @@
 		"message": "Nikdy smyčka"
 	},
 	"HZ_TOOLBAR_BTNS_TIP": {
-		"message": "Možná tlačítka:\n<b>X</b> - skrýt panel nástrojů\n<b>S</b> - uložit (stáhnout)\n<b>O</b> - otevřít v novém panelu/okně\n<b>C</b> - zkopírovat URL (nebo album)\n<b>T</b> - zkopírovat text titulku\n<b>I</b> - kopírovat obrázek nebo snímek videa\n<b>G</b> - režim galerie\n<b>#</b> - přejít na / hledat\n<b>R</b> - otočit\n<b>F</b> - přepnout celou obrazovku\n<b>P</b> - otevřít nastavení\n\nVýchozí: XSOCTIG#RP"
+		"message": "Možná tlačítka:\n<b>X</b> - skrýt panel nástrojů\n<b>S</b> - uložit (stáhnout)\n<b>D</b> - save whole album\n<b>O</b> - otevřít v novém panelu/okně\n<b>C</b> - zkopírovat URL (nebo album)\n<b>T</b> - zkopírovat text titulku\n<b>I</b> - kopírovat obrázek nebo snímek videa\n<b>G</b> - režim galerie\n<b>#</b> - přejít na / hledat\n<b>R</b> - otočit\n<b>F</b> - přepnout celou obrazovku\n<b>P</b> - otevřít nastavení\n\nVýchozí: XSDOCFTIG#RP"
 	},
 	"IGNORE_ELEMENT": {
 		"message": "Ignorovat prvek..."
@@ -1276,5 +1276,17 @@
 	},
 	"DA_GENERIC_SCAN_CAP_HINT": {
 		"message": "How many linked pages the scan may open to look for a gallery. 0 = no limit. Only new fetches count; albums already found by a hover are reused."
+	},
+	"SC_ACTION_SAVE_SAVE_ALBUM": {
+		"message": "Save whole album"
+	},
+	"SC_ACTION_GENERAL_MASS_DOWNLOAD": {
+		"message": "Mass-download from the current page"
+	},
+	"SAVE_ALBUM": {
+		"message": "Save whole album"
+	},
+	"ALBUM_SAVE_START": {
+		"message": "Saving album…"
 	}
 }

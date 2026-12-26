@@ -546,7 +546,7 @@
 		"message": "永不循环"
 	},
 	"HZ_TOOLBAR_BTNS_TIP": {
-		"message": "可用按钮：\n<b>X</b> - 隐藏工具栏\n<b>S</b> - 保存（下载）\n<b>O</b> - 在新标签页/窗口中打开\n<b>C</b> - 复制链接（或相册）\n<b>T</b> - 复制标题文字\n<b>I</b> - 复制图像或视频帧\n<b>G</b> - 图库模式\n<b>#</b> - 转到/搜索\n<b>R</b> - 旋转\n<b>F</b> - 切换全屏\n<b>P</b> - 打开设置\n\n默认：XSOCTIG#RP"
+		"message": "可用按钮：\n<b>X</b> - 隐藏工具栏\n<b>S</b> - 保存（下载）\n<b>D</b> - save whole album\n<b>O</b> - 在新标签页/窗口中打开\n<b>C</b> - 复制链接（或相册）\n<b>T</b> - 复制标题文字\n<b>I</b> - 复制图像或视频帧\n<b>G</b> - 图库模式\n<b>#</b> - 转到/搜索\n<b>R</b> - 旋转\n<b>F</b> - 切换全屏\n<b>P</b> - 打开设置\n\n默认：XSDOCFTIG#RP"
 	},
 	"IGNORE_ELEMENT": {
 		"message": "忽略元素..."
@@ -1276,5 +1276,17 @@
 	},
 	"DA_GENERIC_SCAN_CAP_HINT": {
 		"message": "How many linked pages the scan may open to look for a gallery. 0 = no limit. Only new fetches count; albums already found by a hover are reused."
+	},
+	"SC_ACTION_SAVE_SAVE_ALBUM": {
+		"message": "Save whole album"
+	},
+	"SC_ACTION_GENERAL_MASS_DOWNLOAD": {
+		"message": "Mass-download from the current page"
+	},
+	"SAVE_ALBUM": {
+		"message": "Save whole album"
+	},
+	"ALBUM_SAVE_START": {
+		"message": "Saving album…"
 	}
 }

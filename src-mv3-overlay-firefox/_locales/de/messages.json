@@ -546,7 +546,7 @@
 		"message": "Niemals eine Schleife machen"
 	},
 	"HZ_TOOLBAR_BTNS_TIP": {
-		"message": "Mögliche Schaltflächen:\n<b>X</b> - Symbolleiste ausblenden\n<b>S</b> - Speichern (herunterladen)\n<b>O</b> - In neuem Tab/Fenster öffnen\n<b>C</b> - URL (oder Album) kopieren\n<b>T</b> - Beschriftungstext kopieren\n<b>I</b> - Bild oder Videobild kopieren\n<b>G</b> - Galerie-Modus\n<b>#</b> - Gehe zu / Suchen\n<b>R</b> - Drehen\n<b>F</b> - Vollbildmodus umschalten\n<b>P</b> - Einstellungen öffnen\n\nStandard: XSOCTIG#RP"
+		"message": "Mögliche Schaltflächen:\n<b>X</b> - Symbolleiste ausblenden\n<b>S</b> - Speichern (herunterladen)\n<b>D</b> - save whole album\n<b>O</b> - In neuem Tab/Fenster öffnen\n<b>C</b> - URL (oder Album) kopieren\n<b>T</b> - Beschriftungstext kopieren\n<b>I</b> - Bild oder Videobild kopieren\n<b>G</b> - Galerie-Modus\n<b>#</b> - Gehe zu / Suchen\n<b>R</b> - Drehen\n<b>F</b> - Vollbildmodus umschalten\n<b>P</b> - Einstellungen öffnen\n\nStandard: XSDOCFTIG#RP"
 	},
 	"IGNORE_ELEMENT": {
 		"message": "Element ignorieren..."
@@ -1276,5 +1276,17 @@
 	},
 	"DA_GENERIC_SCAN_CAP_HINT": {
 		"message": "How many linked pages the scan may open to look for a gallery. 0 = no limit. Only new fetches count; albums already found by a hover are reused."
+	},
+	"SC_ACTION_SAVE_SAVE_ALBUM": {
+		"message": "Save whole album"
+	},
+	"SC_ACTION_GENERAL_MASS_DOWNLOAD": {
+		"message": "Mass-download from the current page"
+	},
+	"SAVE_ALBUM": {
+		"message": "Save whole album"
+	},
+	"ALBUM_SAVE_START": {
+		"message": "Saving album…"
 	}
 }
