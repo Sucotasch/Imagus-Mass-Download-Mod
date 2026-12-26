@@ -2146,13 +2146,18 @@ function registerContentScripts() {
 }
 
 async function mdDoRegisterContentScripts() {
-    if (!chrome.userScripts) {
+    // 2026-12-26: on Chrome without developer mode / the per-extension grant the
+    // chrome.userScripts getter THROWS, so reading it outside try escaped as an
+    // unhandled rejection and skipped the visible notice below.
+    let us = null;
+    try { us = chrome.userScripts; } catch {}
+    if (!us) {
         mdWarnUserScriptsMissing("chrome.userScripts API not available - user scripts will not be registered");
         return;
     }
     try {
-        await chrome.userScripts.configureWorld({ csp: "script-src 'self' 'unsafe-eval'", messaging: true });
-        const have = await chrome.userScripts.getScripts();
+        await us.configureWorld({ csp: "script-src 'self' 'unsafe-eval'", messaging: true });
+        const have = await us.getScripts();
         const byId = new Map(have.map((s) => [s.id, s]));
         const missing = MD_USER_SCRIPTS.filter((s) => !byId.has(s.id));
         const changed = MD_USER_SCRIPTS.filter((s) => byId.has(s.id) && !mdSameUserScript(byId.get(s.id), s));
@@ -2163,9 +2168,9 @@ async function mdDoRegisterContentScripts() {
         // while a page loads. An unregister/register window can skip app.js and
         // then run content.js, which throws "Port is not defined" on the
         // page's first mousemove.
-        if (changed.length) await chrome.userScripts.update(changed);
-        if (missing.length) await chrome.userScripts.register(missing);
-        if (extra.length) await chrome.userScripts.unregister({ ids: extra });
+        if (changed.length) await us.update(changed);
+        if (missing.length) await us.register(missing);
+        if (extra.length) await us.unregister({ ids: extra });
         mdUsRetryAt = 0;
         try { chrome.action.setTitle({ title: MD_ACTION_TITLE }); } catch {}
     } catch(error) {

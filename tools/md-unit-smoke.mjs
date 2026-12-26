@@ -2969,8 +2969,8 @@ return _mdTabSafeToClose;`)();
     // --- (b) the userScripts notice: wiring, because the user is the assertion --
     for (const tree of trees) {
         const svc = readNorm(tree, 'background/service.js');
-        assert.ok(/if \(!chrome\.userScripts\) \{\s*\n\s*mdWarnUserScriptsMissing\(/.test(svc),
-            `US: ${tree} — a missing userScripts API must take the VISIBLE path, not a bare console.warn (that was the whole bug)`);
+        assert.ok(/try \{ us = chrome\.userScripts; \} catch \{\}/.test(svc) && /if \(!us\) \{\s*\n\s*mdWarnUserScriptsMissing\(/.test(svc),
+            `US: ${tree} — the userScripts getter may throw without dev mode; it must be read in try and still take the VISIBLE path`);
         const helper = cutFnSource(svc, 'mdWarnUserScriptsMissing');
         assert.ok(/cfg\.sessionGet\("mdUsOptionsOpened"\)/.test(helper)
             && /cfg\.sessionSet\(\{ mdUsOptionsOpened: true \}\)/.test(helper),
@@ -3007,7 +3007,7 @@ return _mdTabSafeToClose;`)();
         const defsSrc = svc.slice(defsStart, svc.indexOf('\n];', defsStart) + 3);
         assert.ok(/prefsReady = updatePrefs\(null\);\s*\nregisterContentScripts\(\);/.test(svc),
             `US: ${tree} — boot registration must not wait for prefs and must run every worker boot via ensure`);
-        const runReg = async (have, noApi) => {
+        const runReg = async (have, noApi, throwsOnAccess = false) => {
             const calls = { configure: 0, get: 0, update: [], register: [], unregister: [] };
             let warns = 0;
             const api = noApi ? undefined : {
@@ -3026,8 +3026,11 @@ return _mdTabSafeToClose;`)();
                 async ${cutFnSource(svc, 'mdDoRegisterContentScripts')}
                 return { run: mdDoRegisterContentScripts, defs: MD_USER_SCRIPTS, state: () => ({ mdUsRetryAt, optionsOpened }) };
             `);
+            const chromeObj = { action: { setTitle: () => {} }, runtime: { openOptionsPage: () => {} } };
+            if (throwsOnAccess) Object.defineProperty(chromeObj, 'userScripts', { get() { throw new Error('The userScripts API is only available for users in developer mode.'); } });
+            else chromeObj.userScripts = api;
             const ctx = fn(
-                { userScripts: api, action: { setTitle: () => {} }, runtime: { openOptionsPage: () => {} } },
+                chromeObj,
                 { name: 'test', version: '1' },
                 () => { warns++; },
             );
@@ -3064,6 +3067,9 @@ return _mdTabSafeToClose;`)();
         const missingApi = await runReg([], true);
         assert.strictEqual(missingApi.warns, 1, `US: ${tree} — missing API still goes through the visible warning`);
         assert.strictEqual(missingApi.calls.get, 0, `US: ${tree} — missing API must not call getScripts`);
+        const throwingApi = await runReg([], false, true);
+        assert.strictEqual(throwingApi.warns, 1, `US: ${tree} — a throwing userScripts getter must still reach the visible warning, not an unhandled rejection`);
+        assert.strictEqual(throwingApi.calls.get, 0, `US: ${tree} — a throwing getter must not call getScripts`);
         const suoi = readNorm(tree, 'options/SieveUI.js');
         assert.ok(/checkUpdate: async function \(\) \{\s*\n\s*try \{[\s\S]*?\} catch \(_\) \{/.test(suoi),
             `US: ${tree} ? the sieve update check must swallow fetch/offline failures without an unhandled rejection`);
