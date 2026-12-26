@@ -1,23 +1,94 @@
+:root {
+    color-scheme: light dark;
+    --surface: #ffffff;
+    --surface-muted: #f5f5f5;
+    --hover-surface: #f0f8ff;
+    --conflict-surface: #fff0f0;
+    --overlap-surface: #fff8e8;
+    --flash-surface: #fff3b0;
+    --text-primary: #000000;
+    --text-muted: #666666;
+    --text-faint: #999999;
+    --link: #1155ef;
+    --border: #dddddd;
+    --border-soft: #eeeeee;
+    --border-control: #cccccc;
+    --border-interactive: #888888;
+    --border-medium: #bbbbbb;
+    --shadow-glow: #dedede;
+    --shadow-half: #00000080;
+    --selection: #aaddff;
+    --tip-accent: #b97070;
+    --danger: #ff0000;
+    --danger-dark: #cc2000;
+    --success-text: #208020;
+    --shared-text: #8a5a00;
+    --overlap-border: #e0a030;
+    --flash-border: #d9a400;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --surface: #202124;
+        --surface-muted: #292a2d;
+        --hover-surface: #273444;
+        --conflict-surface: #3d2528;
+        --overlap-surface: #3b321f;
+        --flash-surface: #51491f;
+        --text-primary: #e8eaed;
+        --text-muted: #aeb4bb;
+        --text-faint: #9aa0a6;
+        --link: #8ab4f8;
+        --border: #45484d;
+        --border-soft: #383b40;
+        --border-control: #5f6368;
+        --border-interactive: #858b91;
+        --border-medium: #666a70;
+        --shadow-glow: #000000;
+        --shadow-half: #000000a6;
+        --selection: #385879;
+        --tip-accent: #c77f7f;
+        --danger: #f28b82;
+        --danger-dark: #ca5a4f;
+        --success-text: #81c995;
+        --shared-text: #e8b85a;
+        --overlap-border: #d9ab57;
+        --flash-border: #d9ab57;
+        --editor-gutter: #252629;
+        --editor-gutter-active: #303236;
+        --editor-selection: #264f78;
+        --editor-word-selection: #3b4b61;
+        --editor-comment: #7dbb78;
+        --editor-keyword: #c586c0;
+        --editor-string: #ce9178;
+        --editor-number: #b5cea8;
+        --editor-function: #dcdcaa;
+        --editor-variable: #9cdcfe;
+        --editor-type: #4ec9b0;
+    }
+}
+
 ::-moz-range-thumb {
     border-radius: 2px;
     height: 15px;
     width: 8px;
 }
 ::-moz-selection {
-    background: #adf;
+    background: var(--selection);
 }
 ::selection {
-    background: #adf;
+    background: var(--selection);
 }
 html {
-    background-color: #f3f3f5;
+    background-color: var(--surface-muted);
     cursor: default;
     min-height: 100%;
 }
 body {
-    background-color: #fff;
+    background-color: var(--surface);
     border-top: 0;
-    box-shadow: 0 0 4px #333;
+    box-shadow: 0 0 4px 1px var(--border-interactive);
+    color: var(--text-primary);
     display: flex;
     flex-direction: column;
     overflow-y: scroll !important;
@@ -44,12 +115,12 @@ section > h4:first-child {
     margin-top: 0;
 }
 a {
-    color: #1155ef;
+    color: var(--link);
     text-decoration: none;
     cursor: pointer;
 }
 a:hover {
-    color: #000;
+    color: var(--text-primary);
 }
 .bold {
     font-weight: 700 !important;
@@ -59,7 +130,7 @@ a:hover {
 }
 .cur_zmin {
     cursor: zoom-in;
-    text-decoration: underline 1px dotted black;
+    text-decoration: underline 1px dotted var(--text-primary);
 }
 .cf:after {
     clear: both;
@@ -71,8 +142,8 @@ a:hover {
     padding-top: 5px;
 }
 #importer {
-    background-image: linear-gradient(180deg, #fff, rgba(245, 245, 255));
-    box-shadow: 0 0 5px #666;
+    background-image: linear-gradient(180deg, var(--surface), var(--surface-muted));
+    box-shadow: 0 0 5px var(--text-muted);
     box-sizing: border-box;
     display: none;
     left: 0;
@@ -93,7 +164,7 @@ a:hover {
 }
 #importer > b:hover {
     cursor: pointer;
-    text-shadow: 0 0 10px #000;
+    text-shadow: 0 0 10px var(--text-primary);
 }
 #importer > h3 {
     display: inline-block;
@@ -116,27 +187,26 @@ a:hover {
     text-align: left;
     vertical-align: middle;
 }
-#importer > .op_buttons > :first-child,
-#importer > .op_buttons > :last-child {
+#importer > .op_buttons :first-child,
+#importer > .op_buttons :last-child {
     margin-left: auto;
 }
-
 #importer > textarea {
     height: 185px;
     margin: 10px 0 7px;
 }
 #importer input:checked + label + label {
-    color: red;
+    color: var(--danger);
 }
 .hint {
-    color: #999;
+    color: var(--text-faint);
 }
 hr {
-    border: 1px solid #eee;
+    border: 1px solid var(--border-soft);
     margin: 10px 0;
 }
 #sieve_sec hr {
-    border-color: #ddd;
+    border-color: var(--border);
     border-bottom: none;
 }
 #right_panel {
@@ -145,8 +215,8 @@ hr {
     top: 0;
 }
 #right_panel > aside {
-    background-color: hsla(0, 0%, 100%, 0.8);
-    box-shadow: 2px 2px 2px #aaa;
+    background-color: var(--surface);
+    box-shadow: 0 0 4px 1px var(--border-interactive);
     padding: 0 5px 12px 8px;
     position: fixed;
     text-align: center;
@@ -157,7 +227,9 @@ section {
     box-sizing: border-box;
 }
 #app_installed,
-#app_updated,
+#app_updated {
+    display: none;
+}
 .hidden {
     display: none !important;
 }
@@ -171,7 +243,7 @@ section {
     width: 128px;
 }
 .logo:hover {
-    box-shadow: 0 0 10px #bef;
+    box-shadow: 0 0 10px var(--selection);
 }
 body > form > section {
     display: flex;
@@ -179,13 +251,10 @@ body > form > section {
     position: relative;
     overflow: visible !important;
     width: max-content;
-    /* Every tab used to size itself to max-content, so the page and the
-       side panel jumped on each switch (700..832 px here). Filters is the
-       widest tab at 832; a shared floor keeps all tabs the same width while
-       still letting a longer locale grow a tab instead of clipping it. */
-    min-width: 832px;
+    min-width: 700px;
     padding: 12px 8px 16px 16px;
     background-color: inherit;
+    min-height: 300px;
 }
 section.scroll {
     overflow: auto;
@@ -193,36 +262,35 @@ section.scroll {
     scrollbar-gutter: stable;
 }
 nav {
-    text-align: center;
     padding: 6px 14px 12px;
     position: sticky;
-    height: auto;
-    min-height: 32px;
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+    height: 32px;
     top: 0;
     z-index: 10;
     background-color: inherit;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
+}
+nav > :first-child {
+    margin-left: auto;
 }
 nav > a {
     border-bottom: 3px solid transparent;
-    color: #1155ef;
+    color: var(--link);
     display: inline-block;
     padding: 5px 6px;
     text-decoration: none;
     transition: border-bottom-color 0.5s;
 }
 nav > a:hover {
-    border-bottom: 3px solid #aaf;
-    color: #000;
+    border-bottom: 3px solid var(--selection);
+    color: var(--text-primary);
     transition: border-bottom-color 0s;
 }
 nav > .active {
-    border-bottom: 3px solid #000;
-    color: #000;
+    border-bottom: 3px solid var(--text-primary);
+    color: var(--text-primary);
 }
 .prow,
 .tiptop {
@@ -254,13 +322,13 @@ nav > .active {
     visibility: visible;
 }
 .tip:hover {
-    background-color: rgba(245, 245, 255, 0.9);
-    background-image: linear-gradient(180deg, #fff, #fafafa);
-    border: 1px solid #ddd;
+    background-color: var(--surface-muted);
+    background-image: linear-gradient(180deg, var(--surface), var(--surface-muted));
+    border: 1px solid var(--border);
     border-left: none;
     border-radius: 6px;
-    box-shadow: 0 0 10px #dedede;
-    color: #000;
+    box-shadow: 0 0 10px var(--shadow-glow);
+    color: var(--text-primary);
     height: auto;
     left: -23px;
     overflow: visible;
@@ -268,17 +336,17 @@ nav > .active {
     width: auto;
 }
 .tip:before {
-    border-left: 2px solid #b97070;
+    border-left: 2px solid var(--tip-accent);
     border-radius: 5px 0 0 5px;
     border-right: none;
-    color: #fff;
+    color: var(--surface);
     content: "?";
     display: inline-block;
     font: 700 15px Verdana, sans-serif;
     margin-right: 0px;
     padding: 6px 6px;
     text-align: center;
-    text-shadow: 0 0 3px #000, 0 0 3px #000;
+    text-shadow: 0 0 3px var(--text-primary), 0 0 3px var(--text-primary);
     box-sizing: border-box;
     height: 100%;
 }
@@ -291,12 +359,12 @@ nav > .active {
 .prow > span:not(.clean) {
     box-sizing: border-box;
     display: inline-block;
-    line-height: 18px;
+    line-height: 30px;
     flex-shrink: 0;
 }
 .prow.left {
     justify-content: flex-start;
-    margin-left: 30px;
+    margin-left: 10px;
 }
 .prow.right > label {
     text-align: right;
@@ -307,6 +375,9 @@ label {
 .prow label {
     flex-grow: 1;
 }
+/* The page is as wide as its widest visible section, so size containment has each row take its
+   section's width instead of setting it.  A label too long for its row, as some translations are,
+   wraps instead of widening the page. */
 .prow {
     display: flex;
     justify-content: space-between;
@@ -316,6 +387,28 @@ label {
     gap: 4px;
     min-height: 30px;
     flex-shrink: 0;
+    contain: inline-size;
+}
+/* A single line stays 30 pixels tall, and a wrapped label gets ordinary line spacing, with its
+   line break adjusted so no word is orphaned on a new line.  A label that holds a textarea keeps
+   the shared line height, which positions the textarea.
+
+   Note: the `text-wrap` property is intentionally applied twice with `balance` and `pretty` to
+   achieve the best results across browsers;  The `pretty` wrapping scheme is preferable, which
+   prevents word orphans on a new line.  Browsers which do not yet support `pretty` wrapping
+   (e.g., Firefox; bugzilla 1960910), will `balance` the wrapped lines instead, spliting the text
+   evenly across multiple lines, which is still preferable to layout breaks. */
+.prow > label:not(:has(textarea)) {
+    flex-shrink: 1;
+    line-height: 20px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+    text-wrap: balance;  /* Fallback; keep before `pretty` */
+    text-wrap: pretty;   /* Preferred; keep after `balance` */
+}
+/* key names, which labels set in bold, stay in one piece instead of breaking at a slash or space */
+.prow > label b {
+    white-space: nowrap;
 }
 h4 ~ .prow {
     margin-left: 10px;
@@ -324,31 +417,12 @@ h4 ~ .prow {
     flex-wrap: wrap;
 }
 .prow:hover {
-    background-color: #f0f8ff;
+    background-color: var(--hover-surface);
 }
 .prow > span:not(.clean) {
     float: right;
     text-align: right;
     flex-grow: 0;
-}
-/* Mass-download setting hints: a wrapped second line under the row.
-   Width:0 + min-width:100% is load-bearing: sections are sized to max-content,
-   so a normal flex item contributes its whole localized line to the page width
-   (long ru text stretched the page ~150px). A zero intrinsic contribution lets
-   the row keep its width from the labels; the percentage min-width then fills
-   that row at layout time, and the text wraps instead of widening the page.
-   The span.da-hint selector is needed to outrank `.prow > span:not(.clean)`
-   (flex-shrink:0 / float:right), which otherwise keeps the hint on one line. */
-.prow > span.da-hint {
-    flex: 0 1 0;
-    width: 0;
-    min-width: 100%;
-    float: none;
-    text-align: left;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    line-height: 16px;
-    padding: 0;
 }
 .prow input[type="text"] {
     width: 300px;
@@ -380,12 +454,12 @@ pre,
 input,
 select,
 textarea:not(.ace_text-input) {
-    background-color: hsla(0, 0%, 95%, 0);
-    background-image: linear-gradient(180deg, #fff, #f5f5f5);
-    border: 1px solid #ddd;
+    background-color: var(--surface);
+    background-image: linear-gradient(180deg, var(--surface), var(--surface-muted));
+    border: 1px solid var(--border);
     border-radius: 3px;
     box-sizing: border-box;
-    color: #000;
+    color: var(--text-primary);
     font: 13px Verdana, sans-serif;
     margin: 2px;
     padding: 3px;
@@ -394,16 +468,19 @@ textarea:not(.ace_text-input) {
 .prow textarea {
     font-family: monospace;
 }
+.prow > label + textarea {
+  margin: -4px 2px 6px 0;
+}
 textarea:disabled {
-    color: #999;
+    color: var(--text-faint);
 }
 code {
     font: 13px Consolas, Monaco, monospace;
     transition: all 0s;
 }
 code {
-    background-image: linear-gradient(180deg, #fff, #f5f5f5);
-    border: 1px solid silver;
+    background-image: linear-gradient(180deg, var(--surface), var(--surface-muted));
+    border: 1px solid var(--border);
     display: inline-block;
     padding: 3px 5px;
     width: 100%;
@@ -435,7 +512,7 @@ pre.ace_editor:hover,
 pre.ace_focus,
 textarea:not(.ace_text-input):focus,
 textarea:not(.ace_text-input):hover {
-    border: 1px solid #888;
+    border: 1px solid var(--border-interactive);
 }
 .op_buttons input[type="checkbox"],
 form input[type="checkbox"] {
@@ -463,7 +540,7 @@ label > .checkbox {
     top: 0;
 }
 input[type="checkbox"]:checked + .checkbox {
-    color: #616161;
+    color: var(--text-muted);
 }
 input[type="color"],
 input[type="number"] {
@@ -483,6 +560,7 @@ input[type="number"] {
 input[type="range"] {
     height: 24px;
     vertical-align: middle;
+    cursor: ns-resize;
 }
 output {
     display: inline-block;
@@ -491,33 +569,16 @@ output {
 h3 {
     clear: left;
 }
-.shortcuts {
-    column-count: 2;
-    column-gap: 50px;
-    padding: 10px 30px;
-}
-.shortcuts > label {
-    display: block;
-}
-.shortcuts > label:hover input {
-    border: 1px solid #aaa;
-}
-.shortcuts input,
-.sub_shortcuts input {
-    text-align: center;
-    width: 50px;
-    box-shadow: 1px 1px 0 0 #8080804d;
-}
 .sub_shortcuts li {
     line-height: 200%;
 }
 .action_buttons > span,
 .file_button,
 .op_buttons button {
-    background-image: linear-gradient(180deg, #fff, #f5f5f5);
-    border: 1px solid #ddd;
+    background-image: linear-gradient(180deg, var(--surface), var(--surface-muted));
+    border: 1px solid var(--border);
     border-radius: 3px;
-    color: #000;
+    color: var(--text-primary);
     cursor: pointer;
     font-size: 14px;
     font-weight: 700;
@@ -549,15 +610,66 @@ h3 {
     width: 16px;
     line-height: 12px;
     font-size: 12px;
-    margin-left: 6px;
     font-weight: 400;
+}
+.action_buttons > span[data-action] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.action_buttons > span[data-action]::before {
+    content: "";
+    width: 18px;
+    height: 18px;
+    background-color: currentColor;
+    mask: var(--icon) center / contain no-repeat;
+}
+.action_buttons > span.action-flash {
+    animation: action-button-flash 0.6s ease-out;
+}
+@keyframes action-button-flash {
+    0%, 50% {
+        background: var(--flash-surface);
+        border-color: var(--flash-border);
+        box-shadow: 0 0 5px var(--flash-border);
+    }
+}
+.action_buttons [data-action="new-rule"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E"); }
+.action_buttons [data-action="delete-rules"],
+.action_buttons [data-action="delete"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h18M8 6V3h8v3M19 6l-1 15H6L5 6M10 10v7M14 10v7'/%3E%3C/svg%3E"); }
+.action_buttons [data-action="toggle-rules"],
+.action_buttons [data-action="toggle"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M18 1H6a5 5 0 0 0 0 10h12a5 5 0 0 0 0-10zm0 8a3 3 0 1 1 3-3 3 3 0 0 1-3 3zm0 4H6a5 5 0 0 0 0 10h12a5 5 0 0 0 0-10zm-.2 9H6a4 4 0 0 1 0-8h11.8a4 4 0 1 1 0 8zM6 15a3 3 0 1 0 3 3 3 3 0 0 0-3-3zm0 5a2 2 0 1 1 2-2 2.003 2.003 0 0 1-2 2z' fill='%23000000'/%3E%3C/svg%3E"); }
+.action_buttons [data-action="import-rules"],
+.action_buttons [data-action="prefs-import"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12M7 10l5 5 5-5M5 21h14'/%3E%3C/svg%3E"); }
+.action_buttons [data-action="export-rules"],
+.action_buttons [data-action="export"],
+.action_buttons [data-action="prefs-export"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V3M7 8l5-5 5 5M5 21h14'/%3E%3C/svg%3E"); }
+.action_buttons [data-action="copy-rules"],
+.action_buttons [data-action="copy"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8' y='8' width='12' height='12' rx='2'/%3E%3Cpath d='M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2'/%3E%3C/svg%3E"); }
+.action_buttons [data-action="update-rules"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.25589 16C3.8899 15.0291 3 13.4422 3 11.6493C3 9.20008 4.8 6.9375 7.5 6.5C8.34694 4.48637 10.3514 3 12.6893 3C15.684 3 18.1317 5.32251 18.3 8.25C19.8893 8.94488 21 10.6503 21 12.4969C21 14.0582 20.206 15.4339 19 16.2417M12 21V11M12 21L9 18M12 21L15 18'/%3E%3C/svg%3E"); }
+.action_buttons [data-action="show-details"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3C/svg%3E"); }
+.action_buttons [data-action="rename"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z'/%3E%3C/svg%3E"); }
+.action_buttons [data-action="format"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 8 3 11.6923 7 16M17 8l4 3.6923L17 16M14 4l-4 16'/%3E%3C/svg%3E"); }
+.action_buttons [data-action="fullscreen"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3'/%3E%3C/svg%3E"); }
+#sieve_container .action_buttons > button[data-action="save-rule"] {
+    background: linear-gradient(180deg, var(--surface), var(--surface-muted));
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--text-primary);
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 400;
+    height: 22px;
+    line-height: 12px;
+    padding: 0 6px;
+    vertical-align: top;
 }
 .action_buttons > span:hover {
     transition: border-color 0s;
 }
 .file_button,
 .op_buttons button {
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 1px 2px var(--shadow-half);
     font: 700 14px Arial;
     padding: 10px 0;
     transition: border-color 0.3s, color 0.3s, box-shadow 0.3s;
@@ -571,18 +683,18 @@ h3 {
     justify-content: center;
 }
 button.alert {
-    color: #e03c00;
-    box-shadow: 0 0 2px 1px #e03c0099;
+    color: var(--danger-dark);
+    box-shadow: 0 0 4px 0px var(--danger-dark);
 }
 .action_buttons > span:active,
 .file_button:active,
 .op_buttons > button:active {
-    box-shadow: inset 0 0 3px rgba(0, 0, 0, 0.5);
+    box-shadow: inset 0 0 3px var(--shadow-half);
 }
 .action_buttons > span:hover,
 .file_button:hover,
 .op_buttons > button:hover {
-    border: 1px solid #999;
+    border: 1px solid var(--text-faint);
 }
 .searchinput {
     float: left;
@@ -615,26 +727,11 @@ button.alert {
     display: flex;
     align-items: center;
 }
-.clear_search {
-    position: absolute;
-    right: 6px;
-    border: 1px solid #dddddd00;
-    color: #000000;
-    border-radius: 3px;
-    line-height: 18px;
-    padding: 0px 4px;
-    cursor: pointer;
-    transition: color 0.2s, border-color 0.2s;
-    visibility: hidden;
-}
-span.clear_search:hover {
-    border-color: #888;
-}
 .options_search {
-    position: static;
-    margin-left: 12px;
+    margin-left: auto;
     display: flex;
     align-items: center;
+    position: relative;
 }
 .options_search .searchinput {
     height: 26px;
@@ -642,11 +739,12 @@ span.clear_search:hover {
     padding: 4px 24px 4px 6px;
     font-size: 12px;
 }
-.clear_options_search {
+.clear_options_search,
+.clear_search {
     position: absolute;
     right: 6px;
-    border: 1px solid #dddddd00;
-    color: #000000;
+    border: 1px solid transparent;
+    color: var(--text-primary);
     border-radius: 3px;
     line-height: 18px;
     padding: 0px 4px;
@@ -654,24 +752,36 @@ span.clear_search:hover {
     transition: color 0.2s, border-color 0.2s;
     visibility: hidden;
 }
-span.clear_options_search:hover {
-    border-color: #888;
+span.clear_options_search:hover,
+span.clear_search:hover {
+    border-color: var(--border-interactive);
 }
 #sieve_container > div {
     float: left;
     width: 20%;
 }
-#sieve_container .action_buttons,
-#sieve_container > div > div {
+#sieve_container .rule-header {
+    position: relative;
+    display: flex;
+    gap: 6px;
+    padding: 2px 4px;
+}
+#sieve_container > div:not(.opened) > .rule-header {
+    display: block;
+    padding: 0;
+}
+#sieve_container > div:not(.opened) .action_buttons,
+#sieve_container > div:not(.opened) > [data-form] {
     display: none;
 }
 #sieve_container .action_buttons {
-    position: absolute;
-    top: 6px;
-    right: 6px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 4px;
 }
-#sieve_container > div > span {
-    border: 1px solid #f5f5f5;
+#sieve_container .rule-header > span {
+    border: 1px solid var(--surface-muted);
     cursor: pointer;
     display: block;
     height: 17px;
@@ -683,14 +793,14 @@ span.clear_options_search:hover {
     transition: color 0.2s, border-color 0.5s;
     white-space: nowrap;
 }
-#sieve_container > div > span[contenteditable="true"] {
+#sieve_container .rule-header > span[contenteditable="true"] {
     white-space: normal;
 }
 #sieve_container > div.opened {
-    background-image: linear-gradient(180deg, #fff, #f4f4f4 50px);
-    border-left: 2px solid #b97070;
+    background-image: linear-gradient(180deg, var(--surface), var(--surface-muted) 50px);
+    border-left: 2px solid var(--tip-accent);
     border-radius: 5px;
-    box-shadow: 1px 1px 5px #bbb;
+    box-shadow: 1px 1px 5px var(--border-medium);
     box-sizing: border-box;
     clear: right;
     margin: 3px 0 10px;
@@ -698,55 +808,265 @@ span.clear_options_search:hover {
     width: 100%;
     position: relative;
 }
-#sieve_container > .opened .action_buttons,
-#sieve_container > .opened > div {
-    display: block;
+#sieve_container > div.opened.fullscreen {
+    border-left: 0;
+    border-radius: 0;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    inset: 0;
+    margin: 0;
+    max-width: none;
+    overflow: hidden;
+    padding: 0 12px 12px;
+    position: fixed;
+    width: 100vw;
+    z-index: 1000;
 }
-#sieve_container > .opened > span {
+#sieve_container > div.opened.fullscreen > .rule-header {
+    box-sizing: border-box;
+    align-items: center;
+    flex: 0 0 auto;
+    min-height: 30px;
+    z-index: 21;
+}
+#sieve_container > div.opened.fullscreen > .rule-header > span {
+    flex: 1 1 auto;
+    margin: 0;
+}
+#sieve_container > div.opened.fullscreen > .rule-header > .action_buttons {
+    flex: 0 0 auto;
+    z-index: 22;
+}
+#sieve_container > div.opened.fullscreen > [data-form] {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+#sieve_container > div.opened.fullscreen pre {
+    resize: vertical;
+}
+#sieve_container .ace_editor {
+    position: relative;
+    border-bottom-width: 2px;
+}
+#sieve_container .regex-test-button {
+    position: relative;
+    align-self: center;
+    flex: 0 0 30px;
+    margin-right: 6px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid var(--border-control);
+    border-radius: 3px;
+    background: var(--surface);
+    color: var(--text-primary);
+    font: 700 13px monospace;
+    cursor: pointer;
+    opacity: 0.8;
+}
+#sieve_container .regex-test-button:hover,
+#sieve_container .regex-test-button:focus {
+    opacity: 1;
+    border-color: var(--border-interactive);
+}
+.regex-test-dialog {
+    width: fit-content;
+    min-width: 50vw;
+    max-width: calc(100vw - 40px);
+    height: fit-content;
+    max-height: calc(100vh - 40px);
+    box-sizing: border-box;
+    border: 1px solid var(--border-interactive);
+    border-radius: 6px;
+    padding: 16px;
+    background: var(--surface);
+    color: var(--text-primary);
+    box-shadow: 0 8px 32px var(--shadow-half);
+}
+.regex-test-dialog::backdrop {
+    background: var(--shadow-half);
+}
+.regex-test-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+.regex-test-dialog h3 {
+    margin: 0;
+}
+.regex-test-dialog label {
+    display: block;
+    margin-bottom: 10px;
+    font-weight: 700;
+}
+.regex-test-dialog textarea {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 4px;
+    padding: 7px;
+    border: 1px solid var(--border-control);
+    background: var(--surface);
+    color: var(--text-primary);
+    font: 14px monospace;
+}
+.regex-test-dialog .regex-test-pattern {
+    width: calc(50vw - 34px);
+    max-width: 100%;
+    min-height: 54px;
+    height: 54px;
+    resize: both;
+    overflow: hidden;
+    border: 1px solid var(--border-control);
+    background: var(--surface);
+}
+.regex-test-dialog .regex-test-pattern.ace_editor {
+    width: calc(50vw - 34px);
+    max-width: 100%;
+    min-height: 54px;
+    height: 54px;
+    resize: both;
+    overflow: hidden;
+    font: 14px monospace;
+}
+.regex-test-dialog .regex-test-input {
+    min-height: 90px;
+    resize: vertical;
+}
+.regex-test-results {
+    min-height: 54px;
+    height: 220px;
+    overflow: auto;
+    resize: vertical;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: var(--surface-muted);
+    font: 14px monospace;
+}
+.regex-test-row {
+    display: block;
+    gap: 10px;
+    padding: 7px;
+    border-bottom: 1px solid var(--border);
+}
+.regex-test-row:last-child {
+    border-bottom: 0;
+}
+.regex-test-sample,
+.regex-test-status {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.regex-test-status.matched {
+    color: var(--success-text);
+}
+.regex-test-status.no-match,
+.regex-test-error {
+    color: var(--danger);
+}
+.regex-test-match {
+    color: var(--text-primary);
+    margin-top: 4px;
+}
+.regex-test-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+.regex-test-buttons button {
+    min-width: 96px;
+    height: 40px;
+    background-image: linear-gradient(180deg, var(--surface), var(--surface-muted));
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    box-shadow: 0 1px 2px var(--shadow-half);
+    color: var(--text-primary);
+    cursor: pointer;
+    font: 700 14px Arial;
+    padding: 10px 12px;
+    transition: border-color 0.3s, color 0.3s, box-shadow 0.3s;
+}
+.regex-test-buttons button:hover {
+    border-color: var(--border-interactive);
+}
+.regex-test-buttons button:active {
+    box-shadow: inset 0 0 3px var(--shadow-half);
+}
+#sieve_container .resize-handle {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 0 0 3px 3px;
+    box-sizing: border-box;
+    position: absolute;
+    bottom: -1px;
+    left: -1px;
+    right: -1px;
+    height: 5px;
+    cursor: ns-resize;
+    z-index: 5;
+}
+#sieve_container .resize-handle:hover,
+#sieve_container .resize-handle:active {
+    background: var(--shadow-half);
+    border-color: var(--border-interactive);
+}
+html.sieve-fullscreen,
+html.sieve-fullscreen body {
+    overflow: hidden;
+}
+#sieve_container > .opened .rule-header > span {
     font: 700 16px Verdana, sans-serif;
     min-height: 18px;
     text-overflow: inherit;
-    margin: 2px 190px 4px 0;
-    margin-right: 190px;
-    margin-bottom: 6px;
     border-radius: 6px;
     border-color: transparent;
+    margin: 0;
+    padding: 6px;
+    text-align: center;
+    flex-grow: 1;
 }
-#sieve_container > div:not(.opened) > span:hover {
-    background-image: linear-gradient(180deg, #fff, #f5f5f5 90%);
-    border: 1px solid #bbb;
+#sieve_container > div:not(.opened) .rule-header > span:hover {
+    background-image: linear-gradient(180deg, var(--surface), var(--surface-muted) 90%);
+    border: 1px solid var(--border-medium);
     border-radius: 3px;
     cursor: pointer;
     transition: border-color 0s;
 }
-#sieve_container > .disabled > span {
-    color: red;
-    text-shadow: 0 0 5px #888;
+#sieve_container > .disabled .rule-header > span {
+    color: var(--danger);
+    text-shadow: 0 0 5px var(--border-interactive);
 }
-#sieve_container > .selected > span {
-    background-image: linear-gradient(180deg, #fff, #e7e7e7);
-    box-shadow: inset 0 0 6px 2px #bbbbbb;
+#sieve_container > .selected .rule-header > span {
+    background-image: linear-gradient(180deg, var(--surface), var(--surface-muted));
+    box-shadow: inset 0 0 6px 2px var(--border-medium);
 }
 #sieve_container > .move {
-    background: #fff;
-    border: 1px solid #bbb;
+    background: var(--surface);
+    border: 1px solid var(--border-medium);
     padding: 0 10px;
     position: fixed;
     width: auto;
+    z-index: 10;
+    width: 140px;
 }
 #sieve_container > .move_multi {
     display: none;
 }
-#sieve_container > .move > span {
+#sieve_container > .move .rule-header > span {
     background: none !important;
     border: none !important;
     pointer-events: none;
 }
 #sieve_container span.focus,
 #sieve_container span.focus:hover {
-    background: #fff !important;
-    border: 1px solid #111 !important;
-    color: #000;
+    background: var(--surface) !important;
+    border: 1px solid var(--text-primary) !important;
+    color: var(--text-primary);
     cursor: text;
     position: relative;
     z-index: 1;
@@ -762,12 +1082,12 @@ textarea.expand {
     transition: min-height .2s;
 }
 textarea.expanded {
-    min-height: 50vh;
+    height: 50vh;
 }
 #sieve_container > div pre {
     font-size: 14px;
     resize: vertical;
-    min-height: 25px;
+    min-height: 30px;
     resize: both;
 }
 #sieve_container > div .tar_code {
@@ -795,7 +1115,7 @@ textarea.expanded {
     display: inline-block;
 }
 #sieve_tips {
-    border: 1px solid #ddd;
+    border: 1px solid var(--border);
     border-radius: 4px;
     padding: 10px;
     margin: 10px 0;
@@ -803,12 +1123,12 @@ textarea.expanded {
 }
 #sieve_tips b {
     font-weight: 400;
-    background: #f7f7f7;
+    background: var(--surface-muted);
     padding: 2px 4px;
-    border: 1px solid #ddd;
+    border: 1px solid var(--border);
     border-radius: 2px;
-    background-image: linear-gradient(180deg, rgb(255, 255, 255), rgb(245, 245, 245));
-    box-shadow: 1px 1px 0 0 #8080804d;
+    background-image: linear-gradient(180deg, var(--surface), var(--surface-muted));
+    box-shadow: 1px 1px 0px 0px var(--shadow-glow);
     margin-right: 2px;
 }
 .file_button > input[type="file"] {
@@ -854,7 +1174,7 @@ textarea.expanded {
 
 section.warning {
     width: calc(100% - 28px);
-    background: antiquewhite;
+    background: var(--surface-muted);
     padding: 20px 30px;
     margin: 0px 14px 20px;
     border-radius: 6px;
@@ -874,6 +1194,15 @@ section.warning {
 .rule_line {
     display: flex;
     align-items: center;
+}
+.regex-editor-field {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-basis: 100%;
+}
+.regex-editor-field > pre {
+    flex: 1 1 auto;
 }
 
 .rule_line > textarea,
@@ -907,7 +1236,7 @@ section.warning {
 }
 #menu_button {
     align-items: center;
-    box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+    box-shadow: 1px 1px 2px var(--shadow-half);
     display: flex;
     justify-content: center;
     width: 26px;
@@ -915,16 +1244,16 @@ section.warning {
     border-radius: 0 3px 3px 0;
 }
 #menu_button:hover {
-    border: 1px solid #999;
+    border: 1px solid var(--text-faint);
 }
 #menu_button:active {
-    box-shadow: inset 0 0 3px rgba(0, 0, 0, 0.5);
+    box-shadow: inset 0 0 3px var(--shadow-half);
 }
 .menu_dropdown {
-    background: #fff;
-    border: 1px solid #ddd;
+    background: var(--surface);
+    border: 1px solid var(--border);
     border-radius: 3px;
-    box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.2);
+    box-shadow: 2px 2px 6px var(--shadow-half);
     display: none;
     min-width: 140px;
     position: absolute;
@@ -948,90 +1277,480 @@ section.warning {
     width: 100%;
 }
 .menu_dropdown > button:hover {
-    background-color: #e8f0fe;
+    background-color: var(--hover-surface);
 }
 .menu_dropdown > button + button {
-    border-top: 1px solid #eee;
+    border-top: 1px solid var(--border-soft);
 }
-.menu_check {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 8px 12px;
-    font-size: 13px;
-    cursor: pointer;
-}
-
-/* === Mass Download Settings === */
-[data-lng="DA_MASS_DOWNLOAD"] {
-    margin-top: 16px;
-    margin-bottom: 8px;
-    border-bottom: 1px solid #ddd;
-    padding-bottom: 4px;
-}
-[data-lng="DA_MASS_DOWNLOAD"] + .prow label {
-    flex: 1;
-    min-width: 200px;
-}
-[data-lng="DA_MASS_DOWNLOAD"] + .prow input[type="number"] {
-    width: 80px;
-}
-[data-lng="DA_MASS_DOWNLOAD"] + .prow input[type="text"] {
-    flex: 1;
-    max-width: 300px;
-}
-
 .move-target {
   float: left;
   width: 20%;
   display: none;
   height: auto;
-  border: 2px dashed #a9a9a9;
+  border: 2px dashed var(--border);
   box-sizing: border-box;
+  min-height: 28px;
 }
 #sieve_container.moving .move-target {
   display: block;
 }
-
-/* Album handling: a full-width block (not .prow: its right-hand span is
-   floated/narrow, which squeezed the options into a column).
-   Width:0 + min-width:100% is the same contract as .prow > span.da-hint:
-   the section is sized to max-content, so an unconstrained block of hint
-   text contributes its whole line and stretches the page (711 -> 1140),
-   pushing Save/version off-screen. Zero intrinsic width keeps the row at
-   the width the other rows give; min-width then fills it and the text wraps. */
-.album-mode-row {
-    display: block;
-    box-sizing: border-box;
+/* Shortcut editor (shortcuts.js).  The page is as wide as its widest visible section, so size
+   containment has the editor take its section's width instead of setting it.  Otherwise, text that
+   runs long in some languages (the toolbar's, or the reset section's) would widen the page whenever
+   a search shows the Shortcuts section, and shift everything on it. */
+.shortcut-editor {
+    margin: 4px 16px 20px 16px;
+    contain: inline-size;
+}
+.shortcut-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+/* A text field with buttons inside its trailing edge: the search field, and an action row's
+   listening field (`.shortcut-recorder`). */
+.shortcut-field {
+    position: relative;
+    display: inline-flex;
+}
+.shortcut-toolbar input[type="search"] {
+    width: 260px;
+    /* room for the clear and key-search buttons */
+    padding: 4px 48px 4px 6px;
+    border: 1px solid var(--border-control);
+    border-radius: 3px;
+}
+.shortcut-recorder > input {
+    width: 250px;
+    /* room for the stop button */
+    padding: 4px 28px 4px 6px;
+    border: 1px solid var(--border-control);
+    border-radius: 3px;
+}
+/* while the search filters the list */
+.shortcut-toolbar input[type="search"].filtering {
+    background: var(--hover-surface);
+}
+/* the browser's own clear button, where there is one, would duplicate ours */
+.shortcut-toolbar input[type="search"]::-webkit-search-cancel-button {
+    appearance: none;
+}
+/* Zero width, with the buttons packed at the end, so they overflow to the left: the group stays
+   anchored at the field's right edge and grows leftward when the clear button appears. */
+.shortcut-field-accessories {
+    position: relative;
+    right: 7px;
     width: 0;
-    min-width: 100%;
-    margin: 10px 0;
-    padding: 2px 6px;
-    border-radius: 4px;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
 }
-.album-mode-row:hover {
-    background-color: #f0f8ff;
+.shortcut-editor .shortcut-field-accessories button {
+    border: 0;
+    background: none;
+    /* horizontal spacing comes from .shortcut-before-divider, or the record button's own rule */
+    padding-top: 0;
+    padding-bottom: 2px;
+    color: var(--text-muted);
+    font-size: 1.3em;
 }
-.album-mode-row > label {
+.shortcut-editor .shortcut-field-accessories button:hover {
+    border: 0;
+    color: var(--text-primary);
+}
+.shortcut-editor .shortcut-field-accessories button[hidden] {
+    display: none;
+}
+/* a field listening for a key */
+.shortcut-field > input.recording {
+    border-color: var(--link);
+    box-shadow: 0 0 0 2px var(--link);
+}
+.shortcut-toolbar-spacer {
+    flex: 1;
+}
+.shortcut-reset-section {
+    margin-top: 32px;
+}
+.shortcut-toolbar button,
+.shortcut-row button,
+.shortcut-reset-section button {
+    cursor: pointer;
+    background: linear-gradient(180deg, var(--surface), var(--surface-muted));
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 4px 6px;
+}
+.shortcut-toolbar button:hover:not(:disabled),
+.shortcut-row button:hover:not(:disabled),
+.shortcut-reset-section button:hover {
+    border-color: var(--border-medium);
+}
+.shortcut-toolbar button:disabled {
+    cursor: default;
+    color: var(--text-faint);
+}
+.shortcut-reset-section > p {
+    margin: 0 0 8px;
+}
+.shortcut-reset-all {
+    color: var(--danger-dark);
+}
+/* The record button: its icon is a small shape with an inner shadow, so it looks faintly pressed
+   in.  Inside a field it has no bezel, and an engraved divider sits to its left; in an action
+   row it has the row buttons' bezel.  The icon is a red dot, which becomes a square in the text
+   color while listening.  Kept subtle so it suits every browser's field styling. */
+.shortcut-record-button {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+/* A labeled record button ("Add" in each action row): the icon sits in a wrapper with the same
+   spacing as the search field's record button, so the shared divider below falls between them. */
+.shortcut-record-glyph {
+    position: relative;
+    display: inline-flex;
+}
+.shortcut-editor .shortcut-field-accessories .shortcut-record-button,
+.shortcut-record-glyph {
+    margin-left: 6px;
+    padding: 2px 3px;
+}
+.shortcut-record-icon {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background-color: var(--danger-dark);
+    box-shadow:
+        inset 0  1px 1.5px var(--shadow-half),
+        inset 0 -1px 1.0px var(--surface);
+    transition: border-radius 0.15s ease, background-color 0.15s ease;
+}
+.shortcut-record-button:hover .shortcut-record-icon {
+    background-color: var(--danger);
+}
+.shortcut-record-button.listening .shortcut-record-icon {
+    border-radius: 1.5px;
+    background-color: var(--text-primary);
+    box-shadow:
+        inset 0  1px 1.5px var(--shadow-half),
+        inset 0 -1px 1.0px var(--surface);
+}
+/* Even horizontal spacing for what sits just before an engraved divider: the search field's
+   clear button, and the label of a labeled record button ("Add"). */
+.shortcut-editor .shortcut-before-divider {
+    padding-left: 5px;
+    padding-right: 5px;
+}
+/* the engraved divider: in a field, before its record button; in a labeled record button,
+   between the label and the icon */
+.shortcut-field-accessories .shortcut-record-button::before,
+.shortcut-record-glyph::before {
+    content: "";
+    position: absolute;
+    left: -4px;
+    top: -2px;
+    bottom: -2px;
+    width: 0.5px;
+    background: var(--shadow-half);
+    box-shadow: 0.5px 0.5px 0 var(--surface);
+}
+/* the editor's headings: each action group's, and the Reset Shortcuts section's */
+.shortcut-heading {
+    margin: 12px 0 4px;
+    font-size: 13px;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border-soft);
+}
+.shortcut-row {
+    display: grid;
+    grid-template-columns: 1.2em 300px minmax(0, 1fr);
+    align-items: start;
+    gap: 2px 10px;
+    padding: 4px 4px;
+    border-radius: 3px;
+    align-items: center;
+}
+.shortcut-row:hover {
+    background-color: var(--hover-surface);
+}
+.shortcut-context {
     display: block;
-    margin-bottom: 6px;
+    font-size: 11px;
+    color: var(--border-interactive);
 }
-.album-mode-group {
-    display: block;
+.shortcut-bindings {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
 }
-.album-mode-opt {
-    display: block;
-    margin: 6px 0;
+/* The record button for a new shortcut sits at the right end of the bindings, and appears only
+   while the row is hovered or has keyboard focus.  It fades instead of hiding, so it stays in the
+   tab order.  Its listening field takes the same spot. */
+.shortcut-bindings > .shortcut-add,
+.shortcut-bindings > .shortcut-recorder {
+    margin-left: auto;
 }
-.album-mode-hint {
-    display: block;
-    margin-left: 22px;
+.shortcut-bindings > .shortcut-add {
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    padding-left: 2px;
+    padding-right: 5px;
+    height: 30px;
+}
+.shortcut-row:hover .shortcut-bindings > .shortcut-add,
+.shortcut-row:focus-within .shortcut-bindings > .shortcut-add {
+    opacity: 1;
+}
+.shortcut-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px 6px 0 6px;
+    border: 1px solid var(--border-control);
+    border-radius: 3px;
+    box-shadow: 1px 1px 0px 0px var(--shadow-glow);
+    background: var(--surface);
+    white-space: nowrap;
+    height: 24px;
+    position: relative;
+    background-image: linear-gradient(180deg, var(--surface), var(--surface-muted));
+}
+.shortcut-chip kbd {
+    font: inherit;
+}
+.shortcut-binding-note {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 18px;
+    height: 18px;
+    margin: 0px 0 2px 6px;
+    border: 1px solid var(--text-faint);
+    border-radius: 3px;
+    padding: 2px 0px 0 0;
+    color: var(--link);
     font-size: 12px;
-    line-height: 1.35;
-    color: #888;
-    font-weight: normal;
+    font-weight: 600;
+    line-height: 1;
+    cursor: help;
+    position: relative;
+    z-index: 1;
+    opacity: 0.7;
 }
-.album-mode-note {
-    display: block;
-    margin-top: 8px;
+.shortcut-binding-note:hover {
+    border-color: var(--text-muted);
+    color: var(--link);
+    background: var(--surface);
+    opacity: 1;
+}
+/* a binding the user just recorded again, which the action already has */
+.shortcut-chip.flash {
+    animation: shortcut-chip-flash 0.9s ease-out;
+}
+@keyframes shortcut-chip-flash {
+    0%, 40% {
+        background-color: var(--flash-surface);
+        border-color: var(--flash-border);
+    }
+}
+.shortcut-row .shortcut-remove {
+  border: 0;
+  color: var(--danger-dark);
+  padding: 0;
+  font-size: 24px;
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  transition: opacity 0.1s ease;
+}
+.shortcut-chip:has(.shortcut-binding-note) .shortcut-remove {
+  right: 23px;
+}
+.shortcut-chip:hover:not(:has(.shortcut-binding-note:hover)) .shortcut-remove {
+  opacity: 1;
+}
+.shortcut-row .shortcut-reset {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--link);
+}
+.shortcut-row .shortcut-reset:hover:not(:disabled) {
+    color: var(--text-primary);
+}
+.shortcut-row .shortcut-reset:disabled {
+    visibility: hidden;
+}
+.shortcut-empty {
+    color: var(--border-interactive);
+}
+/* a filter menu that's narrowing the list, tinted like the search field when it filters */
+.shortcut-toolbar select.filtering {
+    background-image: none;
+    background-color: var(--hover-surface);
+}
+/* the counts line under the toolbar, which takes no space while there's nothing to count */
+.shortcut-summary {
+    margin: -2px 0 8px;
+    color: var(--border-interactive);
+}
+.shortcut-summary:empty {
+    display: none;
+}
+.shortcut-editor .shortcut-summary-link {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--link);
+}
+.shortcut-editor .shortcut-summary-link:hover {
+    text-decoration: underline;
+}
+.shortcut-editor .shortcut-summary-link.conflicting {
+    color: var(--danger-dark);
+}
+.shortcut-editor .shortcut-summary-link.shared {
+    color: var(--shared-text);
+}
+.shortcut-chip.conflict {
+    border-color: var(--danger-dark);
+    background: var(--conflict-surface);
+}
+.shortcut-chip.overlap {
+    border-color: var(--overlap-border);
+    background: var(--overlap-surface);
+}
+/* a binding whose key is shared, on the side that takes priority; the shadowed side is marked
+   with its finding's severity (`conflict` or `overlap`, which users see as "shared") */
+.shortcut-chip.takes-priority {
+    border-style: dashed;
+}
+/* A finding, in its row's issues: its explanation, then its fix buttons on their own line. */
+.shortcut-finding {
+    margin: 4px 0 6px 14px;
+}
+.shortcut-finding-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 3px;
+}
+/* A row's conflicts and shared keys, collapsed unless expanded (or the status menu shows actions by
+   their issues).  The heading is gray, with each kind's count in that kind's color.  Size
+   containment keeps long explanations from widening the page; they wrap to the row instead. */
+.shortcut-issues {
+    grid-column: 2 / -1;
+    margin: 0 0 2px 12px;
+    font-size: 12px;
+    contain: inline-size;
+}
+.shortcut-issues > summary {
+    color: var(--text-muted);
+    cursor: pointer;
+    /* the native disclosure triangle gives way to the chevron below */
+    list-style: none;
+}
+.shortcut-issues > summary::-webkit-details-marker {
+    display: none;
+}
+/* a chevron drawn from two borders: pointing down while collapsed, up while expanded */
+.shortcut-issues > summary::before {
+    content: "";
+    display: inline-block;
+    width: 5px;
+    height: 5px;
+    margin: 0 7px 2px 2px;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(45deg);
+    transition: transform 0.15s ease;
+}
+.shortcut-issues[open] > summary::before {
+    margin-bottom: -1px;
+    transform: rotate(-135deg);
+}
+.shortcut-issues-conflicts {
+    color: var(--danger-dark);
+}
+.shortcut-issues-shared {
+    color: var(--shared-text);
+}
+.shortcut-finding.conflict > .shortcut-finding-message {
+    color: var(--danger-dark);
+}
+.shortcut-finding.overlap > .shortcut-finding-message {
+    color: var(--shared-text);
+}
+
+@media (prefers-color-scheme: dark) {
+    body .ace-chrome {
+        background-color: var(--surface);
+        color: var(--text-primary);
+    }
+    body .ace-chrome .ace_cursor {
+        color: var(--text-primary);
+    }
+    body .ace-chrome .ace_gutter {
+        background: var(--editor-gutter);
+        color: var(--text-faint);
+    }
+    body .ace-chrome .ace_gutter-active-line {
+        background-color: var(--editor-gutter-active);
+    }
+    body .ace-chrome .ace_marker-layer .ace_active-line {
+        background: var(--surface);
+    }
+    body .ace-chrome .ace_marker-layer .ace_selection {
+        background: var(--editor-selection);
+    }
+    body .ace-chrome .ace_marker-layer .ace_selected-word {
+        background: var(--editor-word-selection);
+        border-color: var(--link);
+    }
+    body .ace-chrome .ace_marker-layer .ace_bracket {
+        border-color: var(--border-interactive);
+    }
+    body .ace-chrome .ace_print-margin {
+        background: var(--border-soft);
+    }
+    body .ace-chrome .ace_comment,
+    body .ace-chrome .ace_comment.ace_doc,
+    body .ace-chrome .ace_comment.ace_doc.ace_tag {
+        color: var(--editor-comment);
+    }
+    body .ace-chrome .ace_storage,
+    body .ace-chrome .ace_keyword,
+    body .ace-chrome .ace_meta.ace_tag {
+        color: var(--editor-keyword);
+    }
+    body .ace-chrome .ace_string,
+    body .ace-chrome .ace_string.ace_regex {
+        color: var(--editor-string);
+    }
+    body .ace-chrome .ace_constant.ace_numeric,
+    body .ace-chrome .ace_constant.ace_language,
+    body .ace-chrome .ace_constant.ace_library {
+        color: var(--editor-number);
+    }
+    body .ace-chrome .ace_constant.ace_buildin {
+        color: var(--editor-keyword);
+    }
+    body .ace-chrome .ace_entity.ace_name.ace_function,
+    body .ace-chrome .ace_support.ace_function {
+        color: var(--editor-function);
+    }
+    body .ace-chrome .ace_variable,
+    body .ace-chrome .ace_variable.ace_parameter {
+        color: var(--editor-variable);
+    }
+    body .ace-chrome .ace_support.ace_type,
+    body .ace-chrome .ace_support.ace_class,
+    body .ace-chrome .ace_support.ace_other {
+        color: var(--editor-type);
+    }
 }

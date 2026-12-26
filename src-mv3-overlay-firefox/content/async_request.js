@@ -56,22 +56,14 @@ class XMLHttpRequest {
 }
 
 // add Array function mapAsync that accept an async callback and returns a Promise
-Object.defineProperty(Array.prototype, "mapAsync", {
-    configurable: true,
-    writable: true,
-    value: async function(callback) {
-        return Promise.all(this.map(callback));
-    }
-});
+Array.prototype.mapAsync = async function(callback) {
+    return Promise.all(this.map(callback));
+};
 
 // same for forEach
-Object.defineProperty(Array.prototype, "forEachAsync", {
-    configurable: true,
-    writable: true,
-    value: async function(callback) {
-        await Promise.all(this.map(callback));
-    }
-});
+Array.prototype.forEachAsync = async function(callback) {
+    await Promise.all(this.map(callback));
+};
 
 /* ------------------------------- */
 
