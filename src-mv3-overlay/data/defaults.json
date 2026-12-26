@@ -9,10 +9,13 @@
 		"delayOnIdle": true,
 		"zoomresized": 25,
 		"markOnHovered": "styled",
-		"cursorHints": true,
 		"preload": 0,
 		"placement": 0,
 		"scaleUp": false,
+		"displayMessages": true,
+		"useAnimations": true,
+		"cursorHints": true,
+		"cursorHintsOnHovered": true,
 		"fullspace": true,
 		"hiRes": true,
 		"hiResOnFZ": 3,
@@ -25,8 +28,8 @@
 		"mediaVolOrient": "horizontal",
 		"autoplay": true,
 		"hideControlsDelay": 2000,
-		"invertWheel": false,
 		"mediaLoop": "default",
+		"invertWheel": false,
 		"smoothScroll": false,
 		"saveDir": "",
 		"galleryGridSize": 150,
@@ -46,63 +49,18 @@
 		"fzOnPress": 1,
 		"lockedZoom": 1,
 		"toolbar": 1,
-		"toolbarButtons": "XSOCTIG#RP",
+		"toolbarButtons": "XSDOCFTIG#RP",
 		"resizeModeType": "orig",
 		"follow": true,
 		"move": true,
 		"waitHide": false,
 		"minPopupDistance": 20,
-		"customCss": "#imagus-popup { }\n#imagus-hover { }\n#imagus-loader { }\n#imagus-caption { }\n#imagus-gallery { }\n#imagus-toolbar { }\n#imagus-popup.fz { }\n#imagus-popup.dragging { }\n#imagus-popup.video1 { }\n#imagus-popup.video2 { }\n#imagus-preview { }",
-		"customCssOptions": "body { }",
+		"customCss": "#imagus-popup {}\n#imagus-hover {}\n#imagus-loader {}\n#imagus-caption {}\n#imagus-gallery {}\n#imagus-toolbar {}\n#imagus-popup.fz {}\n#imagus-popup.dragging {}\n#imagus-popup.video1 {}\n#imagus-popup.video2 {}\n#imagus-preview {}\n#imagus-message-area {}\n.imagus-message {}",
+		"customCssOptions": "body {}",
 		"hoverCss": "",
 		"scOffInInput": true,
 		"scrollVideoWithCtrl": false,
-		"singleArrowTimeJumpInAlbum": false,
-		"LDRdelay": 300,
-		"LDRbgOpacity": 100,
-		"LDRanimate": true
-	},
-	"tls": {
-		"advanced": false,
-		"autoUpdateSieve": true,
-		"opzoom": true,
-		"sendToHosts": [
-			["+Google Lens", "https://lens.google.com/uploadbyurl?url=%url"],
-			["TinEye", "https://www.tineye.com/search?sort=size&order=desc&url=%url"],
-			["Bing", "https://www.bing.com/images/searchbyimage?cbir=sbi&imgurl=%url"],
-			["Yandex", "https://yandex.com/images/search?rpt=imageview&url=%url"],
-			["ZXing QRCode", "https://zxing.org/w/decode?full=true&u=%url"],
-			["ImgOps", "https://imgops.com/%raw_url"]
-		]
-	},
-	"keys": {
-		"mOrig": "1",
-		"mFit": "2",
-		"mFitBoth": "3",
-		"mFitW": "4",
-		"mFitH": "5",
-		"mZoomLock": "0",
-		"toggleScaleUp": "`",
-		"rotL": "E",
-		"rotR": "R",
-		"flipH": "Q",
-		"flipV": "W",
-		"prefs": "P",
-		"send": "S",
-		"hiResToggle": "Tab",
-		"gallery": "A",
-		"copyImg": "I",
-		"hz_toggle": "D",
-		"hz_preload": "L",
-		"hz_fullZm": "Z",
-		"hz_fullSpace": "F",
-		"hz_caption": "C",
-		"openTab": "O",
-		"hz_history": "H",
-		"framePrev": ",",
-		"frameNext": ".",
-		"pause": "Space",
-		"downloadAll": "Q"
+		"singleArrowTimeJumpInAlbum": false
 	},
 	"da": {
 		"maxConcurrentFilters": 5,
@@ -120,6 +78,38 @@
 		"maxProgressRecords": 100,
 		"albumConfirmMin": 200
 	},
+	"tls": {
+		"advanced": false,
+		"autoUpdateSieve": true,
+		"opzoom": true,
+		"sendToHosts": [
+			[
+				"+Google Lens",
+				"https://lens.google.com/uploadbyurl?url=%url"
+			],
+			[
+				"TinEye",
+				"https://www.tineye.com/search?sort=size&order=desc&url=%url"
+			],
+			[
+				"Bing",
+				"https://www.bing.com/images/searchbyimage?cbir=sbi&imgurl=%url"
+			],
+			[
+				"Yandex",
+				"https://yandex.com/images/search?rpt=imageview&url=%url"
+			],
+			[
+				"ZXing QRCode",
+				"https://zxing.org/w/decode?full=true&u=%url"
+			],
+			[
+				"ImgOps",
+				"https://imgops.com/%raw_url"
+			]
+		]
+	},
+	"keybindings": {},
 	"grants": [],
 	"grantUrls": [],
 	"sieveRepository": "https://raw.githubusercontent.com/kuzn123/Imagus-Sieve-RuBoard/master/update.txt"

@@ -3,15 +3,12 @@
 var manifest = chrome.runtime.getManifest();
 var cachedSieveRes = [],
     cachedPrefs = {};
+
 // Persisted sieve identity: incremented whenever cacheSieve() replaces the
 // rule array, so a content script that still holds an older array can be told
 // to refresh instead of resolving a shifted rule id. Stored in storage.local
 // so a worker restart does not reset it to 0.
 var sieveRev = 0;
-
-// === MASS DOWNLOAD ===
-importScripts('../lib/acorn.min.js', 'async_transform.js');
-importScripts('../mass-download/service-init.js', '../mass-download/service-core.js', '../mass-download/md-dnr.js');
 
 const platform = navigator.userAgent.includes('Firefox') ? "firefox" : "chrome";
 
@@ -108,6 +105,10 @@ function mdSendToContent(tabId, message, opts) {
     }
 }
 
+
+function sendTabMessage(tabId, message, options) {
+    return mdSendToContent(tabId, message, options || {}).catch(() => {});
+}
 const _ = function (msg) {
     try {
         return chrome.i18n.getMessage(msg) || msg;
@@ -119,7 +120,8 @@ const _ = function (msg) {
 const scriptMessages = {
     "INVALID_URL": "", "DOWNLOAD_FAILED": "", "HIDE_TOOLBAR": "", "SAVE": "", "OPEN_IN_NEW_TAB": "", "GALLERY": "", "GOTO_SEARCH": "", "ROTATE_RIGHT": "",
     "PREFERENCES": "", "CANNOT_FIND_URL": "", "ADD_TO_IGNORE_LIST": "", "COPY_URL": "", "COPY_CAPTION": "", "DOWNLOAD_START": "", "DOWNLOAD_DONE": "",
-    "COPY_IMG": "", "COPY_IMG_START": "", "COPY_IMG_DONE": "", "COPY_IMG_FAIL": "", "COPY_URL_DONE": "", "COPY_URLS_DONE": "", "COPY_CAPTION_DONE": ""
+    "COPY_IMG": "", "COPY_IMG_START": "", "COPY_IMG_DONE": "", "COPY_IMG_FAIL": "", "COPY_URL_DONE": "", "COPY_URLS_DONE": "", "COPY_CAPTION_DONE": "",
+    "FULLSCREEN": "", "SC_FULLSCREEN": "", "SAVE_ALBUM": "", "ALBUM_SAVE_START": "",
 };
 for (let key in scriptMessages) {
     scriptMessages[key] = _(key) || key;
@@ -322,6 +324,7 @@ async function updateSieve(local, retryCount = 0, useMirror = false, force = fal
         const saveErr = await updatePrefs({ sieve: newSieve });
         if (saveErr) return { error: "Sieve could not be saved: " + (saveErr.message || saveErr) };
         await cfg.set({ sieveUpdateLast: Date.now() });
+        deinitTabs();
         console.info(manifest.name + ": Sieve updated from " + (useMirror ? "jsDelivr mirror" : (local ? "local" : "remote")) + " repository.");
         return { updated_sieve: newSieve };
 
@@ -559,9 +562,9 @@ function cacheSieve(newSieve) {
                 } else {
                     if (rule.res.indexOf("\n") > -1) {
                         var lines = rule.res.split(/\n+/);
-                        rule.res = RegExp(lines[0]);
-                        if (lines[1]) rule.res = [rule.res, RegExp(lines[1])];
-                    } else rule.res = RegExp(rule.res);
+                        rule.res = RegExp(lines[0], "i");
+                        if (lines[1]) rule.res = [rule.res, RegExp(lines[1], "i")];
+                    } else rule.res = RegExp(rule.res, "i");
                     cachedSieveRes[cachedSieve.length] = rule.res;
                     rule.res = true;
                 }
@@ -901,6 +904,27 @@ function mdNormalizeSieveInput(value) {
     }
 }
 
+async function openEditSiteRule(tabUrl) {
+    let domain = "";
+    try {
+        const hostname = new URL(tabUrl).hostname.toLowerCase().replace(/\.+$/, "");
+        domain = hostname.replace(/^www\./, "").split(".")[0];
+    } catch {}
+
+    let url = `${chrome.runtime.getURL("options/options.html")}#sieve`;
+    if (domain) {
+        url += `?filter=${encodeURIComponent(domain)}&expand=1`;
+    }
+    const { screen } = await chrome.storage.local.get("screen");
+    const pos = screen ? {
+        left: screen.availLeft + Math.round(screen.availWidth / 2),
+        top: screen.availTop,
+        width: Math.round(screen.availWidth / 2),
+        height: screen.availHeight
+    } : {};
+    chrome.windows.create({ type: "popup", url, ...pos });
+}
+
 async function updatePrefs(prefs, callback) {
     prefs = prefs || {};
     let saveError = null;
@@ -931,9 +955,21 @@ async function updatePrefs(prefs, callback) {
         // storage read must still see a sieve (F-02).
         const prevSieve = cachedPrefs && cachedPrefs.sieve;
 
+        // LEGACY-KEYS: migrate old single-key `keys` to keybindings overrides.
+        if (prefs.keys && typeof prefs.keys === "object") {
+            changes.keys = prefs.keys;
+            if (prefs.keybindings === undefined) prefs.keybindings = LegacyKeys.toOverrides(prefs.keys);
+        } else if (prefs.keybindings === undefined && storedPrefs.keybindings === undefined) {
+            const { keys: storedKeys } = await cfg.get("keys");
+            if (storedKeys) prefs.keybindings = LegacyKeys.toOverrides(storedKeys);
+        }
+
         for (let key in defaults) {
             let isChanged = false;
-            if (typeof defaults[key] === "object") {
+            if (key === "keybindings") {
+                newPrefs[key] = Keybindings.sanitizeOverrides(prefs[key] ?? storedPrefs[key] ?? defaults[key]);
+                isChanged = true;
+            } else if (typeof defaults[key] === "object") {
                 isChanged = true;
                 if (Array.isArray(defaults[key])) {
                     newPrefs[key] = mdPrefArray(prefs, storedPrefs, defaults, key);
@@ -979,7 +1015,6 @@ async function updatePrefs(prefs, callback) {
             processedGrants.push({ op: grant.op, url: grant.url });
         }
         newPrefs.grants = processedGrants;
-        mdCompileGrants(processedGrants);
 
         cachedPrefs = newPrefs;
         // Install the sieve before the first await of this transaction: a
@@ -1350,6 +1385,9 @@ function handleMessage(message, sender, sendResponse) {
         case "options":
             chrome.runtime.openOptionsPage();
             break;
+        case "edit_site_rule":
+            openEditSiteRule(sender.tab?.url);
+            break;
 
         case "get_file":
             fetch(`${chrome.runtime.getURL(message.file)}`)
@@ -1707,6 +1745,8 @@ async function deinitTabs() {
     }
 }
 
+// Produces a filename that passes both browsers' downloads API validation, which rejects
+// (rather than fixes) names that their own sanitizers would change.
 function sanitizeFilename(filename) {
     // Remove invisible format chars, replace invalid chars and control/line
     // separators, and normalize non-ASCII spaces (browser download validation
@@ -1813,6 +1853,11 @@ async function getFilenameFromHeaders(url) {
     }
 }
 
+
+// Media extensions that a sieve-supplied filename may already end with.  Any other trailing
+// ".something" (e.g., "Mr. Bean") is treated as part of the name.
+const mediaFileExtension = /\.(?:jpe?g|jfif|png|apng|gif|webp|avif|heic|heif|bmp|svg|tiff?|ico|mp4|m4v|webm|mov|mkv|ogv|avi|mp3|m4a|aac|ogg|oga|opus|flac|wav)$/i;
+
 const downloadItems = {};
 
 // A resolved URL can be extension-less (Civitai's .../original=true/<uuid>,
@@ -1835,6 +1880,7 @@ async function download(msg, tab, sendResponse) {
     const incognito = tab && typeof tab === "object" ? tab.incognito === true : false;
 
     const ext = msg.priorityExt ?? msg.ext;
+    const filenameHasExtension = mediaFileExtension.test(msg.filename?.trim() ?? "");
 
     // mdWithExtension also stops a supplied name from gaining a second
     // extension ('clip.mp4' + 'jpg' used to become 'clip.mp4.jpg').
@@ -2080,7 +2126,12 @@ const MD_USER_SCRIPTS = [
         matches: ["<all_urls>"],
         world: "USER_SCRIPT",
         runAt: "document_idle",
-        js: [{ file: "content/content.js" }],
+        js: [
+            { file: "content/content.js" },
+            { file: "common/keybindings.js" },
+            { file: "common/keybindings-legacy.js" },
+            { file: "common/grants.js" },
+        ],
     },
 ];
 
@@ -2108,13 +2159,18 @@ function registerContentScripts() {
 }
 
 async function mdDoRegisterContentScripts() {
-    if (!chrome.userScripts) {
+    // 2026-12-26: on Chrome without developer mode / the per-extension grant the
+    // chrome.userScripts getter THROWS, so reading it outside try escaped as an
+    // unhandled rejection and skipped the visible notice below.
+    let us = null;
+    try { us = chrome.userScripts; } catch {}
+    if (!us) {
         mdWarnUserScriptsMissing("chrome.userScripts API not available - user scripts will not be registered");
         return;
     }
     try {
-        await chrome.userScripts.configureWorld({ csp: "script-src 'self' 'unsafe-eval'", messaging: true });
-        const have = await chrome.userScripts.getScripts();
+        await us.configureWorld({ csp: "script-src 'self' 'unsafe-eval'", messaging: true });
+        const have = await us.getScripts();
         const byId = new Map(have.map((s) => [s.id, s]));
         const missing = MD_USER_SCRIPTS.filter((s) => !byId.has(s.id));
         const changed = MD_USER_SCRIPTS.filter((s) => byId.has(s.id) && !mdSameUserScript(byId.get(s.id), s));
@@ -2125,9 +2181,9 @@ async function mdDoRegisterContentScripts() {
         // while a page loads. An unregister/register window can skip app.js and
         // then run content.js, which throws "Port is not defined" on the
         // page's first mousemove.
-        if (changed.length) await chrome.userScripts.update(changed);
-        if (missing.length) await chrome.userScripts.register(missing);
-        if (extra.length) await chrome.userScripts.unregister({ ids: extra });
+        if (changed.length) await us.update(changed);
+        if (missing.length) await us.register(missing);
+        if (extra.length) await us.unregister({ ids: extra });
         mdUsRetryAt = 0;
         try { chrome.action.setTitle({ title: MD_ACTION_TITLE }); } catch {}
     } catch(error) {
@@ -2184,6 +2240,7 @@ async function initTab(sender, sendResponse) {
             hz: cachedPrefs.hz,
             sieve: grantsIsBlocked(sender.tab.url) ? null : cachedPrefs.sieve,
             tls: cachedPrefs.tls,
+            keybindings: cachedPrefs.keybindings,
             keys: cachedPrefs.keys,
             da: cachedPrefs.da,
             grantUrls: cachedPrefs.grantUrls,
@@ -2209,7 +2266,8 @@ async function initTab(sender, sendResponse) {
 
 async function toggleTab(tab) {
     if (!tab.url) return;
-    if (grantsIsBlocked(tab.url)) {
+    const toAllow = grantsIsBlocked(tab.url);
+    if (toAllow) {
         await grantsRemove(tab.url);
         if (grantsIsBlocked(tab.url)) {
             // still blocked, most probably RegEx is used - should be handled manually
@@ -2224,7 +2282,14 @@ async function toggleTab(tab) {
 
     // init/deinit tabs with the same origin
     let tabs = await chrome.tabs.query({ url: new URL(tab.url).origin + "/*" }) || [];
-    tabs.forEach(t => initTab({ tab: t }));
+    tabs.forEach(t =>
+        sendTabMessage(t.id,
+            {
+                cmd: toAllow ? "enable" : "disable",
+                isIframe: !!t.frameId
+            }
+        )
+    );
 }
 
 function openUrl(msg, sender) {
@@ -2263,83 +2328,9 @@ function openUrl(msg, sender) {
     }
 }
 
-// Stored grants are plain {op,url}; compile once per preference load so the
-// per-navigation check never builds a RegExp from stored text.
-let mdGrantCache = [];
-let mdGrantCacheReady = false;
-
-function mdCompileGrants(grants) {
-    if (!Array.isArray(grants)) return;
-    mdGrantCache = [];
-    mdGrantCacheReady = true;
-    for (const grant of grants) {
-        if (!grant || typeof grant.op !== "string" || typeof grant.url !== "string") continue;
-        if (grant.op === ";" || grant.op.length < 1 || grant.op.length > 2 || !grant.url) continue;
-        let re = null;
-        if (grant.op.length === 2) {
-            try {
-                re = new RegExp(grant.url, "i");
-            } catch (e) {
-                continue;
-            }
-        }
-        mdGrantCache.push({ op: grant.op, url: grant.url, re });
-    }
-}
-
-// GRANTS-1 (2026-11-05, upstream #164): a single-char op ("!:" / "+:") is
-// host-anchored — "x.com/" must match x.com and its subdomains, not
-// yandex.com (whose name ends in "x.com/"). Double-char ops stay
-// user-authored regexes, unanchored by design.
-function mdGrantHostRule(grant) {
-    if (grant._host !== undefined) return grant;
-    // A rule is "[scheme://]host[:port][/path]". Toggles store the ORIGIN
-    // (upstream 11.14 a62847b), so the scheme has to go before the authority is
-    // read: "https://x.com/" used to parse as host "https" and never matched.
-    // URL does the authority work — it also covers IPv6 ("[::1]:8080") and
-    // default ports, which the old first-slash/indexOf(":") split mangled.
-    const m = /^(?:[a-z][a-z0-9+.-]*:\/\/)?([^/?#]*)(.*)$/i.exec(grant.url) || [];
-    let u = null;
-    try { u = new URL("http://" + (m[1] || "")); } catch (e) { /* not a URL — legacy path below */ }
-    grant._host = u ? u.hostname.toLowerCase() : (m[1] || "").toLowerCase();
-    grant._port = u ? u.port : "";
-    grant._path = (m[2] || "").toLowerCase();
-    return grant;
-}
-
-function mdGrantMatches(grant, url) {
-    if (!grant || typeof grant.url !== "string" || typeof grant.op !== "string" || !grant.op) return false;
-    if (grant.url === "*") return true;
-    if (grant.re) return grant.re.test(url);
-    if (grant.op.length === 2) {
-        try { return new RegExp(grant.url, "i").test(url); } catch (e) { return false; }
-    }
-    const g = mdGrantHostRule(grant);
-    if (!g._host) return url.indexOf(grant.url) > -1; // degenerate rule ("/path") — legacy behaviour
-    let u;
-    try { u = new URL(url); } catch (e) { return false; }
-    const host = u.hostname.toLowerCase();
-    if (!(host === g._host || host.endsWith("." + g._host))) return false;
-    // upstream 11.14: a port rule matches only that port (a no-port rule
-    // matches any port, as before).
-    if (g._port && u.port !== g._port) return false;
-    return !g._path || url.toLowerCase().includes(g._path);
-}
-
 // check if Imagus is disabled on the given URL
 function grantsIsBlocked(url) {
-    if (!url) return false;
-    if (!mdGrantCacheReady) mdCompileGrants(cachedPrefs.grants);
-
-    let blocked = false;
-    for (let i = 0, len = mdGrantCache.length; i < len; ++i) {
-        const grant = mdGrantCache[i];
-        if (mdGrantMatches(grant, url)) {
-            blocked = grant.op[0] === "!";
-        }
-    }
-
-    return blocked;
+    return Grants.isBlocked(url, cachedPrefs.grants);
 }
 
 // disable Imagus on an elements with the given URL
@@ -2403,6 +2394,9 @@ chrome.action.onClicked.addListener(toggleTab);
 
 // update badge on tab update
 chrome.tabs.onUpdated.addListener(function (tabId, changeInfo, tab) {
+    if (changeInfo.url) {
+        mdSendToContent(tabId, { cmd: grantsIsBlocked(changeInfo.url) ? "disable" : "enable" }).catch(() => {});
+    }
     // Self-heal for a toggle that was off when this worker booted: the user flips
     // "Allow user scripts", and their next page load re-registers the scripts -
     // no extension reload required. Throttled to one attempt per 30 s, and armed
@@ -2457,23 +2451,21 @@ chrome.runtime.onInstalled.addListener(function (e) {
     mdDropSessionSnapshot();
     if (e.reason === "update") {
         registerContentScripts();
-        // upstream 11.14 (a62847b-style migration, hardened): the toolbar
-        // default gained the I (copy image) and # (goto) buttons. Fires on
-        // EVERY update - the exact old default strings are the guard, so
-        // customized toolbars never match, and the migration is idempotent
-        // (a mapped toolbar no longer matches). Upstream pinned their
-        // previousVersion; we have users across several release lines
-        // (2026.10.28.1 stored "XSOCTGIRP", 2026.11.05.1 "XSOCGIRP").
+        // IMAGUS-MD: migrate our historical toolbar defaults on every update.
         cfg.get("hz", ({ hz }) => {
-            if (hz?.toolbarButtons === "XSOCGIRP" || hz?.toolbarButtons === "XSOCTGIRP") {
-                hz.toolbarButtons = "XSOCTIG#RP";
+            if (["XSOCGIRP", "XSOCTGIRP", "XSOCTIG#RP", "XSOCFTIG#RP"].includes(hz?.toolbarButtons)) {
+                hz.toolbarButtons = "XSDOCFTIG#RP";
                 updatePrefs({ hz });
             }
         });
-        // upstream 9.6 (ce1072b): add the "C" (copy URL) toolbar button for
-        // users migrating from the 8.20 line. We match the whole line with
-        // startsWith because our releases are 2026.8.20.9/.10, not the
-        // literal "2026.8.20" upstream compares against.
+        if (e.previousVersion === "2026.11.29") {
+            cfg.get("keys", ({ keys }) => {
+                if (keys) {
+                    keys.hz_fullSpace = "";
+                    updatePrefs({ keys });
+                }
+            });
+        }
         if (e.previousVersion?.startsWith("2026.8.20")) {
             cfg.get("hz", ({ hz }) => {
                 if (hz?.toolbarButtons && !hz.toolbarButtons.includes("C")) {
@@ -2504,9 +2496,18 @@ chrome.runtime.onUserScriptMessage?.addListener(onMessage);
 chrome.runtime.onUserScriptConnect?.addListener(mdRegisterContentPort);
 
 if (chrome.contextMenus) {
-    chrome.runtime.onInstalled.addListener(() => {
-        // Add context menu to toolbar button to open options page (Firefox only)
-        if (platform === "firefox") {
+    let toolbarMenuSetup = Promise.resolve();
+
+    async function setupToolbarMenus() {
+        toolbarMenuSetup = toolbarMenuSetup.then(async () => {
+            for (const id of ["open-options", "edit-site-rule"]) {
+                try {
+                    await chrome.contextMenus.remove(id);
+                } catch (err) {
+                    // It's fine if the menu item doesn't exist yet.
+                }
+            }
+
             chrome.contextMenus.create({
                 id: "open-options",
                 title: _("OPTIONS"),
@@ -2515,17 +2516,30 @@ if (chrome.contextMenus) {
                 // A repeat install must not leave an unchecked lastError.
                 void chrome.runtime.lastError;
             });
-        }
+            chrome.contextMenus.create({
+                id: "edit-site-rule",
+                title: _("EDIT_SITE_RULE"),
+                contexts: ["action"]
+            });
+        });
+        return toolbarMenuSetup;
+    }
+
+    chrome.runtime.onInstalled.addListener(() => {
+        setupToolbarMenus();
 
         // Add on-page context menu to ignore elements (if enabled in settings)
         toggleIgnoreElementMenu();
     });
+    setupToolbarMenus();
 
     chrome.contextMenus.onClicked.addListener((info, tab) => {
         if (info.menuItemId === "open-options") {
             chrome.runtime.openOptionsPage();
+        } else if (info.menuItemId === "edit-site-rule") {
+            openEditSiteRule(tab?.url);
         } else if (info.menuItemId === "ignore-element" && tab?.id) {
-            mdSendToContent(tab.id, { cmd: "ignore_element" }, { frameId: info.frameId }).catch(() => {});
+            sendTabMessage(tab.id, { cmd: "ignore_element" }, { frameId: info.frameId });
         }
     });
 }
@@ -2536,3 +2550,8 @@ cfg.get("open_settings", ({ open_settings }) => {
         chrome.runtime.openOptionsPage();
     }
 });
+
+// this will be used as substitution for XMLHttpRequest
+fetch(`${chrome.runtime.getURL("/content/async_request.js")}`)
+    .then(r => r.text())
+    .then(text => asyncRequest = text);

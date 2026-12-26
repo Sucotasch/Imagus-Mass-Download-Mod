@@ -3,20 +3,12 @@
 var manifest = chrome.runtime.getManifest();
 var cachedSieveRes = [],
     cachedPrefs = {};
+
 // Persisted sieve identity: incremented whenever cacheSieve() replaces the
 // rule array, so a content script that still holds an older array can be told
 // to refresh instead of resolving a shifted rule id. Stored in storage.local
-// so an event-page restart does not reset it to 0.
+// so a worker restart does not reset it to 0.
 var sieveRev = 0;
-
-// === MASS DOWNLOAD ===
-// FF event pages have no importScripts (WorkerGlobalScope-only API; the
-// v2026.8.20.7/8 background died with a ReferenceError here — no userScripts
-// prompt, no options page, no message handling). The modules now load via
-// the manifest background.scripts array, in the SAME order the importScripts
-// call used: service-init.js -> service-core.js -> md-dnr.js -> this file
-// (this file runs mdDnrRearm() and other top-level calls, so the modules must
-// be defined before it executes).
 
 const platform = navigator.userAgent.includes('Firefox') ? "firefox" : "chrome";
 
@@ -26,11 +18,9 @@ var asyncRequestReady = fetch(chrome.runtime.getURL("content/async_request.js"))
     .then(text => { asyncRequest = text; return text; })
     .catch(error => { console.error("Failed to load async_request.js", error); return ""; });
 
-// Background -> USER_SCRIPT transport. Firefox content scripts are an event
-// page/manifest world and `tabs.sendMessage` cannot reach the USER_SCRIPT
-// world; the injected relay that used to bridge it was page-forgeable. A
-// runtime port is extension-private and survives the page. On Chrome the same
-// port is a fallback when the user-script world has no runtime.onMessage.
+// Background -> USER_SCRIPT transport. Chrome normally uses runtime.onMessage;
+// the private port is the fallback when the user-script world has no
+// runtime.onMessage (and the only transport for Firefox user scripts).
 const mdContentPorts = new Map();
 
 function mdRegisterContentPort(port) {
@@ -57,9 +47,6 @@ function mdHasContentPort(tabId, frameId) {
     return false;
 }
 
-// The event page dies and the content reconnects its port ~1 s later. A mass
-// start fired in that window used to reject immediately with "No user-script
-// port" (F-13). Wait for the registration instead of failing once.
 function mdWaitForContentPort(tabId, frameId, timeoutMs) {
     return new Promise(function (resolve, reject) {
         const started = Date.now();
@@ -103,8 +90,6 @@ function mdSendToContent(tabId, message, opts) {
         });
     }
     if (platform === "firefox") {
-        // No port at all is the wake-up race (F-13); a frame mismatch above is
-        // a caller error and must not wait.
         return mdWaitForContentPort(tabId, null, 1500).then(function () {
             return mdSendToContent(tabId, message, opts);
         });
@@ -121,6 +106,9 @@ function mdSendToContent(tabId, message, opts) {
 }
 
 
+function sendTabMessage(tabId, message, options) {
+    return mdSendToContent(tabId, message, options || {}).catch(() => {});
+}
 const _ = function (msg) {
     try {
         return chrome.i18n.getMessage(msg) || msg;
@@ -132,7 +120,8 @@ const _ = function (msg) {
 const scriptMessages = {
     "INVALID_URL": "", "DOWNLOAD_FAILED": "", "HIDE_TOOLBAR": "", "SAVE": "", "OPEN_IN_NEW_TAB": "", "GALLERY": "", "GOTO_SEARCH": "", "ROTATE_RIGHT": "",
     "PREFERENCES": "", "CANNOT_FIND_URL": "", "ADD_TO_IGNORE_LIST": "", "COPY_URL": "", "COPY_CAPTION": "", "DOWNLOAD_START": "", "DOWNLOAD_DONE": "",
-    "COPY_IMG": "", "COPY_IMG_START": "", "COPY_IMG_DONE": "", "COPY_IMG_FAIL": "", "COPY_URL_DONE": "", "COPY_URLS_DONE": "", "COPY_CAPTION_DONE": ""
+    "COPY_IMG": "", "COPY_IMG_START": "", "COPY_IMG_DONE": "", "COPY_IMG_FAIL": "", "COPY_URL_DONE": "", "COPY_URLS_DONE": "", "COPY_CAPTION_DONE": "",
+    "FULLSCREEN": "", "SC_FULLSCREEN": "", "SAVE_ALBUM": "", "ALBUM_SAVE_START": "",
 };
 for (let key in scriptMessages) {
     scriptMessages[key] = _(key) || key;
@@ -224,6 +213,9 @@ async function updateSieve(local, retryCount = 0, useMirror = false, force = fal
     // and SieveUI.update shows the wording to a manual click.
     if (scanInProgress) return { error: 'Sieve update deferred: a scan is running', deferred: true };
 
+    // A remote repository is executable code. Refuse a plaintext transport
+    // before the fetch: a policy rejection must not fall through to the mirror
+    // or the bundled local sieve.
     if (!local) {
         let parsedRepo;
         try {
@@ -332,6 +324,7 @@ async function updateSieve(local, retryCount = 0, useMirror = false, force = fal
         const saveErr = await updatePrefs({ sieve: newSieve });
         if (saveErr) return { error: "Sieve could not be saved: " + (saveErr.message || saveErr) };
         await cfg.set({ sieveUpdateLast: Date.now() });
+        deinitTabs();
         console.info(manifest.name + ": Sieve updated from " + (useMirror ? "jsDelivr mirror" : (local ? "local" : "remote")) + " repository.");
         return { updated_sieve: newSieve };
 
@@ -569,9 +562,9 @@ function cacheSieve(newSieve) {
                 } else {
                     if (rule.res.indexOf("\n") > -1) {
                         var lines = rule.res.split(/\n+/);
-                        rule.res = RegExp(lines[0]);
-                        if (lines[1]) rule.res = [rule.res, RegExp(lines[1])];
-                    } else rule.res = RegExp(rule.res);
+                        rule.res = RegExp(lines[0], "i");
+                        if (lines[1]) rule.res = [rule.res, RegExp(lines[1], "i")];
+                    } else rule.res = RegExp(rule.res, "i");
                     cachedSieveRes[cachedSieve.length] = rule.res;
                     rule.res = true;
                 }
@@ -911,6 +904,27 @@ function mdNormalizeSieveInput(value) {
     }
 }
 
+async function openEditSiteRule(tabUrl) {
+    let domain = "";
+    try {
+        const hostname = new URL(tabUrl).hostname.toLowerCase().replace(/\.+$/, "");
+        domain = hostname.replace(/^www\./, "").split(".")[0];
+    } catch {}
+
+    let url = `${chrome.runtime.getURL("options/options.html")}#sieve`;
+    if (domain) {
+        url += `?filter=${encodeURIComponent(domain)}&expand=1`;
+    }
+    const { screen } = await chrome.storage.local.get("screen");
+    const pos = screen ? {
+        left: screen.availLeft + Math.round(screen.availWidth / 2),
+        top: screen.availTop,
+        width: Math.round(screen.availWidth / 2),
+        height: screen.availHeight
+    } : {};
+    chrome.windows.create({ type: "popup", url, ...pos });
+}
+
 async function updatePrefs(prefs, callback) {
     prefs = prefs || {};
     let saveError = null;
@@ -941,9 +955,21 @@ async function updatePrefs(prefs, callback) {
         // storage read must still see a sieve (F-02).
         const prevSieve = cachedPrefs && cachedPrefs.sieve;
 
+        // LEGACY-KEYS: migrate old single-key `keys` to keybindings overrides.
+        if (prefs.keys && typeof prefs.keys === "object") {
+            changes.keys = prefs.keys;
+            if (prefs.keybindings === undefined) prefs.keybindings = LegacyKeys.toOverrides(prefs.keys);
+        } else if (prefs.keybindings === undefined && storedPrefs.keybindings === undefined) {
+            const { keys: storedKeys } = await cfg.get("keys");
+            if (storedKeys) prefs.keybindings = LegacyKeys.toOverrides(storedKeys);
+        }
+
         for (let key in defaults) {
             let isChanged = false;
-            if (typeof defaults[key] === "object") {
+            if (key === "keybindings") {
+                newPrefs[key] = Keybindings.sanitizeOverrides(prefs[key] ?? storedPrefs[key] ?? defaults[key]);
+                isChanged = true;
+            } else if (typeof defaults[key] === "object") {
                 isChanged = true;
                 if (Array.isArray(defaults[key])) {
                     newPrefs[key] = mdPrefArray(prefs, storedPrefs, defaults, key);
@@ -989,7 +1015,6 @@ async function updatePrefs(prefs, callback) {
             processedGrants.push({ op: grant.op, url: grant.url });
         }
         newPrefs.grants = processedGrants;
-        mdCompileGrants(processedGrants);
 
         cachedPrefs = newPrefs;
         // Install the sieve before the first await of this transaction: a
@@ -1212,9 +1237,10 @@ function mdGenericFetch(url, pageUrl) {
         try { u = new URL(url); } catch (_) { resolve({ ok: false, reason: "bad-url" }); return; }
         if (!/^https?:$/.test(u.protocol)) { resolve({ ok: false, reason: "bad-scheme" }); return; }
         if (mdIsPrivateHost(u.hostname)) {
-            // A public page must not make the event page probe the user's LAN
+            // A public page must not make the worker probe the user's LAN
             // (blind SSRF). A page that is itself private (home gallery) may
-            // still link to another private host.
+            // still link to another private host. DNS/redirect rebinding is
+            // still open; this is the cheap, feature-preserving guard.
             let pageHost = '';
             try { pageHost = new URL(String(pageUrl || '')).hostname; } catch (_) { }
             if (!mdIsPrivateHost(pageHost)) { resolve({ ok: false, reason: "private-host" }); return; }
@@ -1247,11 +1273,7 @@ function handleMessage(message, sender, sendResponse) {
     }
     if (!msg.cmd) return;
 
-    // Firefox note: fire-and-forget mass-download cases below call mdAck()
-    // synchronously — in Gecko an unanswered sendMessage promise REJECTS
-    // ("message port closed"), which the abandoned feature/mv3-firefox-port
-    // branch worked around with ad-hoc "Silent Handover" handlers. A sync ack
-    // keeps the channel clean without blanket `return true` (invariant I4).
+    // Firefox note: fire-and-forget mass-download cases call mdAck() synchronously.
     const mdAck = typeof sendResponse === "function" ? () => sendResponse({}) : () => {};
 
     if (msg.cmd === "mdFetchPageResult") {
@@ -1267,7 +1289,7 @@ function handleMessage(message, sender, sendResponse) {
     switch (msg.cmd) {
         case "hello": {
             initTab(sender, sendResponse);
-            return true; // initTab is async on a cold event page
+            return true; // initTab is async on a cold worker
         }
         case "toggle":
             toggleTab(sender.tab);
@@ -1339,11 +1361,13 @@ function handleMessage(message, sender, sendResponse) {
             registerContentScripts();
             break;
         case "download":
-            // Fix E: hotlink CDNs (i.pximg.net) 403 extension-initiated
-            // downloads — declarativeNetRequest session rules substitute
-            // the Referer the gate wants. Best-effort, registry-scoped
-            // (md-dnr.js). Fire-and-forget: the authoritative gate is the
-            // alterDownload interrupt hook (onChanged below).
+            // Fix E: hotlink CDNs (i.pximg.net) 403 SW-initiated downloads
+            // — declarativeNetRequest session rules substitute the Referer
+            // the gate wants. Best-effort, registry-scoped (md-dnr.js).
+            // handleMessage is sync (returns true to hold the channel);
+            // fire-and-forget ensure here, and the authoritative gate is
+            // in the alterDownload interrupt hook (onChanged below) which
+            // re-ensures + retries once before giving up.
             mdDnrEnsureForTask(msg);
             download(msg, sender.tab, sendResponse);
             return true;
@@ -1363,6 +1387,9 @@ function handleMessage(message, sender, sendResponse) {
         }
         case "options":
             chrome.runtime.openOptionsPage();
+            break;
+        case "edit_site_rule":
+            openEditSiteRule(sender.tab?.url);
             break;
 
         case "get_file":
@@ -1395,9 +1422,10 @@ function handleMessage(message, sender, sendResponse) {
             return true;
         case "resolve": {
             if (!cachedPrefs.sieve) {
-                // Cold event page: wait for boot updatePrefs instead of
-                // dereferencing an absent sieve (F-02). One re-dispatch; the
-                // flag prevents a loop if the cache stayed empty.
+                // Cold worker: wait for the boot updatePrefs instead of
+                // dereferencing an absent sieve (F-02). One re-dispatch after
+                // the promise; the flag prevents a loop if the cache stayed
+                // empty (blocked/read error).
                 if (!message._prefsWaited && prefsReady) {
                     message._prefsWaited = true;
                     prefsReady.then(
@@ -1410,6 +1438,9 @@ function handleMessage(message, sender, sendResponse) {
                 return true;
             }
             if (typeof msg.sieveRev === 'number' && (msg.sieveRev | 0) !== sieveRev) {
+                // The page holds an older rule array; a shifted id would run
+                // the wrong rule (F-18). Send the current array once; the
+                // content refreshes and retries on the next hover.
                 if (context) context.postMessage({
                     cmd: "resolved", id: msg.id, m: null, params: msg.params,
                     sieveStale: true, sieveRev: sieveRev, sieve: cachedPrefs.sieve
@@ -1715,10 +1746,6 @@ function handleMessage(message, sender, sendResponse) {
             break;
         case 'refererDownloadReady':
             handleRefererDownloadReady(msg, sender);
-            // BT-06: the content script sends this fire-and-forget (Port.send
-            // in _downloadWithReferer, no .catch) — in Gecko an unanswered
-            // sendMessage rejects, so every settled retry raised an unhandled
-            // rejection. These two cases were the only MD ones missing mdAck().
             mdAck();
             break;
         case 'refererDownloadFailed':
@@ -1741,6 +1768,8 @@ async function deinitTabs() {
     }
 }
 
+// Produces a filename that passes both browsers' downloads API validation, which rejects
+// (rather than fixes) names that their own sanitizers would change.
 function sanitizeFilename(filename) {
     // Remove invisible format chars, replace invalid chars and control/line
     // separators, and normalize non-ASCII spaces (browser download validation
@@ -1815,20 +1844,20 @@ function getFilenameFromUrl(url) {
 }
 
 // GEN-4 (2026-09-14): an UNBOUNDED request in the worker is a documented hard
-// kill — the browser terminates a background worker whose fetch() response takes
-// more than 30 seconds to arrive — and the dying worker leaves no record of it
-// (all of the live 2026-09-13 generations ended 'abrupt': no onSuspend, no
-// error). This HEAD runs in the DOWNLOAD path (handleDownloadMass -> filename),
-// i.e. after the scan, on the very hosts that are already rate-limiting us:
-// exactly where a hang lands. The cap only ever costs a filename —
-// getFilenameFromUrl is the caller's next attempt.
+// kill — Chrome terminates a service worker whose fetch() response takes more
+// than 30 seconds to arrive — and the dying worker leaves no record of it (all
+// of the live 2026-09-13 generations ended 'abrupt': no onSuspend, no error).
+// This HEAD runs in the DOWNLOAD path (handleDownloadMass -> filename), i.e.
+// after the scan, on the very hosts that are already rate-limiting us: exactly
+// where a hang lands. The cap only ever costs a filename — getFilenameFromUrl
+// is the caller's next attempt.
 const MD_FILENAME_HEAD_MS = 5000;
 // The sieve resolver (case 'resolve', res:1 rules) fetched page bodies with no
 // cap at all. The content side gives up after da.resolutionTimeout (8 s by
 // default) and nobody is waiting for the answer any more, while the worker kept
 // the request open — the 30 s kill path above, with no symptom at all until the
-// whole session restarted. 20 s stays under the limit and far above a page that
-// is actually alive.
+// whole session restarted. 20 s stays under Chrome's limit and far above a page
+// that is actually alive.
 const MD_RESOLVE_FETCH_MS = 20000;
 
 async function getFilenameFromHeaders(url) {
@@ -1846,6 +1875,11 @@ async function getFilenameFromHeaders(url) {
         mdInflightEnd(inflightId);
     }
 }
+
+
+// Media extensions that a sieve-supplied filename may already end with.  Any other trailing
+// ".something" (e.g., "Mr. Bean") is treated as part of the name.
+const mediaFileExtension = /\.(?:jpe?g|jfif|png|apng|gif|webp|avif|heic|heif|bmp|svg|tiff?|ico|mp4|m4v|webm|mov|mkv|ogv|avi|mp3|m4a|aac|ogg|oga|opus|flac|wav)$/i;
 
 const downloadItems = {};
 
@@ -1869,6 +1903,7 @@ async function download(msg, tab, sendResponse) {
     const incognito = tab && typeof tab === "object" ? tab.incognito === true : false;
 
     const ext = msg.priorityExt ?? msg.ext;
+    const filenameHasExtension = mediaFileExtension.test(msg.filename?.trim() ?? "");
 
     // mdWithExtension also stops a supplied name from gaining a second
     // extension ('clip.mp4' + 'jpg' used to become 'clip.mp4.jpg').
@@ -1916,11 +1951,8 @@ async function download(msg, tab, sendResponse) {
         params.incognito = incognito;
     }
 
-    // FF Fix 2 (2026-09-10): Firefox allows Referer in downloads.download
-    // headers (FF 70+, MDN) — the popup-save path needs it just like the
-    // mass-download queue: pixiv's Referer gate 403s any headerless request.
-    // Registry-scoped via mdDnrRequestFor (md-dnr.js); blob payloads are
-    // already materialized and never carry a Referer.
+    // FF Fix 2: Firefox allows Referer in downloads.download headers; the
+    // popup-save path needs it just like the mass-download queue.
     if (platform === "firefox" && !objectUrl) {
         const mdDnrReq = mdDnrRequestFor(msg.url, msg.referer);
         if (mdDnrReq) params.headers = [{ name: "Referer", value: mdDnrReq.referer }];
@@ -1937,9 +1969,8 @@ async function download(msg, tab, sendResponse) {
     }
 
     // save info in case we need to use alternative downloading method.
-    // Retries (alterDownload) must register too: otherwise the SW-created blob
-    // URL is never revoked and the content never learns the retry's outcome
-    // (F-04).
+    // Retries (alterDownload) must register too: otherwise their object URL
+    // is never revoked and the content never learns the retry's outcome (F-04).
     msg.tabId = tabId;
     msg.sendResponse = sendResponse;
     msg._objectUrl = objectUrl;
@@ -1993,11 +2024,7 @@ chrome.downloads.onChanged.addListener(function (delta) {
 
         // request alternative download method
         msg.alterDownload = true;
-        // Fix E (pixiv 403, 2026-09-10): a SERVER_FORBIDDEN interrupt on a
-        // registry host means the rule was not yet installed when the
-        // download started (popup-save before any scan) — ensure it now so
-        // the alterDownload fetch below passes the gate. Registry-scoped,
-        // idempotent; non-registry hosts are untouched.
+        // Fix E (pixiv 403): ensure the DNR rule before the page fetches.
         mdDnrEnsureForTask(msg);
         if (typeof msg.sendResponse === "function") msg.sendResponse(msg);
         cleanup();
@@ -2086,7 +2113,12 @@ const MD_USER_SCRIPTS = [
         matches: ["<all_urls>"],
         world: "USER_SCRIPT",
         runAt: "document_idle",
-        js: [{ file: "content/content.js" }],
+        js: [
+            { file: "content/content.js" },
+            { file: "common/keybindings.js" },
+            { file: "common/keybindings-legacy.js" },
+            { file: "common/grants.js" },
+        ],
     },
 ];
 
@@ -2114,21 +2146,18 @@ function registerContentScripts() {
 }
 
 async function mdDoRegisterContentScripts() {
-    if (!chrome.userScripts) {
+    // 2026-12-26: on Chrome without developer mode / the per-extension grant the
+    // chrome.userScripts getter THROWS, so reading it outside try escaped as an
+    // unhandled rejection and skipped the visible notice below.
+    let us = null;
+    try { us = chrome.userScripts; } catch {}
+    if (!us) {
         mdWarnUserScriptsMissing("chrome.userScripts API not available - user scripts will not be registered");
         return;
     }
     try {
-        await chrome.userScripts.configureWorld({ csp: "script-src 'self' 'unsafe-eval'", messaging: true });
-
-        // NOTE: the onUserScriptMessage listener is NOT registered here. A user
-        // script reaches the background ONLY through that dedicated event (the
-        // userScripts docs: "they don't use onMessage"), and this function runs
-        // after an awaited chrome.storage.local.get — so registering it here
-        // left the background deaf to its own page for the whole load window and
-        // every downloadMass sent in it vanished without a trace. It is
-        // registered synchronously at the top level now, next to onMessage.
-        const have = await chrome.userScripts.getScripts();
+        await us.configureWorld({ csp: "script-src 'self' 'unsafe-eval'", messaging: true });
+        const have = await us.getScripts();
         const byId = new Map(have.map((s) => [s.id, s]));
         const missing = MD_USER_SCRIPTS.filter((s) => !byId.has(s.id));
         const changed = MD_USER_SCRIPTS.filter((s) => byId.has(s.id) && !mdSameUserScript(byId.get(s.id), s));
@@ -2139,9 +2168,9 @@ async function mdDoRegisterContentScripts() {
         // while a page loads. An unregister/register window can skip app.js and
         // then run content.js, which throws "Port is not defined" on the
         // page's first mousemove.
-        if (changed.length) await chrome.userScripts.update(changed);
-        if (missing.length) await chrome.userScripts.register(missing);
-        if (extra.length) await chrome.userScripts.unregister({ ids: extra });
+        if (changed.length) await us.update(changed);
+        if (missing.length) await us.register(missing);
+        if (extra.length) await us.unregister({ ids: extra });
         mdUsRetryAt = 0;
         try { chrome.action.setTitle({ title: MD_ACTION_TITLE }); } catch {}
     } catch(error) {
@@ -2185,10 +2214,9 @@ async function autoUpdateSieve(alarm) {
 }
 
 async function initTab(sender, sendResponse) {
-    // On a cold event page the content may say hello before the boot
-    // updatePrefs has read/compiled the sieve. Answering with `sieve:
-    // undefined` made the content deinit itself (F-19), so wait for the boot
-    // promise first.
+    // On a cold worker the content may say hello before the boot updatePrefs
+    // has read/compiled the sieve. Answering with `sieve: undefined` made the
+    // content deinit itself (F-19), so wait for the boot promise first.
     if (!cachedPrefs.sieve && prefsReady) {
         try { await prefsReady; } catch (_) { }
     }
@@ -2199,6 +2227,7 @@ async function initTab(sender, sendResponse) {
             hz: cachedPrefs.hz,
             sieve: grantsIsBlocked(sender.tab.url) ? null : cachedPrefs.sieve,
             tls: cachedPrefs.tls,
+            keybindings: cachedPrefs.keybindings,
             keys: cachedPrefs.keys,
             da: cachedPrefs.da,
             grantUrls: cachedPrefs.grantUrls,
@@ -2224,7 +2253,8 @@ async function initTab(sender, sendResponse) {
 
 async function toggleTab(tab) {
     if (!tab.url) return;
-    if (grantsIsBlocked(tab.url)) {
+    const toAllow = grantsIsBlocked(tab.url);
+    if (toAllow) {
         await grantsRemove(tab.url);
         if (grantsIsBlocked(tab.url)) {
             // still blocked, most probably RegEx is used - should be handled manually
@@ -2239,7 +2269,14 @@ async function toggleTab(tab) {
 
     // init/deinit tabs with the same origin
     let tabs = await chrome.tabs.query({ url: new URL(tab.url).origin + "/*" }) || [];
-    tabs.forEach(t => initTab({ tab: t }));
+    tabs.forEach(t =>
+        sendTabMessage(t.id,
+            {
+                cmd: toAllow ? "enable" : "disable",
+                isIframe: !!t.frameId
+            }
+        )
+    );
 }
 
 function openUrl(msg, sender) {
@@ -2278,83 +2315,9 @@ function openUrl(msg, sender) {
     }
 }
 
-// Stored grants are plain {op,url}; compile once per preference load so the
-// per-navigation check never builds a RegExp from stored text.
-let mdGrantCache = [];
-let mdGrantCacheReady = false;
-
-function mdCompileGrants(grants) {
-    if (!Array.isArray(grants)) return;
-    mdGrantCache = [];
-    mdGrantCacheReady = true;
-    for (const grant of grants) {
-        if (!grant || typeof grant.op !== "string" || typeof grant.url !== "string") continue;
-        if (grant.op === ";" || grant.op.length < 1 || grant.op.length > 2 || !grant.url) continue;
-        let re = null;
-        if (grant.op.length === 2) {
-            try {
-                re = new RegExp(grant.url, "i");
-            } catch (e) {
-                continue;
-            }
-        }
-        mdGrantCache.push({ op: grant.op, url: grant.url, re });
-    }
-}
-
-// GRANTS-1 (2026-11-05, upstream #164): a single-char op ("!:" / "+:") is
-// host-anchored — "x.com/" must match x.com and its subdomains, not
-// yandex.com (whose name ends in "x.com/"). Double-char ops stay
-// user-authored regexes, unanchored by design.
-function mdGrantHostRule(grant) {
-    if (grant._host !== undefined) return grant;
-    // A rule is "[scheme://]host[:port][/path]". Toggles store the ORIGIN
-    // (upstream 11.14 a62847b), so the scheme has to go before the authority is
-    // read: "https://x.com/" used to parse as host "https" and never matched.
-    // URL does the authority work — it also covers IPv6 ("[::1]:8080") and
-    // default ports, which the old first-slash/indexOf(":") split mangled.
-    const m = /^(?:[a-z][a-z0-9+.-]*:\/\/)?([^/?#]*)(.*)$/i.exec(grant.url) || [];
-    let u = null;
-    try { u = new URL("http://" + (m[1] || "")); } catch (e) { /* not a URL — legacy path below */ }
-    grant._host = u ? u.hostname.toLowerCase() : (m[1] || "").toLowerCase();
-    grant._port = u ? u.port : "";
-    grant._path = (m[2] || "").toLowerCase();
-    return grant;
-}
-
-function mdGrantMatches(grant, url) {
-    if (!grant || typeof grant.url !== "string" || typeof grant.op !== "string" || !grant.op) return false;
-    if (grant.url === "*") return true;
-    if (grant.re) return grant.re.test(url);
-    if (grant.op.length === 2) {
-        try { return new RegExp(grant.url, "i").test(url); } catch (e) { return false; }
-    }
-    const g = mdGrantHostRule(grant);
-    if (!g._host) return url.indexOf(grant.url) > -1; // degenerate rule ("/path") — legacy behaviour
-    let u;
-    try { u = new URL(url); } catch (e) { return false; }
-    const host = u.hostname.toLowerCase();
-    if (!(host === g._host || host.endsWith("." + g._host))) return false;
-    // upstream 11.14: a port rule matches only that port (a no-port rule
-    // matches any port, as before).
-    if (g._port && u.port !== g._port) return false;
-    return !g._path || url.toLowerCase().includes(g._path);
-}
-
 // check if Imagus is disabled on the given URL
 function grantsIsBlocked(url) {
-    if (!url) return false;
-    if (!mdGrantCacheReady) mdCompileGrants(cachedPrefs.grants);
-
-    let blocked = false;
-    for (let i = 0, len = mdGrantCache.length; i < len; ++i) {
-        const grant = mdGrantCache[i];
-        if (mdGrantMatches(grant, url)) {
-            blocked = grant.op[0] === "!";
-        }
-    }
-
-    return blocked;
+    return Grants.isBlocked(url, cachedPrefs.grants);
 }
 
 // disable Imagus on an elements with the given URL
@@ -2418,6 +2381,9 @@ chrome.action.onClicked.addListener(toggleTab);
 
 // update badge on tab update
 chrome.tabs.onUpdated.addListener(function (tabId, changeInfo, tab) {
+    if (changeInfo.url) {
+        mdSendToContent(tabId, { cmd: grantsIsBlocked(changeInfo.url) ? "disable" : "enable" }).catch(() => {});
+    }
     // Self-heal for a toggle that was off when this worker booted: the user flips
     // "Allow user scripts", and their next page load re-registers the scripts -
     // no extension reload required. Throttled to one attempt per 30 s, and armed
@@ -2450,9 +2416,9 @@ chrome.runtime.onStartup.addListener(updatePrefs);
 chrome.runtime.onStartup.addListener(function () {
     console.info(manifest.name + ': browser session started — worker start history reset (storage.session cleared)');
 });
-// Fix E (pixiv 403): DNR session rules live across event-page restarts —
-// re-mark the in-memory registry state from the live session rules so a
-// resumed page does not re-install them blindly (idempotent either way).
+// Fix E (pixiv 403): DNR session rules live across SW restarts — re-mark
+// the in-memory registry state from the live session rules so a resumed
+// SW does not re-install them blindly (idempotent either way).
 mdDnrRearm();
 mdYtDnrReady();
 chrome.tabs.onRemoved.addListener(function (tabId) { mdYtMseCleanupTab(tabId); });
@@ -2472,23 +2438,21 @@ chrome.runtime.onInstalled.addListener(function (e) {
     mdDropSessionSnapshot();
     if (e.reason === "update") {
         registerContentScripts();
-        // upstream 11.14 (a62847b-style migration, hardened): the toolbar
-        // default gained the I (copy image) and # (goto) buttons. Fires on
-        // EVERY update - the exact old default strings are the guard, so
-        // customized toolbars never match, and the migration is idempotent
-        // (a mapped toolbar no longer matches). Upstream pinned their
-        // previousVersion; we have users across several release lines
-        // (2026.10.28.1 stored "XSOCTGIRP", 2026.11.05.1 "XSOCGIRP").
+        // IMAGUS-MD: migrate our historical toolbar defaults on every update.
         cfg.get("hz", ({ hz }) => {
-            if (hz?.toolbarButtons === "XSOCGIRP" || hz?.toolbarButtons === "XSOCTGIRP") {
-                hz.toolbarButtons = "XSOCTIG#RP";
+            if (["XSOCGIRP", "XSOCTGIRP", "XSOCTIG#RP", "XSOCFTIG#RP"].includes(hz?.toolbarButtons)) {
+                hz.toolbarButtons = "XSDOCFTIG#RP";
                 updatePrefs({ hz });
             }
         });
-        // upstream 9.6 (ce1072b): add the "C" (copy URL) toolbar button for
-        // users migrating from the 8.20 line. We match the whole line with
-        // startsWith because our releases are 2026.8.20.9/.10, not the
-        // literal "2026.8.20" upstream compares against.
+        if (e.previousVersion === "2026.11.29") {
+            cfg.get("keys", ({ keys }) => {
+                if (keys) {
+                    keys.hz_fullSpace = "";
+                    updatePrefs({ keys });
+                }
+            });
+        }
         if (e.previousVersion?.startsWith("2026.8.20")) {
             cfg.get("hz", ({ hz }) => {
                 if (hz?.toolbarButtons && !hz.toolbarButtons.includes("C")) {
@@ -2510,18 +2474,27 @@ chrome.runtime.onMessage?.addListener(onMessage);
 // A user script's message is delivered to onUserScriptMessage ONLY (the
 // dedicated handler — see the userScripts docs), so this listener must be
 // registered SYNCHRONOUSLY at the top level, exactly like onMessage above.
-// Live 2026-09-13 21:09 (Chrome): the page found ~180 items while the worker
-// took over 8 — the old registration lived at the end of the async
-// registerContentScripts(), i.e. beyond an awaited chrome.storage.local.get,
-// and everything the page sent during that window was dropped silently (the
-// sender cannot tell, see Port.send in common/app.js).
+// Live 2026-09-13 21:09: the page found ~180 items while the worker took over 8
+// — the old registration lived at the end of the async registerContentScripts(),
+// i.e. beyond an awaited chrome.storage.local.get, and everything the page sent
+// during that boot window was dropped silently (the sender cannot tell, see
+// Port.send in common/app.js).
 chrome.runtime.onUserScriptMessage?.addListener(onMessage);
 chrome.runtime.onUserScriptConnect?.addListener(mdRegisterContentPort);
 
 if (chrome.contextMenus) {
-    chrome.runtime.onInstalled.addListener(() => {
-        // Add context menu to toolbar button to open options page (Firefox only)
-        if (platform === "firefox") {
+    let toolbarMenuSetup = Promise.resolve();
+
+    async function setupToolbarMenus() {
+        toolbarMenuSetup = toolbarMenuSetup.then(async () => {
+            for (const id of ["open-options", "edit-site-rule"]) {
+                try {
+                    await chrome.contextMenus.remove(id);
+                } catch (err) {
+                    // It's fine if the menu item doesn't exist yet.
+                }
+            }
+
             chrome.contextMenus.create({
                 id: "open-options",
                 title: _("OPTIONS"),
@@ -2530,17 +2503,30 @@ if (chrome.contextMenus) {
                 // A repeat install must not leave an unchecked lastError.
                 void chrome.runtime.lastError;
             });
-        }
+            chrome.contextMenus.create({
+                id: "edit-site-rule",
+                title: _("EDIT_SITE_RULE"),
+                contexts: ["action"]
+            });
+        });
+        return toolbarMenuSetup;
+    }
+
+    chrome.runtime.onInstalled.addListener(() => {
+        setupToolbarMenus();
 
         // Add on-page context menu to ignore elements (if enabled in settings)
         toggleIgnoreElementMenu();
     });
+    setupToolbarMenus();
 
     chrome.contextMenus.onClicked.addListener((info, tab) => {
         if (info.menuItemId === "open-options") {
             chrome.runtime.openOptionsPage();
+        } else if (info.menuItemId === "edit-site-rule") {
+            openEditSiteRule(tab?.url);
         } else if (info.menuItemId === "ignore-element" && tab?.id) {
-            mdSendToContent(tab.id, { cmd: "ignore_element" }, { frameId: info.frameId }).catch(() => {});
+            sendTabMessage(tab.id, { cmd: "ignore_element" }, { frameId: info.frameId });
         }
     });
 }
@@ -2551,3 +2537,8 @@ cfg.get("open_settings", ({ open_settings }) => {
         chrome.runtime.openOptionsPage();
     }
 });
+
+// this will be used as substitution for XMLHttpRequest
+fetch(`${chrome.runtime.getURL("/content/async_request.js")}`)
+    .then(r => r.text())
+    .then(text => asyncRequest = text);

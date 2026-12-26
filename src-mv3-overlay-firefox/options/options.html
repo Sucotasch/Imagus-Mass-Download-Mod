@@ -6,7 +6,9 @@
 	<link rel="stylesheet" href="./options.css">
 	<script src="./options-init.js"></script>
 	<script src="../common/app.js"></script>
+	<script src="../common/keybindings.js"></script>
 	<script src="./options.js"></script>
+	<script src="./shortcuts.js"></script>
 	<script src="./SieveUI.js"></script>
 	<script src="../lib/ace/ace.js"></script>
 	<script src="../lib/ace/ext-language_tools.js"></script>
@@ -16,6 +18,8 @@
 	<nav id="nav_menu">
 		<a href="#settings" data-lng="SC_PREFS"></a>
 		<a href="#tools" data-lng="SHORTCUTS"></a>
+		<!-- IMAGUS-MD: mass download tab -->
+		<a href="#mass" data-lng="DA_MASS_DOWNLOAD"></a>
 		<a href="#sieve" data-lng="NAV_SIEVE"></a>
 		<a href="#grants" data-lng="NAV_GRANTS"></a>
 		<a href="#info" data-lng="NAV_INFO"></a>
@@ -43,6 +47,7 @@
 							</svg>
 						</button>
 						<div id="menu_dropdown" class="menu_dropdown">
+							<!-- IMAGUS-MD: export sieve option -->
 							<label class="menu_check" data-lngattr="title" data-lng="PREF_EXPORT_SIEVE_HINT">
 								<input type="checkbox" id="prefs_export_sieve">
 								<span data-lng="PREF_EXPORT_SIEVE"></span>
@@ -70,6 +75,7 @@
 					<select id="hz_deactivate" name="hz_deactivate" class="fn number">
 						<option value="0" data-lng="HZ_ENABLED"></option>
 						<option value="1" selected data-lng="HZ_DISABLED"></option>
+						<option value="2" data-lng="HZ_ENABLED_PAGE_RELOAD"></option>
 					</select>
 					<span class="clean" data-lng="HZ_ENDIS_WHEN"></span>
 					<select name="hz_actTrigger" class="fn">
@@ -227,7 +233,7 @@
 				<label for="hz_mediaVolume" data-lng="HZ_MEDIAVOLUME"></label>
 				<span>
 					<output for="hz_mediaVolume"></output>
-					<input id="hz_mediaVolume" name="hz_mediaVolume" type="range" step="10" min="0" max="100">
+					<input id="hz_mediaVolume" name="hz_mediaVolume" type="range" step="1" min="0" max="100">
 				</span>
 			</div>
 
@@ -375,6 +381,7 @@
 						<option value="1" selected data-lng="TOOLBAR_IMG"></option>
 						<option value="2" data-lng="TOOLBAR_CORNER"></option>
 						<option value="3" data-lng="TOOLBAR_ALWAYS"></option>
+						<option value="5" data-lng="TOOLBAR_EXPANDED"></option>
 						<option value="4" data-lng="TOOLBAR_NEVER"></option>
 					</select>
 				</span>
@@ -390,14 +397,6 @@
 			</div>
 
 			<h4 data-lng="HZ_APPEARANCE"></h4>
-
-			<div class="prow">
-				<label for="hz_cursorHints" data-lng="HZ_CURSORHINTS"></label>
-				<span>
-					<input id="hz_cursorHints" name="hz_cursorHints" type="checkbox" checked>
-					<label for="hz_cursorHints" class="checkbox"></label>
-				</span>
-			</div>
 
 			<div class="prow tiptop">
 				<div class="tip" data-lng="HZ_MARKONHOVER_TIP"></div>
@@ -451,6 +450,14 @@
 			</div> -->
 
 			<div class="prow">
+				<label for="hz_cursorHintsOnHovered" data-lng="HZ_CURSORHINTSONHOVERED"></label>
+				<span>
+					<input id="hz_cursorHintsOnHovered" name="hz_cursorHintsOnHovered" type="checkbox" checked>
+					<label for="hz_cursorHintsOnHovered" class="checkbox"></label>
+				</span>
+			</div>
+
+			<div class="prow">
 				<label for="hz_placement" data-lng="HZ_PLACEMENT"></label>
 				<span>
 					<select id="hz_placement" name="hz_placement" class="number">
@@ -482,13 +489,37 @@
 				</span>
 			</div>
 
-			<!-- <div class="prow">
+			<div class="prow">
+				<label for="hz_displayMessages" data-lng="HZ_DISPLAYMESSAGES"></label>
+				<span>
+					<input id="hz_displayMessages" name="hz_displayMessages" type="checkbox" checked>
+					<label for="hz_displayMessages" class="checkbox"></label>
+				</span>
+			</div>
+
+			<div class="prow">
+				<label for="hz_useAnimations" data-lng="HZ_USEANIMATIONS"></label>
+				<span>
+					<input id="hz_useAnimations" name="hz_useAnimations" type="checkbox" checked>
+					<label for="hz_useAnimations" class="checkbox"></label>
+				</span>
+			</div>
+
+			<div class="prow">
+				<label for="hz_cursorHints" data-lng="HZ_CURSORHINTS"></label>
+				<span>
+					<input id="hz_cursorHints" name="hz_cursorHints" type="checkbox" checked>
+					<label for="hz_cursorHints" class="checkbox"></label>
+				</span>
+			</div>
+
+			<div class="prow">
 				<label for="hz_move" data-lng="HZ_MOVE"></label>
 				<span>
 					<input id="hz_move" name="hz_move" type="checkbox" checked>
 					<label for="hz_move" class="checkbox"></label>
 				</span>
-			</div> -->
+			</div>
 
 			<!-- <div class="prow advanced">
 				<label for="hz_follow" data-lng="HZ_FOLLOW"></label>
@@ -584,7 +615,10 @@
 				<label data-lng="TLS_SENDIMGTO" for="tls_sendToHosts" class="advanced"></label>
 				<textarea id="tls_sendToHosts" name="tls_sendToHosts" rows="8" class="advanced expand"></textarea>
 			</div>
+		</section>
 
+		<!-- IMAGUS-MD: mass download settings tab -->
+		<section id="mass_sec" class="" style="display: none;">
 			<h4 data-lng="DA_MASS_DOWNLOAD">Mass Download</h4>
 
 			<div class="prow wrap">
@@ -708,6 +742,7 @@
 		</section>
 
 		<section id="tools_sec" class="" style="display: none;">
+			<h4 data-lng="SHORTCUTS"></h4>
 			<div class="prow left advanced">
 				<span>
 					<input id="hz_scOffInInput" name="hz_scOffInInput" type="checkbox" checked>
@@ -732,73 +767,26 @@
 				<label for="hz_scrollVideoWithCtrl" data-lng="SC_SCRLVIDWITHKEY"></label>
 			</div>
 
+			<div class="prow left">
+				<span>
+					<input id="hz_singleArrowTimeJumpInAlbum" name="hz_singleArrowTimeJumpInAlbum" type="checkbox">
+					<label for="hz_singleArrowTimeJumpInAlbum" class="checkbox"></label>
+				</span>
+				<label for="hz_singleArrowTimeJumpInAlbum" data-lng="SC_SINGLE_ARROW_SEEK"></label>
+			</div>
+
+			<h4 data-lng="SC_EDITOR_HEADING"></h4>
+			<div id="shortcut_editor" class="shortcut-editor"></div>
+
+			<h4>On Media (audio/video)</h4>
 			<ul class="sub_shortcuts">
-				<li><b>Esc</b> <label data-lng="HZ_SC_CLEAR"></label></li>
-				<li><b>Alt + Shift +</b> <input id="keys_hz-toggle" name="keys_hz-toggle" value="D" data-altshift="true"> <label for="keys_hz-toggle" data-lng="HZ_SC_TOGGLE"></label></li>
-				<li><b>Alt + Shift +</b> <input id="keys_hz-preload" name="keys_hz-preload" value="L" data-altshift="true"> <label for="keys_hz-preload" data-lng="HZ_SC_PRELOAD"></label></li>
-				<li><label for="keys_hz-fullZm"><input id="keys_hz-fullZm" name="keys_hz-fullZm" value="Z">, <b>Enter</b><span class="extra"></span> <span data-lng="HZ_SC_FULLZOOM"></span></label></li>
-				<li><label for="keys_gallery"><input id="keys_gallery" name="keys_gallery" value=""> <span data-lng="HZ_SC_GALLERY"></span></label></li>
-				<li><label for="keys_hiResToggle"><input id="keys_hiResToggle" name="keys_hiResToggle" value=""> <span data-lng="SC_HIRES"></span></label></li>
-				<li><label for="keys_hz-fullSpace"><input id="keys_hz-fullSpace" name="keys_hz-fullSpace" value="F"> <span data-lng="HZ_SC_FULLSPACE"></span></label></li>
-				<li><label for="keys_toggleScaleUp"><input id="keys_toggleScaleUp" name="keys_toggleScaleUp" value=""> <span data-lng="SC_TOGGSCALEUP"></span></label></li>
-				<li><label for="keys_hz-caption"><input id="keys_hz-caption" name="keys_hz-caption" value="C"> <span data-lng="HZ_SC_CAPTION"></span></label></li>
-				<li><label for="keys_openTab"><input id="keys_openTab" name="keys_openTab" value="O"> <span data-lng="HZ_SC_OPEN"></span></label></li>
-				<li><label for="keys_hz-history"><input id="keys_hz-history" name="keys_hz-history" value="H"> <span data-lng="HZ_SC_HISTORY"></span></label></li>
-				<li><label for="keys_downloadAll"><input id="keys_downloadAll" name="keys_downloadAll" value="Q" data-altshift="true">, <b>Ctrl + Q</b> <span data-lng="HZ_SC_MASS_DOWNLOAD"></span></label></li>
-				<li><label for="keys_hz-save"><input id="keys_hz-save" name="keys_hz-save" value="">, <b>Ctrl + S</b> <span data-lng="HZ_SC_SAVE"></span></label></li>
-				<li><label for="keys_hz-reset"><input id="keys_hz-reset" name="keys_hz-reset" value="">, <b>Esc</b> <span data-lng="HZ_SC_RESET"></span></label></li>
-				<li>
-					<label for="keys_framePrev">
-						<input id="keys_framePrev" name="keys_framePrev"> /
-						<input id="keys_frameNext" name="keys_frameNext">
-						<span data-lng="HZ_SC_FRAMESTEP"></span>
-					</label>
-				</li>
-				<li><label for="keys_hz-copy"><input id="keys_hz-copy" name="keys_hz-copy" value="">, <b>Ctrl + C</b> <label data-lng="HZ_SC_COPY"></label></li>
-				<li><label for="keys_copyImg"><input id="keys_copyImg" name="keys_copyImg" value=""> <label data-lng="SC_COPY_IMG"></label></li>
-				<li><b>+</b> / <b>-</b> <span data-lng="SC_ZOOMINOUT"></span></li>
-
-				<li style="list-style-type: none" class="shortcuts">
-					<label><input name="keys_prefs" value="P"> <span data-lng="SC_PREFS"></span></label>
-					<label><input name="keys_flipH" value="Q"> <span data-lng="SC_FLIPV"></span></label>
-					<label><input name="keys_flipV" value="W"> <span data-lng="SC_FLIPH"></span></label>
-					<label><input name="keys_rotL" value="E"> <span data-lng="SC_ROTL"></span></label>
-					<label><input name="keys_rotR" value="R"> <span data-lng="SC_ROTR"></span></label>
-					<label><input name="keys_send" value="S"> <span data-lng="SC_SENDTO"></span></label>
-					<label><input name="keys_mOrig"> <span data-lng="SC_MORIG"></span></label>
-					<label><input name="keys_mFit"> <span data-lng="SC_MFIT"></span></label>
-					<label><input name="keys_mFitBoth"> <span data-lng="SC_MFITBOTH"></span></label>
-					<label><input name="keys_mFitW"> <span data-lng="SC_MFITW"></span></label>
-					<label><input name="keys_mFitH"> <span data-lng="SC_MFITH"></span></label>
-					<label><input name="keys_mZoomLock"> <span data-lng="SC_MZOOMLOCK"></span></label>
-				</li>
-
-				<li style="list-style-type: none"><h4>In album</h4></li>
-				<li><b>Space</b>, <b>Right</b>, <b>PageDown</b>, <b>Wheel Down</b> Step forward</li>
-				<li><b>Shift + Space</b>, <b>Left</b>, <b>PageUp</b>, <b>Wheel Up</b> Step backward</li>
-				<li><b>Shift + Left/Right, <b>Shift + PageUp/PageDown</b></b> Step 5 items backward/forward</li>
-				<li><b>Home</b>, <b>End</b> Jump to start/end</li>
-				<li><b>Shift + End</b> Jump to number, or search for captions</li>
-
-				<li style="list-style-type: none"><h4>On media (audio/video)</h4></li>
 				<li><b>Click the top 2/3</b> Close</li>
 				<li><b>Click the bottom 1/3</b> Play/Pause</li>
-				<li><label for="keys_pause"><input id="keys_pause" name="keys_pause" value="Space">, <b>Ctrl + Space</b> Play/Pause, <b>hold</b> to increase playback rate</label></li>
-				<li><b>Shift + Space</b> Show/Hide controls</li>
-				<li><b>Left / Right / Wheel</b> (<b>+ Ctrl</b> in album) Backward/forward 5s (<b>+ Shift</b>: 15s)</li>
-				<li style="list-style-type: none">
-					<span>
-						<input id="hz_singleArrowTimeJumpInAlbum" name="hz_singleArrowTimeJumpInAlbum" type="checkbox">
-						<label for="hz_singleArrowTimeJumpInAlbum" class="checkbox"></label>
-					</span>
-					<label for="hz_singleArrowTimeJumpInAlbum">Use single <b>Right/Left</b> in albums</label>
-				</li>
-				<li><b>Up/Down</b> Adjust volume</li>
-				<li><b>Shift + Up/Down</b> Speed up/down</li>
-				<li><b>, / .</b> Backward/forward one frame</li>
-				<li><b>M</b> Mute/unmute</li>
+				<li><b>Wheel</b> Backward/forward 5s (<b>+ Ctrl</b> in album)</li>
+			</ul>
 
-				<li style="list-style-type: none"><h4>Full-Zoom mode</h4></li>
+			<h4>Full-Zoom mode</h4>
+			<ul class="sub_shortcuts">
 				<li><b>Wheel</b> to Zoom-in/Zoom-out:</li>
 				<ul>
 					<li>Over the image/media</li>
@@ -830,14 +818,14 @@
 				</div>
 				<span id="sieve_count" data-lng="SIV_RULES_CNT" data-lngattr="title"></span>
 				<div class="action_buttons">
-					<span data-action="new-rule" data-lng="SIV_BUTT_NEW" data-lngattr="title">+</span>
-					<span data-action="delete-rules" data-lng="SIV_BUTT_DEL" data-lngattr="title">-</span>
-					<span data-action="toggle-rules" data-lng="SIV_BUTT_TOGGLE" data-lngattr="title">&Oslash;</span>
-					<span data-action="import-rules" data-lng="SIV_BUTT_IMP" data-lngattr="title">&darr;</span>
-					<span data-action="export-rules" data-lng="SIV_BUTT_EXP" data-lngattr="title">&uarr;</span>
-					<span data-action="copy-rules" data-lng="SIV_BUTT_COPY" data-lngattr="title">&#x1F4CB;</span>
-					<span data-action="update-rules" data-lng="SIV_BUTT_UPD" data-lngattr="title">&dArr;</span>
-					<span data-action="show-details" data-lng="DETAILS" data-lngattr="title">&equiv;</span>
+					<span data-action="new-rule" data-lng="SIV_BUTT_NEW" data-lngattr="title"></span>
+					<span data-action="delete-rules" data-lng="SIV_BUTT_DEL" data-lngattr="title"></span>
+					<span data-action="toggle-rules" data-lng="SIV_BUTT_TOGGLE" data-lngattr="title"></span>
+					<span data-action="import-rules" data-lng="SIV_BUTT_IMP" data-lngattr="title"></span>
+					<span data-action="export-rules" data-lng="SIV_BUTT_EXP" data-lngattr="title"></span>
+					<span data-action="copy-rules" data-lng="SIV_BUTT_COPY" data-lngattr="title"></span>
+					<span data-action="update-rules" data-lng="SIV_BUTT_UPD" data-lngattr="title"></span>
+					<span data-action="show-details" data-lng="DETAILS" data-lngattr="title"></span>
 				</div>
 			</div>
 
@@ -851,6 +839,7 @@
 							<label for="tls_autoUpdateSieve" class="checkbox"></label>
 						</span>
 					</div>
+					<!-- IMAGUS-MD: configurable sieve repository -->
 					<div class="prow tiptop right">
 						<label for="sieveRepository" data-lng="SIV_REPO"></label>
 						<span>
@@ -892,15 +881,13 @@
 				<input name="site" type="text" placeholder="List of names for sieve rules (optional, separated by commas)" data-lng="GRNT_" data-lngattr="placeholder"> -->
 
 				<div class="action_buttons">
-					<span data-action="show-details" class="button" data-lng="DETAILS" data-lngattr="title">?</span>
+					<span data-action="show-details" class="button" data-lng="DETAILS" data-lngattr="title"></span>
 				</div>
 			</div>
 
 			<div class="prow wrap">
-				<label>
-					<span data-lng="GRNT_WEBSITE"></span>
-					<textarea class="grants" name="grants_" tabindex="1" data-lng="GRNT_RULEPERLINE"  data-lngattr="placeholder"></textarea>
-				</label>
+				<label for="grants_" data-lng="GRNT_WEBSITE"></label>
+				<textarea id="grants_" class="grants" name="grants_" tabindex="1" data-lng="GRNT_RULEPERLINE"  data-lngattr="placeholder"></textarea>
 			</div>
 
 			<div class="prow wrap">
@@ -919,8 +906,8 @@
 
 		<section id="info_sec" class="" style="display: none;">
 			<!-- <div class="action_buttons">
-				<span data-action="prefs-import" data-lng="PREF_IMPORT" data-lngattr="title">&darr;</span>
-				<span data-action="prefs-export" data-lng="PREF_EXPORT" data-lngattr="title">&uarr;</span>
+			<span data-action="prefs-import" data-lng="PREF_IMPORT" data-lngattr="title"></span>
+			<span data-action="prefs-export" data-lng="PREF_EXPORT" data-lngattr="title"></span>
 			</div> -->
 
 			<h3></h3>
@@ -967,4 +954,3 @@
 		<span class="hint" data-lng="IMPR_HINT"></span>
 	</div>
 </body>
-</html>

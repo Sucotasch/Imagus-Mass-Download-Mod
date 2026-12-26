@@ -57,13 +57,13 @@
 		"message": "Zakázat"
 	},
 	"HZ_ENDIS_WHEN": {
-		"message": ", je-li stisknuto"
+		"message": "při stisknutí"
 	},
 	"HZ_ENDIS_NONE": {
 		"message": "nic"
 	},
 	"HZ_ENDIS_TIP": {
-		"message": "<b>Zakázat</b>, je-li stisknuto <b>nic</b> - vždy bez výjimky povolit.\n<b>Zakázat</b>, je-li stisknuto (<b>klávesu/tlačítko</b>) - vždy povolit, pokud není klávesa/tlačítko drženo stisknuté.\n<b>Povolit</b>, je-li stisknuto <b>nic</b> - vždy bez výjimky zakázat.\n<b>Povolit</b>, je-li stisknuto (<b>klávesu/tlačítko</b>) - povolit jen když držím klávesu/tlačítko stisknuté."
+		"message": "<b>Zakázat</b>, je-li stisknuto <b>nic</b> - vždy povolit.\n<b>Zakázat</b>, je-li stisknuto (<b>klávesa/tlačítko</b>) - zakázat pouze při držení vybrané klávesy/tlačítka, jinak povolit.\n<b>Povolit</b>, je-li stisknuto <b>nic</b> - vždy zakázat.\n<b>Povolit</b>, je-li stisknuto (<b>klávesa/tlačítko</b>) - povolit pouze při držení modifikační klávesy/tlačítka, jinak zakázat.\n<b>Povoleno do obnovení stránky</b> - funguje jako <b>Povolit</b> a do obnovení stránky se přepne na <b>Zakázat</b>, je-li stisknuto (<b>klávesa/tlačítko</b>)."
 	},
 	"HZ_DELAY": {
 		"message": "Prodleva zobrazení (ms)"
@@ -164,30 +164,6 @@
 	"HZ_WAITHIDE": {
 		"message": "Počkat před zvětšením dalšího obrázku"
 	},
-	"HZ_SC_TOGGLE": {
-		"message": "zakázat/povolit pro aktuální doménu"
-	},
-	"HZ_SC_PRELOAD": {
-		"message": "přednačíst obrázky na stránce"
-	},
-	"HZ_SC_FULLZOOM": {
-		"message": "režim plného zvětšení (<b>+ Shift</b> pro jiný režim pohybu)"
-	},
-	"HZ_SC_FULLSPACE": {
-		"message": "přepnout využití veškerého volného místa"
-	},
-	"HZ_SC_CAPTION": {
-		"message": "zalomit text titulku (<b>+ Shift</b> pro skrytí)"
-	},
-	"HZ_SC_OPEN": {
-		"message": "otevřít obrázek v novém panelu (<b>+ Shift</b> otevřít panel v pozadí, <b>+ Ctrl</b> pro vyskakovací okno)"
-	},
-	"HZ_SC_RESET": {
-		"message": "zavřít náhled a zastavit načítání jeho obsahu"
-	},
-	"SC_ZOOMINOUT": {
-		"message": "Přiblížit / oddálit"
-	},
 	"SC_PREFS": {
 		"message": "Nastavení"
 	},
@@ -217,9 +193,6 @@
 	},
 	"SC_MFITH": {
 		"message": "Roztáhnout na výšku"
-	},
-	"SC_SENDTO": {
-		"message": "Odeslat obrázek do..."
 	},
 	"OP_ZOOM": {
 		"message": "Vynutit otevření obrázku v náhledu pomocí Ctrl + pravé tlačítko myši"
@@ -350,9 +323,6 @@
 	"HZ_HISTORY_TIP": {
 		"message": "Zobrazíte-li obrázek z odkazu v náhledu, bude přidán do historie prohlížeče, stejně jako kdybyste na něj klikli (obvykle takový odkaz změní barvu na fialovou).\nAlba budou do historie přidána až po zobrazení dvou obrázků z nich.\nPomocí klávesových zkratek (viz níže) můžete tyto odkazy z/do historie přidat/odebrat ručně.\nPomocí <b>Shift + klávesová zkratka</b> můžete tuto funkci globálně povolit/zakázat."
 	},
-	"HZ_SC_HISTORY": {
-		"message": "přidat/smazat z historie"
-	},
 	"IMPR_CLEAR_DATA": {
 		"message": "Před importem vymazat data"
 	},
@@ -416,12 +386,6 @@
 	"HZ_FZONPRESS_LONG": {
 		"message": "dlouhé kliknutí"
 	},
-	"HZ_SC_SAVE": {
-		"message": "uložit obsah náhledu"
-	},
-	"HZ_SC_COPY": {
-		"message": "kopírovat URL (stisknutím dvakrát zkopírujete text titulku)"
-	},
 	"SIV_CACHERES": {
 		"message": "Cachovat vypočítaný obsah"
 	},
@@ -457,6 +421,15 @@
 	},
 	"HZ_MEDIAVOLUME": {
 		"message": "Výchozí hlasitost médií (v %)"
+	},
+	"HZ_MEDIAVOLORIENT": {
+		"message": "Orientace ovládání hlasitosti"
+	},
+	"HZ_MEDIAVOLORIENT_VERTICAL": {
+		"message": "Svislá"
+	},
+	"HZ_MEDIAVOLORIENT_HORIZONTAL": {
+		"message": "Vodorovná"
 	},
 	"APP_READY": {
 		"message": "Skvělé! \"Imagus\" je nyní připraven."
@@ -494,9 +467,6 @@
 	"IMPR_HINT": {
 		"message": "Esc: zavřít | Ctrl + Enter: import z textu | Alt + R: nahradit data | Alt + C: vymazání dat"
 	},
-	"CLEAR": {
-		"message": "Vymazat"
-	},
 	"HZ_FZDEFAULT": {
 		"message": "Vždy zobrazit v režimu plného přiblížení"
 	},
@@ -511,12 +481,6 @@
 	},
 	"HZ_FZTOOLBAR": {
 		"message": "Zobrazit panel nástrojů"
-	},
-	"HZ_SC_GALLERY": {
-		"message": "přepnout režim galerie"
-	},
-	"SC_HIRES": {
-		"message": "přepnout obrázek s vysokým rozlišením"
 	},
 	"TOOLBAR_IMG": {
 		"message": "při najetí na obrázek"
@@ -582,7 +546,7 @@
 		"message": "Nikdy smyčka"
 	},
 	"HZ_TOOLBAR_BTNS_TIP": {
-		"message": "Možná tlačítka:\n<b>X</b> - skrýt panel nástrojů\n<b>S</b> - uložit (stáhnout)\n<b>O</b> - otevřít v novém panelu/okně\n<b>C</b> - zkopírovat URL (nebo album)\n<b>T</b> - zkopírovat text titulku\n<b>I</b> - kopírovat obrázek nebo snímek videa\n<b>G</b> - režim galerie\n<b>#</b> - přejít na / hledat\n<b>R</b> - otočit\n<b>P</b> - otevřít nastavení\n\nVýchozí: XSOCTIG#RP"
+		"message": "Možná tlačítka:\n<b>X</b> - skrýt panel nástrojů\n<b>S</b> - uložit (stáhnout)\n<b>D</b> - save whole album\n<b>O</b> - otevřít v novém panelu/okně\n<b>C</b> - zkopírovat URL (nebo album)\n<b>T</b> - zkopírovat text titulku\n<b>I</b> - kopírovat obrázek nebo snímek videa\n<b>G</b> - režim galerie\n<b>#</b> - přejít na / hledat\n<b>R</b> - otočit\n<b>F</b> - přepnout celou obrazovku\n<b>P</b> - otevřít nastavení\n\nVýchozí: XSDOCFTIG#RP"
 	},
 	"IGNORE_ELEMENT": {
 		"message": "Ignorovat prvek..."
@@ -638,17 +602,11 @@
 	"SC_MFITBOTH": {
 		"message": "Přizpůsobit obojímu"
 	},
-	"HZ_SC_FRAMESTEP": {
-		"message": "O jeden snímek zpět/vpřed"
-	},
 	"HZ_INVERTWHEEL": {
 		"message": "Obrátit směr kolečka myši (hlasitost a časová osa)"
 	},
 	"HZ_HIDECONTROLS_TIP": {
 		"message": "<b>-1</b> - vždy skryté\n<b>0</b> - vždy viditelné\n<b>&gt;0</b> - skrýt po zadané době (ms)\n\nTaké viditelné při pozastavení a při podržení mezerníku. Lze přepínat pomocí Shift+Space."
-	},
-	"HZ_SC_CLEAR": {
-		"message": "pro vymazání aktivní klávesové zkratky na této stránce"
 	},
 	"HZ_SAVEDIR": {
 		"message": "Složka v Downloads pro uložení"
@@ -662,11 +620,563 @@
 	"HZ_SCALEUP_TIP": {
 		"message": "Lze také přepínat pomocí klávesové zkratky."
 	},
-	"SC_TOGGSCALEUP": {
-		"message": "přepnout zvětšení malých obrázků tak, aby se vešly do okna"
+	"COPY_URL": {
+		"message": "Kopírovat URL\nDvojité kliknutí: zkopírovat celé album"
 	},
-	"HZ_SC_MASS_DOWNLOAD": {
-		"message": "mass-download from the current page"
+	"CLEAR": {
+		"message": "Vymazat"
+	},
+	"COPY_CAPTION": {
+		"message": "Zkopírovat text titulku"
+	},
+	"SEARCH_TIP": {
+		"message": "Lze použít regulární výrazy.\nZakončete jednou mezerou pro vyhledávání také v poznámkách.\nZakončete dvěma mezerami pro vyhledávání ve všech polích.\nZadejte číslo pro vyhledání pravidla podle indexu.\nZačněte s <b>!</b> pro invertování vyhledávání."
+	},
+	"ALLRULES": {
+		"message": "Všechna pravidla"
+	},
+	"COPY_CAPTION_DONE": {
+		"message": "Text titulku zkopírován"
+	},
+	"COPY_IMG": {
+		"message": "Kopírovat obrázek"
+	},
+	"COPY_IMG_DONE": {
+		"message": "Obrázek zkopírován"
+	},
+	"COPY_IMG_FAIL": {
+		"message": "Kopírování obrázku se nezdařilo"
+	},
+	"COPY_IMG_START": {
+		"message": "Kopírování obrázku..."
+	},
+	"COPY_URLS_DONE": {
+		"message": "Všechny adresy URL byly zkopírovány"
+	},
+	"COPY_URL_DONE": {
+		"message": "Adresa URL byla zkopírována"
+	},
+	"DOWNLOAD_DONE": {
+		"message": "Stahování dokončeno"
+	},
+	"DOWNLOAD_START": {
+		"message": "Stahování..."
+	},
+	"ASYNC_RULES": {
+		"message": "Vynutit asynchronní požadavky"
+	},
+	"FULLSCREEN": {
+		"message": "Celá obrazovka"
+	},
+	"HZ_CURSORHINTS": {
+		"message": "Zobrazovat ikony akcí kolečka myši vedle kurzoru"
+	},
+	"HZ_DISPLAYMESSAGES": {
+		"message": "Zobrazovat informační zprávy"
+	},
+	"HZ_USEANIMATIONS": {
+		"message": "Používat plynulé přechody"
+	},
+	"SC_FULLSCREEN": {
+		"message": "přepnout na celou obrazovku"
+	},
+	"TOOLBAR_EXPANDED": {
+		"message": "vždy rozbalený"
+	},
+	"SC_ACTION_POPUP_CANCEL": {
+		"message": "Zrušit vyskakovací okno, které se ještě nezobrazilo"
+	},
+	"SC_ACTION_MEDIA_PLAY_PAUSE": {
+		"message": "Přehrát nebo pozastavit (podržením dvojitá rychlost)"
+	},
+	"SC_ACTION_GENERAL_PRELOAD": {
+		"message": "Přednačíst obrázky této stránky"
+	},
+	"SC_ACTION_GENERAL_TOGGLE_SITE": {
+		"message": "Zapnout nebo vypnout Imagus pro tento web"
+	},
+	"SC_ACTION_SAVE_SAVE": {
+		"message": "Uložit"
+	},
+	"SC_ACTION_SAVE_COPY_IMAGE": {
+		"message": "Zkopírovat obrázek nebo snímek videa"
+	},
+	"SC_ACTION_SAVE_COPY_URL": {
+		"message": "Zkopírovat URL (dvakrát pro titulek)"
+	},
+	"SC_ACTION_VIEW_ZOOM_IN": {
+		"message": "Přiblížit"
+	},
+	"SC_ACTION_VIEW_ZOOM_OUT": {
+		"message": "Oddálit"
+	},
+	"SC_ACTION_ALBUM_GRID": {
+		"message": "Zobrazit nebo skrýt mřížku alba"
+	},
+	"SC_ACTION_VIEW_HI_RES": {
+		"message": "Přepnout mezi vysokým a nízkým rozlišením"
+	},
+	"SC_ACTION_VIEW_HI_RES_DEFAULT": {
+		"message": "Přepnout rozlišení a změnit výchozí hodnotu do obnovení stránky"
+	},
+	"SC_ACTION_POPUP_HIDE": {
+		"message": "Skrýt vyskakovací okno a zastavit načítání"
+	},
+	"SC_ACTION_VIEW_FULL_ZOOM": {
+		"message": "Vstoupit nebo opustit úplné přiblížení"
+	},
+	"SC_ACTION_VIEW_FULL_ZOOM_OTHER_MODE": {
+		"message": "Vstoupit do úplného přiblížení v druhém režimu přesunu nebo přepnout režim"
+	},
+	"SC_ACTION_MEDIA_CONTROLS": {
+		"message": "Zobrazit nebo skrýt ovládání přehrávače"
+	},
+	"SC_ACTION_MEDIA_FORWARD": {
+		"message": "Vpřed o 5 sekund"
+	},
+	"SC_ACTION_MEDIA_BACK": {
+		"message": "Zpět o 5 sekund"
+	},
+	"SC_ACTION_MEDIA_FORWARD_LONG": {
+		"message": "Vpřed o 15 sekund"
+	},
+	"SC_ACTION_MEDIA_BACK_LONG": {
+		"message": "Zpět o 15 sekund"
+	},
+	"SC_ACTION_MEDIA_VOLUME_UP": {
+		"message": "Zvýšit hlasitost"
+	},
+	"SC_ACTION_MEDIA_VOLUME_DOWN": {
+		"message": "Snížit hlasitost"
+	},
+	"SC_ACTION_MEDIA_FASTER": {
+		"message": "Rychleji"
+	},
+	"SC_ACTION_MEDIA_SLOWER": {
+		"message": "Pomaleji"
+	},
+	"SC_ACTION_ALBUM_NEXT": {
+		"message": "Další položka"
+	},
+	"SC_ACTION_ALBUM_PREVIOUS": {
+		"message": "Předchozí položka"
+	},
+	"SC_ACTION_ALBUM_FORWARD5": {
+		"message": "Vpřed o 5 položek"
+	},
+	"SC_ACTION_ALBUM_BACK5": {
+		"message": "Zpět o 5 položek"
+	},
+	"SC_ACTION_ALBUM_FIRST": {
+		"message": "První položka"
+	},
+	"SC_ACTION_ALBUM_LAST": {
+		"message": "Poslední položka"
+	},
+	"SC_ACTION_ALBUM_JUMP": {
+		"message": "Přejít na číslo položky nebo hledat v titulcích"
+	},
+	"SC_ACTION_MEDIA_NEXT_FRAME": {
+		"message": "Další snímek (audio: vpřed o 4 sekundy)"
+	},
+	"SC_ACTION_MEDIA_PREVIOUS_FRAME": {
+		"message": "Předchozí snímek (audio: zpět o 4 sekundy)"
+	},
+	"SC_ACTION_VIEW_SCALE_UP": {
+		"message": "Zapnout nebo vypnout zvětšení malých obrázků"
+	},
+	"SC_ACTION_VIEW_FULL_SPACE": {
+		"message": "Zapnout nebo vypnout využití veškerého dostupného prostoru"
+	},
+	"SC_ACTION_CAPTION_WRAP": {
+		"message": "Zalomit nebo nezalomit titulek"
+	},
+	"SC_ACTION_CAPTION_CYCLE": {
+		"message": "Přepínat obsah titulku"
+	},
+	"SC_ACTION_GENERAL_HISTORY": {
+		"message": "Přidat nebo odebrat z historie"
+	},
+	"SC_ACTION_GENERAL_AUTO_HISTORY": {
+		"message": "Zapnout nebo vypnout automatickou historii do obnovení stránky"
+	},
+	"SC_ACTION_OPEN_SEND_TO": {
+		"message": "Odeslat obrázek na označené stránky"
+	},
+	"SC_ACTION_OPEN_SEND_TO_BACKGROUND": {
+		"message": "Odeslat obrázek na označené stránky na kartách na pozadí"
+	},
+	"SC_ACTION_OPEN_TAB": {
+		"message": "Otevřít na nové kartě"
+	},
+	"SC_ACTION_OPEN_BACKGROUND_TAB": {
+		"message": "Otevřít na kartě na pozadí"
+	},
+	"SC_ACTION_OPEN_WINDOW": {
+		"message": "Otevřít ve vyskakovacím okně"
+	},
+	"SC_ACTION_MEDIA_MUTE": {
+		"message": "Ztlumit nebo zapnout zvuk"
+	},
+	"SC_ACTION_MEDIA_JUMP_TO_START": {
+		"message": "Přejít na začátek"
+	},
+	"SC_ACTION_MEDIA_JUMP_TO_PERCENT": {
+		"message": "Přejít na $1%"
+	},
+	"SC_GROUP_POPUP": {
+		"message": "Vyskakovací okno"
+	},
+	"SC_GROUP_VIEW": {
+		"message": "Zobrazení a úplné přiblížení"
+	},
+	"SC_GROUP_ALBUM": {
+		"message": "Album"
+	},
+	"SC_GROUP_MEDIA": {
+		"message": "Video a zvuk"
+	},
+	"SC_GROUP_CAPTION": {
+		"message": "Titulek"
+	},
+	"SC_GROUP_SAVE": {
+		"message": "Uložit a kopírovat"
+	},
+	"SC_GROUP_OPEN": {
+		"message": "Otevřít a odeslat"
+	},
+	"SC_GROUP_GENERAL": {
+		"message": "Obecné"
+	},
+	"SC_NOTE_SEEK_IN_ALBUMS": {
+		"message": "v albu, pouze když je zapnuta možnost „Použít jedno tlačítko Vpravo/Vlevo k posunu videí v albu”"
+	},
+	"SC_KEY_MIDDLE_BUTTON": {
+		"message": "Kliknutí prostředním tlačítkem"
+	},
+	"SC_KEY_BACK_BUTTON": {
+		"message": "Tlačítko zpět"
+	},
+	"SC_KEY_FORWARD_BUTTON": {
+		"message": "Tlačítko vpřed"
+	},
+	"SC_KEY_BACKSPACE": {
+		"message": "Backspace"
+	},
+	"SC_KEY_TAB": {
+		"message": "Tab"
+	},
+	"SC_KEY_ESC": {
+		"message": "Esc"
+	},
+	"SC_KEY_SPACE": {
+		"message": "Mezerník"
+	},
+	"SC_KEY_ENTER": {
+		"message": "Enter"
+	},
+	"SC_KEY_INSERT": {
+		"message": "Insert"
+	},
+	"SC_KEY_DELETE": {
+		"message": "Delete"
+	},
+	"SC_KEY_HOME": {
+		"message": "Home"
+	},
+	"SC_KEY_END": {
+		"message": "End"
+	},
+	"SC_KEY_PAGE_UP": {
+		"message": "Page Up"
+	},
+	"SC_KEY_PAGE_DOWN": {
+		"message": "Page Down"
+	},
+	"SC_KEY_LEFT": {
+		"message": "Vlevo"
+	},
+	"SC_KEY_UP": {
+		"message": "Nahoru"
+	},
+	"SC_KEY_RIGHT": {
+		"message": "Vpravo"
+	},
+	"SC_KEY_DOWN": {
+		"message": "Dolů"
+	},
+	"SC_KEY_CTRL": {
+		"message": "Ctrl"
+	},
+	"SC_KEY_SHIFT": {
+		"message": "Shift"
+	},
+	"SC_KEY_ALT": {
+		"message": "Alt"
+	},
+	"SC_KEY_META": {
+		"message": "Meta"
+	},
+	"SC_KEY_OPTION": {
+		"message": "Option"
+	},
+	"SC_KEY_COMMAND": {
+		"message": "Cmd"
+	},
+	"SC_KEY_TAP": {
+		"message": "$1 (stisk)"
+	},
+	"SC_CONTEXT_PENDING": {
+		"message": "Nevyřešené vyskakovací okno"
+	},
+	"SC_CONTEXT_POPUP": {
+		"message": "Vyskakovací okno"
+	},
+	"SC_CONTEXT_VISIBLE": {
+		"message": "Zobrazené vyskakovací okno"
+	},
+	"SC_CONTEXT_FULL_ZOOM": {
+		"message": "Úplné přiblížení"
+	},
+	"SC_CONTEXT_ALBUM": {
+		"message": "Album"
+	},
+	"SC_CONTEXT_VIDEO": {
+		"message": "Video/zvuk"
+	},
+	"SC_CONTEXT_IMAGE": {
+		"message": "Obrázek"
+	},
+	"SC_CONTEXT_SINGLE_ARROW_SEEK": {
+		"message": "Posun jednou šipkou"
+	},
+	"SC_CONTEXT_NOT": {
+		"message": "ne $1"
+	},
+	"SC_CONTEXT_OR": {
+		"message": "nebo"
+	},
+	"SC_NOTE_ONLY_WHEN": {
+		"message": "pouze když: $1"
+	},
+	"SC_EDITOR_STOP_LISTENING": {
+		"message": "Přestat sledovat"
+	},
+	"SC_EDITOR_LISTENING_PROMPT": {
+		"message": "Stiskněte klávesu nebo tlačítko myši…"
+	},
+	"SC_EDITOR_SEARCH_PLACEHOLDER": {
+		"message": "Hledat akce nebo klávesy"
+	},
+	"SC_EDITOR_CLEAR_SEARCH": {
+		"message": "Vymazat hledání"
+	},
+	"SC_EDITOR_KEY_SEARCH_TITLE": {
+		"message": "Klikněte a stiskněte klávesu nebo tlačítko myši, abyste našli přiřazené akce"
+	},
+	"SC_EDITOR_ACTION_FILTER_TITLE": {
+		"message": "Zobrazit akce podle toho, zda jsou jejich zkratky upraveny"
+	},
+	"SC_EDITOR_STATUS_FILTER_TITLE": {
+		"message": "Zobrazit akce podle stavu jejich zkratek"
+	},
+	"SC_EDITOR_CLEAR_FILTERS": {
+		"message": "Vymazat filtry"
+	},
+	"SC_EDITOR_CLEAR_FILTERS_TITLE": {
+		"message": "Zobrazit všechny akce: obnovit obě nabídky a vymazat hledání"
+	},
+	"SC_EDITOR_RESET_HEADING": {
+		"message": "Obnovit zkratky"
+	},
+	"SC_EDITOR_RESET_DESCRIPTION": {
+		"message": "Obnovit výchozí zkratky všech akcí a odstranit všechny úpravy."
+	},
+	"SC_EDITOR_RESET_ALL": {
+		"message": "↺ Obnovit všechny zkratky…"
+	},
+	"SC_EDITOR_RESET_ALL_CONFIRM": {
+		"message": "Opravdu chcete obnovit výchozí zkratky všech akcí?"
+	},
+	"SC_EDITOR_FILTER_ALL": {
+		"message": "Vše"
+	},
+	"SC_EDITOR_FILTER_MODIFIED": {
+		"message": "Změněné"
+	},
+	"SC_EDITOR_FILTER_DEFAULT": {
+		"message": "Výchozí"
+	},
+	"SC_EDITOR_FILTER_ANY_STATUS": {
+		"message": "Jakýkoli stav"
+	},
+	"SC_EDITOR_FILTER_NOT_SET": {
+		"message": "Nenastaveno"
+	},
+	"SC_EDITOR_FILTER_SET": {
+		"message": "Nastaveno"
+	},
+	"SC_EDITOR_FILTER_UNIQUE": {
+		"message": "Jedinečné"
+	},
+	"SC_EDITOR_FILTER_CONFLICTING": {
+		"message": "Kolidující"
+	},
+	"SC_EDITOR_FILTER_SHARED": {
+		"message": "Sdílené"
+	},
+	"SC_EDITOR_FILTER_REUSED": {
+		"message": "Kolidující / Sdílené"
+	},
+	"SC_EDITOR_SHOW_CONFLICTING": {
+		"message": "Zobrazit akce s kolidujícími zkratkami"
+	},
+	"SC_EDITOR_SHOW_SHARED": {
+		"message": "Zobrazit akce se sdílenými zkratkami"
+	},
+	"SC_EDITOR_CONFLICTING_SHORTCUT": {
+		"message": "⚠ $1 kolidující zkratka"
+	},
+	"SC_EDITOR_CONFLICTING_SHORTCUTS": {
+		"message": "⚠ $1 kolidující zkratky"
+	},
+	"SC_EDITOR_SHARED_SHORTCUT": {
+		"message": "$1 sdílená zkratka"
+	},
+	"SC_EDITOR_SHARED_SHORTCUTS": {
+		"message": "$1 sdílené zkratky"
+	},
+	"SC_EDITOR_KEY_SEARCH_LABEL": {
+		"message": "Najít akce přiřazené klávese"
+	},
+	"SC_EDITOR_NO_MATCHES": {
+		"message": "Žádné akce neodpovídají."
+	},
+	"SC_EDITOR_RESET_ACTION": {
+		"message": "Změněno: kliknutím obnovíte výchozí zkratky této akce"
+	},
+	"SC_EDITOR_BINDING_NOTE": {
+		"message": "$1: $2."
+	},
+	"SC_EDITOR_ADD": {
+		"message": "Přidat"
+	},
+	"SC_EDITOR_ADD_TITLE": {
+		"message": "Přidat zkratku: klikněte a stiskněte ji"
+	},
+	"SC_EDITOR_NEW_SHORTCUT_FOR": {
+		"message": "Nová zkratka pro $1: stiskněte klávesu nebo tlačítko myši"
+	},
+	"SC_EDITOR_QUOTED": {
+		"message": "„$1”"
+	},
+	"SC_EDITOR_LIST_AND": {
+		"message": "$1 a $2"
+	},
+	"SC_EDITOR_ACTIVATION_KEY_CONFLICT": {
+		"message": "$1 tuto akci nikdy nespustí: podržením této klávesy se aktivují vyskakovací okna, takže její stisknutí nemůže být zkratkou."
+	},
+	"SC_EDITOR_CONFLICT_ONE": {
+		"message": "$1 tuto akci nikdy nespustí: $2 má přednost všude, kde platí."
+	},
+	"SC_EDITOR_CONFLICT_MANY": {
+		"message": "$1 tuto akci nikdy nespustí: $2 mají přednost všude, kde platí."
+	},
+	"SC_EDITOR_SHARED_ONE": {
+		"message": "$1 je sdíleno s $2, které má přednost tam, kde platí také."
+	},
+	"SC_EDITOR_SHARED_MANY": {
+		"message": "$1 je sdíleno s $2, které mají přednost tam, kde platí také."
+	},
+	"SC_EDITOR_REMOVE_HERE": {
+		"message": "Odebrat $1 zde"
+	},
+	"SC_EDITOR_REMOVE_FROM": {
+		"message": "Odebrat z $1"
+	},
+	"SC_EDITOR_TAKES_PRIORITY": {
+		"message": "Má přednost před $1"
+	},
+	"SC_EDITOR_REMOVE": {
+		"message": "Odebrat"
+	},
+	"SC_SINGLE_ARROW_SEEK": {
+		"message": "Použít jediná tlačítka <b>Vpravo/Vlevo</b> k posunu videí v albech"
+	},
+	"SC_EDITOR_HEADING": {
+		"message": "Zkratky klávesnice a myši"
+	},
+	"SC_EDITOR_ISSUES": {
+		"message": "Problémy: $1"
+	},
+	"SC_EDITOR_ISSUES_CONFLICTS": {
+		"message": "⚠ Konflikty ($1)"
+	},
+	"SC_EDITOR_ISSUES_SHARED": {
+		"message": "Sdílené ($1)"
+	},
+	"HZ_ENABLED_PAGE_RELOAD": {
+		"message": "Povoleno do obnovení stránky"
+	},
+	"SIV_FULL_RULE": {
+		"message": "Rozbalit/sbalit pravidlo na celou obrazovku"
+	},
+	"SIV_TEST_REGEX": {
+		"message": "Otestovat regulární výraz"
+	},
+	"SIV_REGEX": {
+		"message": "Regulární výraz"
+	},
+	"SIV_TEST_STRING": {
+		"message": "Testovací řetězce (jedna položka na řádek)"
+	},
+	"SIV_TEST": {
+		"message": "Test"
+	},
+	"SIV_CLOSE": {
+		"message": "Zavřít"
+	},
+	"SIV_APPLY": {
+		"message": "Použít"
+	},
+	"SIV_CANCEL": {
+		"message": "Zrušit"
+	},
+	"SIV_INVALID_REGEX": {
+		"message": "Neplatný regulární výraz"
+	},
+	"SIV_MATCH": {
+		"message": "Shoda"
+	},
+	"SIV_NO_MATCH": {
+		"message": "Žádná shoda"
+	},
+	"SIV_MATCHED_TEXT": {
+		"message": "Odpovídající text"
+	},
+	"SIV_MATCHED_EMPTY": {
+		"message": "Odpovídající prázdný řetězec"
+	},
+	"SIV_GROUP": {
+		"message": "Skupina"
+	},
+	"SIV_UNDEFINED": {
+		"message": "nedefinované"
+	},
+	"EDIT_SITE_RULE": {
+		"message": "Upravit pravidlo webu..."
+	},
+	"HZ_CURSORHINTSONHOVERED": {
+		"message": "Zobrazit nápovědy kurzoru namísto změny kurzoru"
+	},
+	"SC_ACTION_EDIT_SITE_RULE": {
+		"message": "Upravit pravidlo aktuálního webu"
+	},
+	"SIV_ERR_EMPTYRULE": {
+		"message": "Uložení se nezdařilo — pravidlu chybí: Název, Odkaz nebo Obr."
+	},
+	"SIV_ERR_MISSINGFIELDS": {
+		"message": "Uložení se nezdařilo — pravidlu chybí: Odkaz nebo Obr."
 	},
 	"DA_MASS_DOWNLOAD": {
 		"message": "Mass Download"
@@ -710,61 +1220,73 @@
 	"DA_MAX_PROGRESS_RECORDS": {
 		"message": "Max Progress Records"
 	},
-	"COPY_URL": {
-		"message": "Kopírovat URL\nDvojité kliknutí: zkopírovat celé album"
+	"PREF_EXPORT_SIEVE": {
+		"message": "Include sieve rules"
 	},
-	"COPY_CAPTION": {
-		"message": "Zkopírovat text titulku"
+	"PREF_EXPORT_SIEVE_HINT": {
+		"message": "Include the sieve rules (with your local _ rules) in the backup file"
 	},
-	"ALLRULES": {
-		"message": "Všechna pravidla"
+	"SIV_REPO": {
+		"message": "Sieve repository URL (GitHub raw or jsDelivr mirror)"
 	},
-	"SEARCH_TIP": {
-		"message": "Lze použít regulární výrazy.\nZakončete jednou mezerou pro vyhledávání také v poznámkách.\nZakončete dvěma mezerami pro vyhledávání ve všech polích.\nZadejte číslo pro vyhledání pravidla podle indexu.\nZačněte s <b>!</b> pro invertování vyhledávání."
+	"SIEVE_CONFLICT": {
+		"message": "Sieve was updated in another window. Overwrite it with the editor content?"
 	},
-	"HZ_MEDIAVOLORIENT": {
-		"message": "Orientace ovládání hlasitosti"
+	"DA_ALBUM_CONFIRM_MIN": {
+		"message": "Warn before downloading held album images above N (0 = never)"
 	},
-	"HZ_MEDIAVOLORIENT_VERTICAL": {
-		"message": "Svislá"
+	"DA_ALBUM_MODE": {
+		"message": "Album handling"
 	},
-	"HZ_MEDIAVOLORIENT_HORIZONTAL": {
-		"message": "Vodorovná"
+	"DA_ALBUM_MODE_SHORT": {
+		"message": "Albums"
 	},
-	"COPY_CAPTION_DONE": {
-		"message": "Text titulku zkopírován"
+	"DA_ALBUM_MODE_VISIBLE": {
+		"message": "Visible only"
 	},
-	"COPY_IMG": {
-		"message": "Kopírovat obrázek"
+	"DA_ALBUM_MODE_VISIBLE_HINT": {
+		"message": "Only the items visible on this page. Albums are not expanded."
 	},
-	"COPY_IMG_DONE": {
-		"message": "Obrázek zkopírován"
+	"DA_ALBUM_MODE_CURRENT": {
+		"message": "Visible + this gallery"
 	},
-	"COPY_IMG_FAIL": {
-		"message": "Kopírování obrázku se nezdařilo"
+	"DA_ALBUM_MODE_CURRENT_HINT": {
+		"message": "The same, plus the pages of the gallery you are in — as far as its site rule can follow them (not every site has one). Galleries linked from the page are not touched."
 	},
-	"COPY_IMG_START": {
-		"message": "Kopírování obrázku..."
+	"DA_ALBUM_MODE_ALL": {
+		"message": "All galleries on the page"
 	},
-	"COPY_URLS_DONE": {
-		"message": "Všechny adresy URL byly zkopírovány"
+	"DA_ALBUM_MODE_ALL_HINT": {
+		"message": "Every gallery reachable from the page, the open one included, expanded as far as the site rules allow. Only what is already loaded in the page is scanned — scroll it first to load more. The most expensive mode; the scan can be stopped."
 	},
-	"COPY_URL_DONE": {
-		"message": "Adresa URL byla zkopírována"
+	"DA_ALBUM_MODE_NOTE": {
+		"message": "Hover albums and Gallery Save always use the full album; this setting affects the mass scan and cross-site gallery detection."
 	},
-	"DOWNLOAD_DONE": {
-		"message": "Stahování dokončeno"
+	"DA_ALBUM_MODE_NEXT_SCAN": {
+		"message": "Applies to the next scan while one is running."
 	},
-	"DOWNLOAD_START": {
-		"message": "Stahování..."
+	"DA_GENERIC_ALBUMS": {
+		"message": "Gallery detection (experimental)"
 	},
-	"SC_COPY_IMG": {
-		"message": "zkopírujte snímek nebo snímek videa do schránky"
+	"DA_GENERIC_ALBUMS_HINT": {
+		"message": "When a sieve rule produced no album, follow the thumbnail's page (same site only) and open its media as an album. Site rules always win. Hover follows one page per hover; the mass scan is limited below."
 	},
-	"ASYNC_RULES": {
-		"message": "Vynutit asynchronní požadavky"
+	"DA_GENERIC_SCAN_CAP": {
+		"message": "Max gallery pages per scan"
 	},
-	"HZ_CURSORHINTS": {
-		"message": "Zobrazovat nápovědy akcí kolečka myši"
+	"DA_GENERIC_SCAN_CAP_HINT": {
+		"message": "How many linked pages the scan may open to look for a gallery. 0 = no limit. Only new fetches count; albums already found by a hover are reused."
+	},
+	"SC_ACTION_SAVE_SAVE_ALBUM": {
+		"message": "Save whole album"
+	},
+	"SC_ACTION_GENERAL_MASS_DOWNLOAD": {
+		"message": "Mass-download from the current page"
+	},
+	"SAVE_ALBUM": {
+		"message": "Save whole album"
+	},
+	"ALBUM_SAVE_START": {
+		"message": "Saving album…"
 	}
 }

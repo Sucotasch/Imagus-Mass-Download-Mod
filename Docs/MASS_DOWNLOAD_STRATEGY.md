@@ -26,10 +26,18 @@
 1. **Не** мержить `archive/src-mv3/` в upstream — там монолит старого мода.  
 2. **Не** пытаться вынести content mass-download в отдельный runtime-файл: **`PVI` — IIFE-local**.  
 3. **Делай:** свежий upstream → `src-mv3-overlay/` + скопируй `mass-download/` + **~15 точечных вставок** (ниже) + UI-файлы мода + `DA_*` + `da` в defaults/hello.  
-4. **Источник правды для вставок content:** `mass-download/content-block.js` (не «из головы»).  
-5. **Источник правды для SW logic:** `mass-download/service-init.js` + `service-core.js` + `md-dnr.js` (не размазывать обратно в `service.js`).  
-6. После вставок — **чеклист API contract** (§5) и **smoke** (§8).  
+4. **Источник правды для вставок content:** `mass-download/content-block.js` (не «из головы»).
+5. **Источник правды для SW logic:** `mass-download/service-init.js` + `service-core.js` + `md-dnr.js` (не размазывать обратно в `service.js`).
+6. После вставок — **чеклист API contract** (§5) и **smoke** (§8).
 7. Residual bugs (pathname ext, foreign onChanged, …) — **после** re-base, см. STATUS/Dev Guide; не блокируют саму процедуру наката.
+
+> **Актуально для базы `v2026.12.25` (re-base 2026-12-25):** hotkeys теперь в
+> `common/keybindings.js` (`ACTIONS`: `mass.downloadAll` = `Ctrl+Q`,
+> `save.saveAlbum` = `Ctrl+Shift+S` c контекстом `popup && album`), а не в `cfg.keys`;
+> `da_*` вынесены в отдельную вкладку Options **Mass Download** (`#mass` / `#mass_sec`);
+> shadow root закрыт (`PVI.ROOT_SHADOW` = `attachShadow({mode:"closed"})`) вместо
+> upstream `PVI.ROOT.shadowRoot`. Детали и полный список overlay-правок —
+> `Docs/PLAN_REBASE_UPSTREAM_2026_12_25.md`.
 
 **Оценка времени при стабильном upstream API:** 45–90 минут (не 1–2 дня reverse-engineering).
 
@@ -63,7 +71,7 @@ Upstream развивается (Shadow DOM, VideoJS, toolbar, gallery). Ста�
 | Service Worker | Chrome: `importScripts('mass-download/service-init.js', 'service-core.js', 'md-dnr.js')`; Firefox: массив `background.scripts` в манифесте + switch cases | Зависимость **односторонняя** (MD → upstream globals) |
 | Content | **Inline** блоки с маркерами `>>> MASS-DOWNLOAD-…` / `<<< …` | `PVI` **локален** в IIFE; upstream **вызывает** MD (hotkey, messages) |
 | Options / popup / progress | Отдельные файлы мода + секции `da_*` | Чистые добавления |
-| Defaults / locales | `da` + `keys.downloadAll` + `DA_*` | Настройки и i18n |
+| Defaults / locales | `da` + `keybindings` (экшены `mass.downloadAll`/`save.saveAlbum`) + `DA_*` | Настройки и i18n |
 
 ```
 Новый upstream ──copy──► src-mv3-overlay/
@@ -91,12 +99,13 @@ src-mv3-overlay/
 │   └── relay.js                  # upstream (не трогать без нужды)
 ├── common/app.js                 # readCfg keys includes "da"; Port guards
 ├── options/
-│   ├── options.html / .js / .css # + da section + keys_downloadAll
+│   ├── options.html / .js / .css # + вкладка Mass Download (#mass_sec); hotkeys в shortcuts.js
+│   ├── shortcuts.js              # upstream 12.25 editor; ACTIONS в common/keybindings.js
 │   ├── popup.html / popup.js     # *** только мод ***
 │   ├── download-progress.html/.js# *** только мод ***
 │   └── SieveUI.js                # upstream (+ мелкие guards если нужны)
 ├── data/
-│   ├── defaults.json             # + da + keys.downloadAll
+│   ├── defaults.json             # + da + keybindings/toolbar D (keys оставлены legacy-совместимости)
 │   └── sieve.json                # обычно из upstream / своего repo
 └── _locales/*/messages.json      # + DA_* keys
 ```
@@ -300,29 +309,35 @@ da: cachedPrefs.da,
 |--------|----------------------|------------------------|
 | Helpers | `>>> MASS-DOWNLOAD-HELPERS` | После `(function (win, doc) {`, **до** `var flip` |
 | Properties | `>>> MASS-DOWNLOAD-PROPERTIES` | Внутри `var PVI = {`, после блока `palette` / рядом с visual props |
-| Hotkey | `>>> MASS-DOWNLOAD-HOTKEY` | В `key_action`: **последний** `} else pv = false;` перед `if (pv) pdsp(e);` — вставка **перед** ним |
+| Helpers | `>>> MASS-DOWNLOAD-HELPERS` | После `(function (win, doc) {`, **до** `var flip` |
+| Properties | `>>> MASS-DOWNLOAD-PROPERTIES` | Внутри `var PVI = {`, после блока `palette` / рядом с visual props |
+| Hotkey | `>>> MASS-DOWNLOAD-HOTKEY` | В `PVI.shortcutActions` (12.25): `"save.saveAlbum"` и `"mass.downloadAll"` (см. `common/keybindings.js`) |
 | Messages | `>>> MASS-DOWNLOAD-MESSAGES` | После `} else if (d.cmd === "download") { download(d); }` |
 | Methods | `>>> MASS-DOWNLOAD-METHODS` | Перед закрытием объекта PVI / перед `window.addEventListener("mousemove", PVI.onInitMouseMove` |
 
-**Осторожно с hotkey:** строка `} else pv = false;` встречается **несколько раз**. Нужен **финальный** branch в `key_action` (перед `if (pv) pdsp(e);`), не первый попавшийся.
+**Осторожно с hotkey:** в 12.25 действия живут в реестре `common/keybindings.js` (`ACTIONS`), а
+их обработчики — в `PVI.shortcutActions` (`content/content.js`). Старый `key_action` с
+`cfg.keys.downloadAll` больше не используется.
 
-**Канонический hotkey (фрагмент):**
+**Канонический hotkey (12.25, фрагмент):**
 
 ```javascript
 // >>> MASS-DOWNLOAD-HOTKEY
-} else if (key === cfg.keys.downloadAll) {
-    if (e.shiftKey || e.ctrlKey) {
-        PVI.downloadAll(doc);
-        pv = true;
-    } else pv = false;
+"save.saveAlbum": function (e) {
+    if (!PVI.saveAlbum) return false;
+    return PVI.saveAlbum() === false ? false : undefined;
+},
+"mass.downloadAll": function (e) {
+    if (e && e.isTrusted === false) return false;
+    PVI.mdStartDownloadAll(doc);
+},
 // <<< MASS-DOWNLOAD-HOTKEY
-} else pv = false;
 ```
 
 **Канонические messages (суть):** `stopScanning` (cleanup + `_cleanupMonkeyPatch`), `downloadAll`, `groupAnalysisComplete` — полный текст в `content-block.js`.
 
 **Methods должны включать:**  
-`_updateDownloadAllStatus`, `_startKeepAwake`, `_stopKeepAwake`, `filterQueueAsynchronously`, `downloadAll`, `processNextInQueue` (monkey-patch + `PVI._cleanupMonkeyPatch`), `handleGroupAnalysisComplete`.
+`_updateDownloadAllStatus`, `_startKeepAwake`, `_stopKeepAwake`, `filterQueueAsynchronously`, `downloadAll`, `processNextInQueue` (monkey-patch + `PVI._cleanupMonkeyPatch`), `handleGroupAnalysisComplete`, `saveAlbum` и общее ядро `_mdSaveAlbumItems`.
 
 ---
 
@@ -679,7 +694,7 @@ grep MASS-DOWNLOAD content/content.js
 - [ ] Adapters A–Q применены  
 - [ ] `grep MASS-DOWNLOAD content.js` → 5 секций  
 - [ ] `initTab` содержит `da`  
-- [ ] `defaults.json` содержит `da` + `downloadAll`  
+- [ ] `defaults.json` содержит `da`, `keybindings` и toolbar `D` (старый `keys.downloadAll` — только legacy-импорт)
 - [ ] Smoke §8: hover + mass download + cancel + settings  
 - [ ] Изменения contract (если были) дописаны в §5  
 - [ ] Нет правок в `Imagus-Reborn-base/` «впрок»
@@ -694,12 +709,12 @@ BACKUP old overlay
 → COPY mass-download/ + popup* + download-progress* from BACKUP
 → service.js: importScripts + cases + initTab.da
 → content.js: paste 5 sections from content-block.js (anchors!)
-→ app.js: da in readCfg
-→ defaults.json: da + keys.downloadAll
-→ options: da_* UI + pref_keys da + hotkey
-→ locales: DA_*
-→ manifest: popup + name/permissions
-→ LOAD UNPACKED → smoke hover, Ctrl+Q, cancel, settings
+→ app.js: da/keybindings in readCfg
+→ defaults.json: da + keybindings/toolbar D
+→ options: вкладка Mass Download (da_*), pref_keys da, shortcuts editor
+→ locales: DA_* + SC_ACTION_*/SAVE_ALBUM/ALBUM_SAVE_START
+→ manifest: popup + name/permissions/userScripts/bg_wrapper
+→ LOAD UNPACKED → smoke hover, Ctrl+Q, Ctrl+Shift+S/D, cancel, second scan, settings
 → UPDATE this doc §5 if upstream API moved
 ```
 

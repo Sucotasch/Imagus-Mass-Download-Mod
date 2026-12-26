@@ -57,13 +57,13 @@
 		"message": "Inaktív"
 	},
 	"HZ_ENDIS_WHEN": {
-		"message": "a következő billentyű lenyomásakor:"
+		"message": "a következő lenyomásakor:"
 	},
 	"HZ_ENDIS_NONE": {
 		"message": "egyik sem"
 	},
 	"HZ_ENDIS_TIP": {
-		"message": "<b>Inaktív</b> és a billentyű <b>egyik sem</b> - mindig aktív.\n<b>Inaktív</b> és (<b>egyik módosító billentyű/egérgomb</b>) - inaktív, ha a kiválasztott billentyű/egérgomb is le van nyomva, különben aktív.\n<b>Aktív</b> és a billentyű <b>egyik sem</b> - mindig inaktív.\n<b>Aktív</b> és (<b>egy módosító billentyű/egérgomb</b>) - aktív, ha billentyű/egérgomb is le van nyomva, különben inaktív."
+		"message": "<b>Inaktív</b>, ha a lenyomott gomb <b>egyik sem</b> - mindig aktív.\n<b>Inaktív</b>, ha (<b>billentyű/egérgomb</b>) van lenyomva - csak a kiválasztott billentyű/egérgomb lenyomva tartása esetén inaktív, máskor aktív.\n<b>Aktív</b>, ha a lenyomott gomb <b>egyik sem</b> - mindig inaktív.\n<b>Aktív</b>, ha (<b>módosító billentyű/egérgomb</b>) van lenyomva - csak a módosító billentyű/egérgomb lenyomva tartása esetén aktív, máskor inaktív.\n<b>Aktív az oldal újratöltéséig</b> - az <b>Aktív</b> beállítással működik, és az oldal újratöltéséig <b>Inaktív</b> állapotra vált, ha (<b>billentyű/egérgomb</b>) van lenyomva."
 	},
 	"HZ_DELAY": {
 		"message": "Megjelenítés késleltetése (ms)"
@@ -164,30 +164,6 @@
 	"HZ_WAITHIDE": {
 		"message": "Várakozás új nagyítás előtt"
 	},
-	"HZ_SC_TOGGLE": {
-		"message": "letiltása/engedélyezése az aktuális tartományban"
-	},
-	"HZ_SC_PRELOAD": {
-		"message": "képek előre betöltése"
-	},
-	"HZ_SC_FULLZOOM": {
-		"message": "teljes méret (<b>+ Shift</b> a másik mozgási módhoz)"
-	},
-	"HZ_SC_FULLSPACE": {
-		"message": "rendelkezésre álló hely és automatikus méretezés közti váltás"
-	},
-	"HZ_SC_CAPTION": {
-		"message": "Fejléc törése (<b>Shift</b> tartásával együtt elrejtése)"
-	},
-	"HZ_SC_OPEN": {
-		"message": "kép megnyitása új ablakban (<b>+ Shift</b> háttérfülben, <b>+ Ctrl</b> az előugró ablakhoz)"
-	},
-	"HZ_SC_RESET": {
-		"message": "felugró elrejtése és tartalma töltésének leállítása"
-	},
-	"SC_ZOOMINOUT": {
-		"message": "Nagyítás / kicsinyítés"
-	},
 	"SC_PREFS": {
 		"message": "Beállítások"
 	},
@@ -217,9 +193,6 @@
 	},
 	"SC_MFITH": {
 		"message": "Magassághoz méretez"
-	},
-	"SC_SENDTO": {
-		"message": "Kép küldése..."
 	},
 	"OP_ZOOM": {
 		"message": "Ctrl + jobb klikk egy képre a oldalon a felugróba helyezi azt"
@@ -350,9 +323,6 @@
 	"HZ_HISTORY_TIP": {
 		"message": "A felugró megjelenése után a kurzor alatti linket látogatottnak jelöli.\nAlbum esetén, legalább az első két elem megtekintése szükséges.\nGyorsbillentyű segítségével (l. lent) manuálisan is megjelölhető a link, ha ez a beállítás éppen nem aktív. Ha a cím már az előzmények között van, akkor eltávolításra kerül.\n<b>Shift + a megadott gyorsbillentyű</b> lenyomásával ez a beállítás szükség esetén ideiglenesen bekapcsolható."
 	},
-	"HZ_SC_HISTORY": {
-		"message": "hozzáadás, illetve eltávolítás az előzményekből"
-	},
 	"IMPR_CLEAR_DATA": {
 		"message": "Adatok törlése importálás előtt"
 	},
@@ -416,12 +386,6 @@
 	"HZ_FZONPRESS_LONG": {
 		"message": "hosszan-tartással"
 	},
-	"HZ_SC_SAVE": {
-		"message": "felugró tartalmának mentése"
-	},
-	"HZ_SC_COPY": {
-		"message": "URL másolása (nyomja meg kétszer a felirat szövegének másolásához)"
-	},
 	"SIV_CACHERES": {
 		"message": "Feldolgozott tartalom gyorsítótározása"
 	},
@@ -457,6 +421,15 @@
 	},
 	"HZ_MEDIAVOLUME": {
 		"message": "Alapértelmezett média hangerő (%)"
+	},
+	"HZ_MEDIAVOLORIENT": {
+		"message": "A hangerőszabályozás tájolása"
+	},
+	"HZ_MEDIAVOLORIENT_VERTICAL": {
+		"message": "Függőleges"
+	},
+	"HZ_MEDIAVOLORIENT_HORIZONTAL": {
+		"message": "Vízszintes"
 	},
 	"HZ_SCROLLDELAY": {
 		"message": "Görgetés érzékenysége (ms)"
@@ -494,9 +467,6 @@
 	"IMPR_HINT": {
 		"message": "Esc: bezár | Ctrl + Enter: import szövegből | Alt + R: adatok cseréje | Alt + C: adatok törlése"
 	},
-	"CLEAR": {
-		"message": "Törlés"
-	},
 	"HZ_FZDEFAULT": {
 		"message": "Mindig teljes zoom módban nézze meg"
 	},
@@ -511,12 +481,6 @@
 	},
 	"HZ_FZTOOLBAR": {
 		"message": "Eszköztár megjelenítése"
-	},
-	"HZ_SC_GALLERY": {
-		"message": "galéria mód váltása"
-	},
-	"SC_HIRES": {
-		"message": "nagy felbontású kép váltása"
 	},
 	"TOOLBAR_IMG": {
 		"message": "amikor a képet lebegteti"
@@ -582,7 +546,7 @@
 		"message": "Soha ne hurkoljon"
 	},
 	"HZ_TOOLBAR_BTNS_TIP": {
-		"message": "Lehetséges gombok:\n<b>X</b> - eszköztár elrejtése\n<b>S</b> - mentés (letöltés)\n<b>O</b> - megnyitás új lapon/ablakban\n<b>C</b> - URL (vagy album) másolása\n<b>T</b> - felirat szövegének másolása\n<b>I</b> - kép vagy videóképkocka másolása\n<b>G</b> - galéria mód\n<b>#</b> - ugrás / keresés\n<b>R</b> - forgatás\n<b>P</b> - beállítások megnyitása\n\nAlapértelmezett: XSOCTIG#RP"
+		"message": "Lehetséges gombok:\n<b>X</b> - eszköztár elrejtése\n<b>S</b> - mentés (letöltés)\n<b>D</b> - save whole album\n<b>O</b> - megnyitás új lapon/ablakban\n<b>C</b> - URL (vagy album) másolása\n<b>T</b> - felirat szövegének másolása\n<b>I</b> - kép vagy videóképkocka másolása\n<b>G</b> - galéria mód\n<b>#</b> - ugrás / keresés\n<b>R</b> - forgatás\n<b>F</b> - teljes képernyő váltása\n<b>P</b> - beállítások megnyitása\n\nAlapértelmezett: XSDOCFTIG#RP"
 	},
 	"IGNORE_ELEMENT": {
 		"message": "Elem figyelmen kívül hagyása..."
@@ -638,17 +602,11 @@
 	"SC_MFITBOTH": {
 		"message": "Igazítás mindkettőhöz"
 	},
-	"HZ_SC_FRAMESTEP": {
-		"message": "Egy képkockát hátra/előre"
-	},
 	"HZ_INVERTWHEEL": {
 		"message": "Egérgörgő irányának megfordítása (hangerő és idővonal)"
 	},
 	"HZ_HIDECONTROLS_TIP": {
 		"message": "<b>-1</b> - mindig rejtve\n<b>0</b> - mindig látható\n<b>&gt;0</b> - elrejtés a megadott idő után (ms)\n\nSzüneteltetéskor és a Szóköz lenyomva tartásakor is látható. A Shift+Szóköz billentyűkombinációval kapcsolható."
-	},
-	"HZ_SC_CLEAR": {
-		"message": "egy fókuszált gyorsbillentyű törléséhez ezen az oldalon"
 	},
 	"HZ_SAVEDIR": {
 		"message": "Mappa a Letöltésekben a mentéshez"
@@ -662,11 +620,563 @@
 	"HZ_SCALEUP_TIP": {
 		"message": "Gyorsbillentyűvel is váltható."
 	},
-	"SC_TOGGSCALEUP": {
-		"message": "a kis képek felnagyítása az ablakhoz való illeszkedéshez"
+	"COPY_URL": {
+		"message": "URL másolása\nDupla kattintás: a teljes album másolása"
 	},
-	"HZ_SC_MASS_DOWNLOAD": {
-		"message": "mass-download from the current page"
+	"CLEAR": {
+		"message": "Törlés"
+	},
+	"COPY_CAPTION": {
+		"message": "Felirat szövegének másolása"
+	},
+	"SEARCH_TIP": {
+		"message": "Reguláris kifejezések használhatók.\nFejezze be egy szóközzel a jegyzetekben való kereséshez is.\nFejezze be két szóközzel az összes mezőben való kereséshez.\nAdjon meg egy számot a szabály index szerinti megkereséséhez.\nKezdje <b>!</b> jellel a keresés megfordításához."
+	},
+	"ALLRULES": {
+		"message": "Minden szabály"
+	},
+	"COPY_CAPTION_DONE": {
+		"message": "A felirat szövege másolva"
+	},
+	"COPY_IMG": {
+		"message": "Kép másolása"
+	},
+	"COPY_IMG_DONE": {
+		"message": "Kép másolva"
+	},
+	"COPY_IMG_FAIL": {
+		"message": "A képmásolás nem sikerült"
+	},
+	"COPY_IMG_START": {
+		"message": "Képmásolás..."
+	},
+	"COPY_URLS_DONE": {
+		"message": "Minden URL másolva"
+	},
+	"COPY_URL_DONE": {
+		"message": "URL másolva"
+	},
+	"DOWNLOAD_DONE": {
+		"message": "Letöltés kész"
+	},
+	"DOWNLOAD_START": {
+		"message": "Letöltés..."
+	},
+	"ASYNC_RULES": {
+		"message": "Aszinkron kérések kényszerítése"
+	},
+	"FULLSCREEN": {
+		"message": "Teljes képernyő"
+	},
+	"HZ_CURSORHINTS": {
+		"message": "Egérgörgő-műveleti ikonok megjelenítése a kurzor mellett"
+	},
+	"HZ_DISPLAYMESSAGES": {
+		"message": "Információs üzenetek megjelenítése"
+	},
+	"HZ_USEANIMATIONS": {
+		"message": "Sima átmenetek használata"
+	},
+	"SC_FULLSCREEN": {
+		"message": "teljes képernyő váltás"
+	},
+	"TOOLBAR_EXPANDED": {
+		"message": "mindig kibontva"
+	},
+	"SC_ACTION_POPUP_CANCEL": {
+		"message": "Még meg nem jelent előugró ablak megszakítása"
+	},
+	"SC_ACTION_MEDIA_PLAY_PAUSE": {
+		"message": "Lejátszás vagy szünet (tartás dupla sebességhez)"
+	},
+	"SC_ACTION_GENERAL_PRELOAD": {
+		"message": "Az oldal képeinek előtöltése"
+	},
+	"SC_ACTION_GENERAL_TOGGLE_SITE": {
+		"message": "Az Imagus be- vagy kikapcsolása ezen az oldalon"
+	},
+	"SC_ACTION_SAVE_SAVE": {
+		"message": "Mentés"
+	},
+	"SC_ACTION_SAVE_COPY_IMAGE": {
+		"message": "Kép vagy videokép másolása"
+	},
+	"SC_ACTION_SAVE_COPY_URL": {
+		"message": "URL másolása (kétszeri nyomás a feliratért)"
+	},
+	"SC_ACTION_VIEW_ZOOM_IN": {
+		"message": "Nagyítás"
+	},
+	"SC_ACTION_VIEW_ZOOM_OUT": {
+		"message": "Kicsinyítés"
+	},
+	"SC_ACTION_ALBUM_GRID": {
+		"message": "Albumrács megjelenítése vagy elrejtése"
+	},
+	"SC_ACTION_VIEW_HI_RES": {
+		"message": "Váltás magas és alacsony felbontás között"
+	},
+	"SC_ACTION_VIEW_HI_RES_DEFAULT": {
+		"message": "Felbontásváltás és az alapérték megfordítása az oldal újratöltéséig"
+	},
+	"SC_ACTION_POPUP_HIDE": {
+		"message": "Előugró ablak elrejtése és betöltés leállítása"
+	},
+	"SC_ACTION_VIEW_FULL_ZOOM": {
+		"message": "Belépés vagy kilépés a teljes nagyításból"
+	},
+	"SC_ACTION_VIEW_FULL_ZOOM_OTHER_MODE": {
+		"message": "Belépés teljes nagyításba a másik mozgatási módban vagy módváltás"
+	},
+	"SC_ACTION_MEDIA_CONTROLS": {
+		"message": "Lejátszóvezérlők megjelenítése vagy elrejtése"
+	},
+	"SC_ACTION_MEDIA_FORWARD": {
+		"message": "Előretekerés 5 másodperccel"
+	},
+	"SC_ACTION_MEDIA_BACK": {
+		"message": "Visszatekerés 5 másodperccel"
+	},
+	"SC_ACTION_MEDIA_FORWARD_LONG": {
+		"message": "Előretekerés 15 másodperccel"
+	},
+	"SC_ACTION_MEDIA_BACK_LONG": {
+		"message": "Visszatekerés 15 másodperccel"
+	},
+	"SC_ACTION_MEDIA_VOLUME_UP": {
+		"message": "Hangosítás"
+	},
+	"SC_ACTION_MEDIA_VOLUME_DOWN": {
+		"message": "Halkítás"
+	},
+	"SC_ACTION_MEDIA_FASTER": {
+		"message": "Gyorsítás"
+	},
+	"SC_ACTION_MEDIA_SLOWER": {
+		"message": "Lassítás"
+	},
+	"SC_ACTION_ALBUM_NEXT": {
+		"message": "Következő elem"
+	},
+	"SC_ACTION_ALBUM_PREVIOUS": {
+		"message": "Előző elem"
+	},
+	"SC_ACTION_ALBUM_FORWARD5": {
+		"message": "Előrelépés 5 elemet"
+	},
+	"SC_ACTION_ALBUM_BACK5": {
+		"message": "Visszalépés 5 elemet"
+	},
+	"SC_ACTION_ALBUM_FIRST": {
+		"message": "Első elem"
+	},
+	"SC_ACTION_ALBUM_LAST": {
+		"message": "Utolsó elem"
+	},
+	"SC_ACTION_ALBUM_JUMP": {
+		"message": "Ugrás elemszámra vagy keresés a feliratokban"
+	},
+	"SC_ACTION_MEDIA_NEXT_FRAME": {
+		"message": "Következő képkocka (hang: előre 4 másodperc)"
+	},
+	"SC_ACTION_MEDIA_PREVIOUS_FRAME": {
+		"message": "Előző képkocka (hang: vissza 4 másodperc)"
+	},
+	"SC_ACTION_VIEW_SCALE_UP": {
+		"message": "Kis képek felnagyításának be- vagy kikapcsolása"
+	},
+	"SC_ACTION_VIEW_FULL_SPACE": {
+		"message": "Az összes rendelkezésre álló hely használatának be- vagy kikapcsolása"
+	},
+	"SC_ACTION_CAPTION_WRAP": {
+		"message": "Felirat tördelése vagy tördelés megszüntetése"
+	},
+	"SC_ACTION_CAPTION_CYCLE": {
+		"message": "Felirat tartalmának váltogatása"
+	},
+	"SC_ACTION_GENERAL_HISTORY": {
+		"message": "Hozzáadás vagy eltávolítás az előzményekből"
+	},
+	"SC_ACTION_GENERAL_AUTO_HISTORY": {
+		"message": "Automatikus előzménykezelés be- vagy kikapcsolása az oldal újratöltéséig"
+	},
+	"SC_ACTION_OPEN_SEND_TO": {
+		"message": "Kép küldése a megjelölt webhelyekre"
+	},
+	"SC_ACTION_OPEN_SEND_TO_BACKGROUND": {
+		"message": "Kép küldése a megjelölt webhelyekre háttérfüleken"
+	},
+	"SC_ACTION_OPEN_TAB": {
+		"message": "Megnyitás új lapon"
+	},
+	"SC_ACTION_OPEN_BACKGROUND_TAB": {
+		"message": "Megnyitás háttérlapon"
+	},
+	"SC_ACTION_OPEN_WINDOW": {
+		"message": "Megnyitás előugró ablakban"
+	},
+	"SC_ACTION_MEDIA_MUTE": {
+		"message": "Némítás vagy némítás megszüntetése"
+	},
+	"SC_ACTION_MEDIA_JUMP_TO_START": {
+		"message": "Ugrás az elejére"
+	},
+	"SC_ACTION_MEDIA_JUMP_TO_PERCENT": {
+		"message": "Ugrás $1%-ra"
+	},
+	"SC_GROUP_POPUP": {
+		"message": "Előugró ablak"
+	},
+	"SC_GROUP_VIEW": {
+		"message": "Nézet és teljes nagyítás"
+	},
+	"SC_GROUP_ALBUM": {
+		"message": "Album"
+	},
+	"SC_GROUP_MEDIA": {
+		"message": "Videó és hang"
+	},
+	"SC_GROUP_CAPTION": {
+		"message": "Felirat"
+	},
+	"SC_GROUP_SAVE": {
+		"message": "Mentés és másolás"
+	},
+	"SC_GROUP_OPEN": {
+		"message": "Megnyitás és küldés"
+	},
+	"SC_GROUP_GENERAL": {
+		"message": "Általános"
+	},
+	"SC_NOTE_SEEK_IN_ALBUMS": {
+		"message": "albumokban, csak ha az „Egyetlen Jobbra/Balra billentyű használata videók kereséséhez albumokban” be van kapcsolva"
+	},
+	"SC_KEY_MIDDLE_BUTTON": {
+		"message": "Középső kattintás"
+	},
+	"SC_KEY_BACK_BUTTON": {
+		"message": "Vissza gomb"
+	},
+	"SC_KEY_FORWARD_BUTTON": {
+		"message": "Előre gomb"
+	},
+	"SC_KEY_BACKSPACE": {
+		"message": "Backspace"
+	},
+	"SC_KEY_TAB": {
+		"message": "Tab"
+	},
+	"SC_KEY_ESC": {
+		"message": "Esc"
+	},
+	"SC_KEY_SPACE": {
+		"message": "Szóköz"
+	},
+	"SC_KEY_ENTER": {
+		"message": "Enter"
+	},
+	"SC_KEY_INSERT": {
+		"message": "Insert"
+	},
+	"SC_KEY_DELETE": {
+		"message": "Delete"
+	},
+	"SC_KEY_HOME": {
+		"message": "Home"
+	},
+	"SC_KEY_END": {
+		"message": "End"
+	},
+	"SC_KEY_PAGE_UP": {
+		"message": "Page Up"
+	},
+	"SC_KEY_PAGE_DOWN": {
+		"message": "Page Down"
+	},
+	"SC_KEY_LEFT": {
+		"message": "Balra"
+	},
+	"SC_KEY_UP": {
+		"message": "Fel"
+	},
+	"SC_KEY_RIGHT": {
+		"message": "Jobbra"
+	},
+	"SC_KEY_DOWN": {
+		"message": "Le"
+	},
+	"SC_KEY_CTRL": {
+		"message": "Ctrl"
+	},
+	"SC_KEY_SHIFT": {
+		"message": "Shift"
+	},
+	"SC_KEY_ALT": {
+		"message": "Alt"
+	},
+	"SC_KEY_META": {
+		"message": "Meta"
+	},
+	"SC_KEY_OPTION": {
+		"message": "Option"
+	},
+	"SC_KEY_COMMAND": {
+		"message": "Cmd"
+	},
+	"SC_KEY_TAP": {
+		"message": "$1 (egyszeri érintés)"
+	},
+	"SC_CONTEXT_PENDING": {
+		"message": "Függőben lévő előugró ablak"
+	},
+	"SC_CONTEXT_POPUP": {
+		"message": "Előugró ablak"
+	},
+	"SC_CONTEXT_VISIBLE": {
+		"message": "Látható előugró ablak"
+	},
+	"SC_CONTEXT_FULL_ZOOM": {
+		"message": "Teljes nagyítás"
+	},
+	"SC_CONTEXT_ALBUM": {
+		"message": "Album"
+	},
+	"SC_CONTEXT_VIDEO": {
+		"message": "Videó/hang"
+	},
+	"SC_CONTEXT_IMAGE": {
+		"message": "Kép"
+	},
+	"SC_CONTEXT_SINGLE_ARROW_SEEK": {
+		"message": "Egynyilas keresés"
+	},
+	"SC_CONTEXT_NOT": {
+		"message": "nem $1"
+	},
+	"SC_CONTEXT_OR": {
+		"message": "vagy"
+	},
+	"SC_NOTE_ONLY_WHEN": {
+		"message": "csak akkor: $1"
+	},
+	"SC_EDITOR_STOP_LISTENING": {
+		"message": "Hallgatás leállítása"
+	},
+	"SC_EDITOR_LISTENING_PROMPT": {
+		"message": "Nyomjon meg egy billentyűt vagy egérgombot…"
+	},
+	"SC_EDITOR_SEARCH_PLACEHOLDER": {
+		"message": "Műveletek vagy billentyűk keresése"
+	},
+	"SC_EDITOR_CLEAR_SEARCH": {
+		"message": "Keresés törlése"
+	},
+	"SC_EDITOR_KEY_SEARCH_TITLE": {
+		"message": "Kattintson, majd nyomjon meg egy billentyűt vagy egérgombot a hozzárendelt műveletek kereséséhez"
+	},
+	"SC_EDITOR_ACTION_FILTER_TITLE": {
+		"message": "Műveletek megjelenítése aszerint, hogy módosítottak-e a gyorsbillentyűik"
+	},
+	"SC_EDITOR_STATUS_FILTER_TITLE": {
+		"message": "Műveletek megjelenítése gyorsbillentyűik állapota szerint"
+	},
+	"SC_EDITOR_CLEAR_FILTERS": {
+		"message": "Szűrők törlése"
+	},
+	"SC_EDITOR_CLEAR_FILTERS_TITLE": {
+		"message": "Minden művelet megjelenítése: mindkét menü alaphelyzetbe és a keresés törlése"
+	},
+	"SC_EDITOR_RESET_HEADING": {
+		"message": "Gyorsbillentyűk visszaállítása"
+	},
+	"SC_EDITOR_RESET_DESCRIPTION": {
+		"message": "Minden művelet alapértelmezett gyorsbillentyűinek visszaállítása és az összes módosítás eltávolítása."
+	},
+	"SC_EDITOR_RESET_ALL": {
+		"message": "↺ Minden gyorsbillentyű visszaállítása…"
+	},
+	"SC_EDITOR_RESET_ALL_CONFIRM": {
+		"message": "Biztosan visszaállítja minden művelet alapértelmezett gyorsbillentyűit?"
+	},
+	"SC_EDITOR_FILTER_ALL": {
+		"message": "Mind"
+	},
+	"SC_EDITOR_FILTER_MODIFIED": {
+		"message": "Módosított"
+	},
+	"SC_EDITOR_FILTER_DEFAULT": {
+		"message": "Alapértelmezett"
+	},
+	"SC_EDITOR_FILTER_ANY_STATUS": {
+		"message": "Bármely állapot"
+	},
+	"SC_EDITOR_FILTER_NOT_SET": {
+		"message": "Nincs beállítva"
+	},
+	"SC_EDITOR_FILTER_SET": {
+		"message": "Beállítva"
+	},
+	"SC_EDITOR_FILTER_UNIQUE": {
+		"message": "Egyedi"
+	},
+	"SC_EDITOR_FILTER_CONFLICTING": {
+		"message": "Ütköző"
+	},
+	"SC_EDITOR_FILTER_SHARED": {
+		"message": "Megosztott"
+	},
+	"SC_EDITOR_FILTER_REUSED": {
+		"message": "Ütköző / Megosztott"
+	},
+	"SC_EDITOR_SHOW_CONFLICTING": {
+		"message": "Ütköző gyorsbillentyűkkel rendelkező műveletek megjelenítése"
+	},
+	"SC_EDITOR_SHOW_SHARED": {
+		"message": "Megosztott gyorsbillentyűkkel rendelkező műveletek megjelenítése"
+	},
+	"SC_EDITOR_CONFLICTING_SHORTCUT": {
+		"message": "⚠ $1 ütköző gyorsbillentyű"
+	},
+	"SC_EDITOR_CONFLICTING_SHORTCUTS": {
+		"message": "⚠ $1 ütköző gyorsbillentyű"
+	},
+	"SC_EDITOR_SHARED_SHORTCUT": {
+		"message": "$1 megosztott gyorsbillentyű"
+	},
+	"SC_EDITOR_SHARED_SHORTCUTS": {
+		"message": "$1 megosztott gyorsbillentyű"
+	},
+	"SC_EDITOR_KEY_SEARCH_LABEL": {
+		"message": "A billentyűhöz rendelt műveletek keresése"
+	},
+	"SC_EDITOR_NO_MATCHES": {
+		"message": "Nincs megfelelő művelet."
+	},
+	"SC_EDITOR_RESET_ACTION": {
+		"message": "Módosított: kattintson a művelet alapértelmezett gyorsbillentyűinek visszaállításához"
+	},
+	"SC_EDITOR_BINDING_NOTE": {
+		"message": "$1: $2."
+	},
+	"SC_EDITOR_ADD": {
+		"message": "Hozzáadás"
+	},
+	"SC_EDITOR_ADD_TITLE": {
+		"message": "Gyorsbillentyű hozzáadása: kattintson, majd nyomja meg"
+	},
+	"SC_EDITOR_NEW_SHORTCUT_FOR": {
+		"message": "Új gyorsbillentyű ehhez: $1: nyomjon meg egy billentyűt vagy egérgombot"
+	},
+	"SC_EDITOR_QUOTED": {
+		"message": "„$1”"
+	},
+	"SC_EDITOR_LIST_AND": {
+		"message": "$1 és $2"
+	},
+	"SC_EDITOR_ACTIVATION_KEY_CONFLICT": {
+		"message": "$1 soha nem futtatja ezt a műveletet: a billentyű lenyomva tartása előugró ablakokat aktivál, ezért egyszeri érintése nem lehet gyorsbillentyű."
+	},
+	"SC_EDITOR_CONFLICT_ONE": {
+		"message": "$1 soha nem futtatja ezt a műveletet: $2 elsőbbséget élvez ott, ahol alkalmazható."
+	},
+	"SC_EDITOR_CONFLICT_MANY": {
+		"message": "$1 soha nem futtatja ezt a műveletet: $2 elsőbbséget élvez ott, ahol alkalmazhatók."
+	},
+	"SC_EDITOR_SHARED_ONE": {
+		"message": "$1 meg van osztva $2 művelettel, amely ott élvez elsőbbséget, ahol szintén alkalmazható."
+	},
+	"SC_EDITOR_SHARED_MANY": {
+		"message": "$1 meg van osztva $2 műveletekkel, amelyek ott élveznek elsőbbséget, ahol szintén alkalmazhatók."
+	},
+	"SC_EDITOR_REMOVE_HERE": {
+		"message": "$1 eltávolítása itt"
+	},
+	"SC_EDITOR_REMOVE_FROM": {
+		"message": "Eltávolítás innen: $1"
+	},
+	"SC_EDITOR_TAKES_PRIORITY": {
+		"message": "Elsőbbséget élvez $1 művelettel szemben"
+	},
+	"SC_EDITOR_REMOVE": {
+		"message": "Eltávolítás"
+	},
+	"SC_SINGLE_ARROW_SEEK": {
+		"message": "Egyetlen <b>Jobbra/Balra</b> billentyű használata albumok videóinak kereséséhez"
+	},
+	"SC_EDITOR_HEADING": {
+		"message": "Billentyű- és egérgyorsbillentyűk"
+	},
+	"SC_EDITOR_ISSUES": {
+		"message": "Problémák: $1"
+	},
+	"SC_EDITOR_ISSUES_CONFLICTS": {
+		"message": "⚠ Ütközések ($1)"
+	},
+	"SC_EDITOR_ISSUES_SHARED": {
+		"message": "Megosztottak ($1)"
+	},
+	"HZ_ENABLED_PAGE_RELOAD": {
+		"message": "Aktív az oldal újratöltéséig"
+	},
+	"SIV_FULL_RULE": {
+		"message": "Szabály teljes nézetre nyitása/összecsukása"
+	},
+	"SIV_TEST_REGEX": {
+		"message": "Reguláris kifejezés tesztelése"
+	},
+	"SIV_REGEX": {
+		"message": "Reguláris kifejezés"
+	},
+	"SIV_TEST_STRING": {
+		"message": "Tesztkarakterláncok (soronként egy)"
+	},
+	"SIV_TEST": {
+		"message": "Teszt"
+	},
+	"SIV_CLOSE": {
+		"message": "Bezárás"
+	},
+	"SIV_APPLY": {
+		"message": "Alkalmaz"
+	},
+	"SIV_CANCEL": {
+		"message": "Mégse"
+	},
+	"SIV_INVALID_REGEX": {
+		"message": "Érvénytelen reguláris kifejezés"
+	},
+	"SIV_MATCH": {
+		"message": "Egyezés"
+	},
+	"SIV_NO_MATCH": {
+		"message": "Nincs egyezés"
+	},
+	"SIV_MATCHED_TEXT": {
+		"message": "Egyező szöveg"
+	},
+	"SIV_MATCHED_EMPTY": {
+		"message": "Egyező üres karakterlánc"
+	},
+	"SIV_GROUP": {
+		"message": "Csoport"
+	},
+	"SIV_UNDEFINED": {
+		"message": "nem definiált"
+	},
+	"EDIT_SITE_RULE": {
+		"message": "Webhelyszabály szerkesztése..."
+	},
+	"HZ_CURSORHINTSONHOVERED": {
+		"message": "Kurzorjelzések megjelenítése a kurzor megváltoztatása helyett"
+	},
+	"SC_ACTION_EDIT_SITE_RULE": {
+		"message": "Aktuális webhely szabályának szerkesztése"
+	},
+	"SIV_ERR_EMPTYRULE": {
+		"message": "A mentés sikertelen — hiányzik a szabályból: Név, Hivatkozás vagy Kép."
+	},
+	"SIV_ERR_MISSINGFIELDS": {
+		"message": "A mentés sikertelen — hiányzik a szabályból: Hivatkozás vagy Kép."
 	},
 	"DA_MASS_DOWNLOAD": {
 		"message": "Mass Download"
@@ -710,61 +1220,73 @@
 	"DA_MAX_PROGRESS_RECORDS": {
 		"message": "Max Progress Records"
 	},
-	"COPY_URL": {
-		"message": "URL másolása\nDupla kattintás: a teljes album másolása"
+	"PREF_EXPORT_SIEVE": {
+		"message": "Include sieve rules"
 	},
-	"COPY_CAPTION": {
-		"message": "Felirat szövegének másolása"
+	"PREF_EXPORT_SIEVE_HINT": {
+		"message": "Include the sieve rules (with your local _ rules) in the backup file"
 	},
-	"ALLRULES": {
-		"message": "Minden szabály"
+	"SIV_REPO": {
+		"message": "Sieve repository URL (GitHub raw or jsDelivr mirror)"
 	},
-	"SEARCH_TIP": {
-		"message": "Reguláris kifejezések használhatók.\nFejezze be egy szóközzel a jegyzetekben való kereséshez is.\nFejezze be két szóközzel az összes mezőben való kereséshez.\nAdjon meg egy számot a szabály index szerinti megkereséséhez.\nKezdje <b>!</b> jellel a keresés megfordításához."
+	"SIEVE_CONFLICT": {
+		"message": "Sieve was updated in another window. Overwrite it with the editor content?"
 	},
-	"HZ_MEDIAVOLORIENT": {
-		"message": "A hangerőszabályozás tájolása"
+	"DA_ALBUM_CONFIRM_MIN": {
+		"message": "Warn before downloading held album images above N (0 = never)"
 	},
-	"HZ_MEDIAVOLORIENT_VERTICAL": {
-		"message": "Függőleges"
+	"DA_ALBUM_MODE": {
+		"message": "Album handling"
 	},
-	"HZ_MEDIAVOLORIENT_HORIZONTAL": {
-		"message": "Vízszintes"
+	"DA_ALBUM_MODE_SHORT": {
+		"message": "Albums"
 	},
-	"COPY_CAPTION_DONE": {
-		"message": "A felirat szövege másolva"
+	"DA_ALBUM_MODE_VISIBLE": {
+		"message": "Visible only"
 	},
-	"COPY_IMG": {
-		"message": "Kép másolása"
+	"DA_ALBUM_MODE_VISIBLE_HINT": {
+		"message": "Only the items visible on this page. Albums are not expanded."
 	},
-	"COPY_IMG_DONE": {
-		"message": "Kép másolva"
+	"DA_ALBUM_MODE_CURRENT": {
+		"message": "Visible + this gallery"
 	},
-	"COPY_IMG_FAIL": {
-		"message": "A képmásolás nem sikerült"
+	"DA_ALBUM_MODE_CURRENT_HINT": {
+		"message": "The same, plus the pages of the gallery you are in — as far as its site rule can follow them (not every site has one). Galleries linked from the page are not touched."
 	},
-	"COPY_IMG_START": {
-		"message": "Képmásolás..."
+	"DA_ALBUM_MODE_ALL": {
+		"message": "All galleries on the page"
 	},
-	"COPY_URLS_DONE": {
-		"message": "Minden URL másolva"
+	"DA_ALBUM_MODE_ALL_HINT": {
+		"message": "Every gallery reachable from the page, the open one included, expanded as far as the site rules allow. Only what is already loaded in the page is scanned — scroll it first to load more. The most expensive mode; the scan can be stopped."
 	},
-	"COPY_URL_DONE": {
-		"message": "URL másolva"
+	"DA_ALBUM_MODE_NOTE": {
+		"message": "Hover albums and Gallery Save always use the full album; this setting affects the mass scan and cross-site gallery detection."
 	},
-	"DOWNLOAD_DONE": {
-		"message": "Letöltés kész"
+	"DA_ALBUM_MODE_NEXT_SCAN": {
+		"message": "Applies to the next scan while one is running."
 	},
-	"DOWNLOAD_START": {
-		"message": "Letöltés..."
+	"DA_GENERIC_ALBUMS": {
+		"message": "Gallery detection (experimental)"
 	},
-	"SC_COPY_IMG": {
-		"message": "másolja a képet vagy a videókockát a vágólapra"
+	"DA_GENERIC_ALBUMS_HINT": {
+		"message": "When a sieve rule produced no album, follow the thumbnail's page (same site only) and open its media as an album. Site rules always win. Hover follows one page per hover; the mass scan is limited below."
 	},
-	"ASYNC_RULES": {
-		"message": "Aszinkron kérések kényszerítése"
+	"DA_GENERIC_SCAN_CAP": {
+		"message": "Max gallery pages per scan"
 	},
-	"HZ_CURSORHINTS": {
-		"message": "Egérgörgő-művelet-tippek megjelenítése"
+	"DA_GENERIC_SCAN_CAP_HINT": {
+		"message": "How many linked pages the scan may open to look for a gallery. 0 = no limit. Only new fetches count; albums already found by a hover are reused."
+	},
+	"SC_ACTION_SAVE_SAVE_ALBUM": {
+		"message": "Save whole album"
+	},
+	"SC_ACTION_GENERAL_MASS_DOWNLOAD": {
+		"message": "Mass-download from the current page"
+	},
+	"SAVE_ALBUM": {
+		"message": "Save whole album"
+	},
+	"ALBUM_SAVE_START": {
+		"message": "Saving album…"
 	}
 }

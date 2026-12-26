@@ -17,11 +17,12 @@ Enlarges thumbnails and shows images/videos when hovering over links.
 
 Mod:
 - **Advanced Mass Download:** A completely redesigned two-phase algorithm scans the page, validates URLs in the background, and uses heuristics to find the best quality media, ensuring more accurate and reliable downloads.
-- **Album handling:** the mass scan can save only the visible items, the visible items plus the pages of the gallery you are in (as far as its site rule expands them), or every gallery reachable from the page. Choose it in **Options → Preferences → Mass Download → Album handling** or the popup's **Albums** selector.
+- **Album handling:** the mass scan can save only the visible items, the visible items plus the pages of the gallery you are in (as far as its site rule expands them), or every gallery reachable from the page. Choose it in **Options → Mass Download → Album handling** or the popup's **Albums** selector.
 - **Gallery detection (experimental):** when no site rule matches a thumbnail's linked page URL, follow its page and use its media as an album. Hover follows one page per deliberate hover; the mass scan follows linked pages up to **Max gallery pages per scan** (0 = all). Site rules take priority; off by default.
 - **Gallery Save:** Open Imagus' gallery grid, tick items with checkboxes or click **Select all**, then click **Save Selected (N)** or **Save All** — cells carry proven full-size URLs; links without a preview yet are resolved through the engine automatically.
+- **Save Whole Album (Ctrl+Shift+S / D):** save every item of the active hover/Full Zoom album directly without opening Gallery Mode. The toolbar **D** button appears only when the active item belongs to an album; both the hotkey and the button are rebindable in **Options → Shortcuts**.
 - **Copy URL Button (C):** The hover-popup toolbar has a **C** button (upstream 9.6): one click copies the current media URL, a double click copies the whole album as clean URLs (one per line, no `data:` URIs). The classic **Ctrl+C** double-press still copies the hovered item's *title text* — unlike upstream, this behavior was deliberately kept (upstream users filed [issue #144](https://github.com/hababr/Imagus-Reborn/issues/144) after losing it).
-- **Quick Start Hotkey:** Press `Ctrl+Q` to instantly start the mass download process on the current page.
+- **Quick Start Hotkey:** Press `Ctrl+Q` to instantly start the mass download process on the current page (default binding; rebind it in **Options → Shortcuts**). The old hidden `Shift+Q` duplicate is gone — bind it manually in the shortcuts editor if you want it.
 - **Persistent Progress UI:** A dedicated tab opens to show the real-time progress of all downloads. It provides detailed stats on completed, pending, failed, and skipped files.
 - **Powerful Pre-download Filtering:** To avoid downloading unwanted content, the mod includes a robust filtering system:
   - **Pre-scan Filtering:** In-page filtering of invisible elements and elements matching excluded keywords *before* the main scan, significantly improving performance on large pages.
@@ -30,7 +31,7 @@ Mod:
 - **Hotlink Protection (Referer-Retry):** when a CDN rejects the resolution/download with 403, the worker asks the initiating tab for the same page (same-origin, cookies + Referer); 429/503 answers are marked rate-limited and are not retried as a burst.
 - **Operation Control:** The download process can be fully canceled at any time. Failed or canceled downloads can be retried individually from the progress page.
 - **Download Diagnostics:** The progress tab can export a text log of every item (content type, file size, HTTP status, filter method, HD flag, source) along with session statistics and active settings — useful for debugging blocked or skipped downloads.
-- **Firefox build:** a mirrored `src-mv3-overlay-firefox` tree ships the same feature set for Firefox 136+ (see installation below). Firefox support is real only from **v2026.8.20.9** — earlier overlay releases shipped a background that died on load, so the extension did nothing there. Current release: **v2026.12.24.1**.
+- **Firefox build:** a mirrored `src-mv3-overlay-firefox` tree ships the same feature set for Firefox 136+ (see installation below). Firefox support is real only from **v2026.8.20.9** — earlier overlay releases shipped a background that died on load, so the extension did nothing there. Current version: **v2026.12.27.1** (re-base on upstream Imagus Reborn v2026.12.25).
 
 ## 🛠 Installation (Developer Mode)
 
@@ -118,6 +119,7 @@ This community-driven modification focuses on feature expansion and long-term co
 | **Album Handling** | Visible only / visible + the open gallery's pages / every gallery reachable from the page (mass scan only) |
 | **Gallery Detection** | Experimental (off by default): when no site rule matches the thumbnail's linked page URL, follow that page and use its media as an album; bounded in the mass scan by Max gallery pages per scan |
 | **Gallery Save** | Checkboxes in the gallery grid: **Select all**, **Save Selected (N)**, **Save All** |
+| **Save Whole Album** | `Ctrl+Shift+S` or toolbar **D** saves the whole active album without opening Gallery Mode (rebindable in **Options → Shortcuts**) |
 | **Quick Start Hotkey** | `Ctrl+Q` instantly starts mass download on current page |
 | **Persistent Progress UI** | Dedicated tab shows real-time download statistics |
 | **Pre-download Filtering** | Filter by type, size, and excluded keywords before downloading |
@@ -337,7 +339,7 @@ git checkout mv3-version
 
 #### Mass Download Settings (`da` namespace in `defaults.json`)
 
-These controls are in **Options → Preferences → Mass Download**:
+These controls are in **Options → Mass Download**:
 
 | Setting | Default | Description |
 |---------|---------|-------------|
@@ -487,7 +489,7 @@ Both settings are in the settings page:
 ### Gallery Detection (Experimental)
 
 ```
-1. Options → Preferences → Mass Download → enable Gallery detection (experimental) (off by default)
+1. Options → Mass Download → enable Gallery detection (experimental) (off by default)
 2. Open a site where the linked page of a thumbnail is not matched by a site rule's `link` regex (e.g., a shop collection)
 3. Hover a thumbnail: the linked page opens as an album if it has 2+ usable images
 4. Scroll the album with the wheel, press A for the grid, or use Save Selected / Save All
@@ -541,7 +543,7 @@ full album of the gallery you opened.
 
 ### Filtering Options
 
-These settings are in **Options → Preferences → Mass Download**:
+These settings are in **Options → Mass Download**:
 
 - **Excluded Extensions** — comma-separated extensions/MIME types to skip (default `.svg, .ico, .gif`).
 - **Excluded Keywords (CSS/Text)** — comma-separated words; an element is skipped when a word matches its text/alt/title as a whole word or appears as a URL segment/parameter (default `ad, banner, icon, logo, avatar, profile, user`).
@@ -554,10 +556,13 @@ Default shortcuts (rebindable in **Options → Shortcuts**; the **Disable shortc
 
 | Shortcut | Action |
 |----------|--------|
-| `Ctrl+Q` | Start mass download on the current page |
+| `Ctrl+Q` | Start mass download on the current page (rebindable in **Options → Shortcuts**) |
+| `Ctrl+Shift+S` | Save the whole active album without opening Gallery Mode (same as toolbar **D** on albums; rebindable) |
 | `A` | Open/close the gallery grid while the popup is shown (then tick items and use **Save Selected (N)** / **Save All**) |
 | `Tab` | Toggle the HD/standard rendition preference (hiRes) while the overlay is shown |
 | `P` | Open the options page while the popup is shown |
+
+`Shift+Q` is no longer a hidden duplicate of the mass-download hotkey: use the shortcuts editor to bind **Mass-download from the current page** to it (or any other key) if desired.
 
 Cancel is available via **Cancel All** in the progress tab; use **Pause** / **Resume** to stop and continue the queue.
 
@@ -571,7 +576,7 @@ Cancel is available via **Cancel All** in the progress tab; use **Pause** / **Re
 |-------|----------|
 | Extension not loading | Ensure Developer Mode is enabled (Chrome); in Firefox load the temporary add-on again after restarting |
 | Extension appears inactive / mass download not starting | Allow user scripts for the extension: Chrome — extension Details → **Allow user scripts**; Firefox — grant the optional **userScripts** permission when the settings page asks. Reload the page and try again |
-| Downloads failing | Check **Resolution Timeout (s)**, **Excluded Extensions**, and **Excluded Keywords (CSS/Text)** in **Options → Preferences → Mass Download** |
+| Downloads failing | Check **Resolution Timeout (s)**, **Excluded Extensions**, and **Excluded Keywords (CSS/Text)** in **Options → Mass Download** |
 | Service Worker suspending | A periodic alarm keeps the worker alive during long scans; the content script also plays a silent looping audio track as a secondary keep-alive |
 | Sieve rules not working | Check the rule's JavaScript syntax and regular expressions in the **Sieve** tab; if needed, enable **Enable rules debugging** in the **≡** (**Details**) panel |
 
@@ -660,6 +665,7 @@ This build is an experimental overlay on top of Imagus Reborn. Compared with the
 | **Обработка альбомов** | Массовый скан: только видимое, видимое + страницы открытой галереи (насколько их добавляет правило сайта), или все галереи на странице |
 | **Поиск галерей (экспериментально)** | Экспериментально (по умолчанию выключено): если ни одно правило сайта не совпало с URL страницы по ссылке миниатюры, открыть её и показать медиа как альбом; в массовом скане ограничен параметром «Макс. страниц галерей за скан» |
 | **Gallery Save** | Чекбоксы в сетке галереи: **Select all**, **Save Selected (N)**, **Save All** |
+| **Сохранение всего альбома** | `Ctrl+Shift+S` или кнопка **D** на панели сохраняет весь активный альбом без открытия Gallery Mode (переназначается в **Настройки → Сочетания клавиш**) |
 | **Горячая клавиша быстрого старта** | `Ctrl+Q` мгновенно запускает массовую загрузку на текущей странице |
 | **Постоянный UI прогресса** | Отдельная вкладка показывает статистику загрузок в реальном времени |
 | **Предварительная фильтрация** | Фильтрация по типу, размеру и исключённым ключевым словам перед загрузкой |
@@ -1096,10 +1102,13 @@ git checkout mv3-version
 
 | Клавиши | Действие |
 |---------|----------|
-| `Ctrl+Q` | Запустить массовую загрузку на текущей странице |
+| `Ctrl+Q` | Запустить массовую загрузку на текущей странице (переназначается в **Настройки → Сочетания клавиш**) |
+| `Ctrl+Shift+S` | Сохранить весь активный альбом без открытия Gallery Mode (то же, что кнопка **D** на альбомах; переназначается) |
 | `A` | Открыть/закрыть сетку галереи при открытом попапе (затем отметить элементы и нажать **Save Selected (N)** / **Save All**) |
 | `Tab` | Переключить предпочтение HD/стандартного разрешения (hiRes) при открытом оверлее |
 | `P` | Открыть страницу настроек при открытом попапе |
+
+Скрытая комбинация `Shift+Q` больше не дублирует массовую загрузку: при необходимости назначьте действие **Массовая загрузка с текущей страницы** на неё (или другую клавишу) в редакторе сочетаний.
 
 Отмена доступна кнопкой **Cancel All** на вкладке прогресса; **Pause** / **Resume** останавливают и продолжают очередь.
 
@@ -1212,4 +1221,4 @@ Bundled third-party components retain their own licenses — for example, MP4Box
 
 ---
 
-*Last Updated: 2026-12-24 | Version: 2026.12.24.1 (Chrome + Firefox 136+)*
+*Last Updated: 2026-12-27 | Version: 2026.12.27.1 (Chrome + Firefox 136+)*

@@ -118,11 +118,6 @@ var ImprtHandler = function (caption, data_handler, hide_opts) {
     var x,
         importer = $("importer"),
         textArea = importer.querySelector("textarea");
-    $("imprt_clear").onclick = function () {
-        textArea.value = "";
-        textArea.focus();
-    };
-    processLNG([importer]);
     if (importer.data_handler !== data_handler) {
         importer.data_handler = data_handler;
         textArea.value = "";
@@ -157,7 +152,8 @@ var ImprtHandler = function (caption, data_handler, hide_opts) {
         if (importer.data_handler(data, options) === false) color_trans(button, "red");
         else {
             importer.visible(false);
-            $("save_button").classList.add("alert");
+            input_changes["import_data"] = true;
+            syncSaveAlert();
         }
     };
     importer.readfile = function (file) {
@@ -196,6 +192,10 @@ var ImprtHandler = function (caption, data_handler, hide_opts) {
         this.parentNode.style.boxShadow = "";
         if (e.dataTransfer.files.length) importer.readfile(e.dataTransfer.files[0]);
         e.preventDefault();
+    };
+    $("imprt_clear").onclick = function () {
+        textArea.value = "";
+        textArea.focus();
     };
     $("imprt_text").onclick = async function () {
         var btn = this;
@@ -265,12 +265,13 @@ var color_text_input = function (e) {
 
 var color_change = function () {
     this.nextElementSibling.value = this.value;
+    onValueChange({ target: this.nextElementSibling });
 };
 
 var setDefault = function (query) {
     if (!query) return;
     [].forEach.call(typeof query === "string" ? document.querySelectorAll(query) : [query], function (el) {
-        if (el.type === "checkbox") el.checked = el.defaultChecked;
+        if (el.type === "checkbox" || el.type === "radio") el.checked = el.defaultChecked;
         else if (/^SELECT/i.test(el.type))
             for (var i = el.length; i--; ) {
                 if (el[i].hasAttribute("selected")) {
@@ -321,9 +322,6 @@ var load = function () {
             });
             fld.value = fld.defValue = shosts.join("\n");
 
-        } else if (pref[0] === "keys") {
-            m = pref[1].replace("-", "_");
-            if (prefs.keys[m] !== void 0) fld.value = fld.defValue = prefs.keys[m];
         } else if (prefs[pref[0]] && prefs[pref[0]][pref[1]] !== void 0) {
             fld_type = fld.getAttribute("type") || "text";
             if (fld.type !== fld_type) fld_type = fld.type;
@@ -336,7 +334,19 @@ var load = function () {
                     if (m && m.nodeName === "OUTPUT") fill_output(fld);
                     m = m.previousElementSibling;
                     if (m && m.getAttribute("type") === "color") m.style.opacity = fld.value;
-                    fld.addEventListener("change", fill_output, false);
+                    fld.addEventListener("input", fill_output, false);
+                    fld.addEventListener("wheel", function (e) {
+                        if (e.deltaY < 0) {
+                            e.target.valueAsNumber += 1;
+                        } else {
+                            e.target.valueAsNumber -= 1;
+                        }
+                        e.target.dispatchEvent(new Event('input', { bubbles: true }));
+                        fill_output(e);
+                        e.preventDefault();
+                        e.stopPropagation();
+                    });
+
                 } else if (fld_type === "text" && fld.previousElementSibling && fld.previousElementSibling.getAttribute("type") === "color") {
                     fld.addEventListener("input", color_text_input, false);
                     color_text_input(fld);
@@ -345,26 +355,14 @@ var load = function () {
             }
         }
     }
-
     const sieveRepoInput = document.getElementById("sieveRepository");
     if (sieveRepoInput && cfg.sieveRepository !== undefined) {
         sieveRepoInput.value = sieveRepoInput.defValue = cfg.sieveRepository;
     }
-
-    // 2026-09-21 (found by the Firefox harness, not by reading): `cfg` is filled
-    // ASYNCHRONOUSLY (`Port.send({cmd:"cfg_get", …})`), and this page is opened by our
-    // own "user scripts are OFF" notice while the browser is still starting — on
-    // Firefox the background is an event page that has to cold-start, so the answer can
-    // arrive after this line runs. Measured: `TypeError: can't access property "mOrig",
-    // cfg.keys is undefined` in 4 of 4 fresh-profile Firefox runs, aborting the rest of
-    // this init. One spelling for both trees; the keys are optional, not assumed.
-    const fzKeys = cfg.keys || {};
-    const fzExtra = [fzKeys.mOrig, fzKeys.mFit, fzKeys.mFitBoth, fzKeys.mFitW, fzKeys.mFitH, fzKeys.mZoomLock].filter(Boolean).map(k => `<b>${k}</b>`).join(", ");
-    document.querySelector("label[for='keys_hz-fullZm'] .extra").innerHTML = fzExtra ? ", " + fzExtra : "";
 };
 
 var save = async function () {
-    var i, m, fld, fldType, host, shidx, shosts, pref;
+    var i, fld, fldType, host, shidx, shosts, pref;
     var fields = document.querySelectorAll("input[name*=_], select[name*=_], textarea[name*=_]");
     var prefs = {};
     var rgxNewLine = /[\r\n]+/;
@@ -372,7 +370,7 @@ var save = async function () {
     var editorSieve = null, editorJson = null;
     if (SieveUI.loaded) {
         editorSieve = SieveUI.prepareRules();
-        if (editorSieve === null) return false;
+        if (!editorSieve) return false;
         editorJson = JSON.stringify(editorSieve);
         if (SieveUI._externalSieve && editorJson !== SieveUI._loadedJson &&
             !confirm(_("SIEVE_CONFLICT") || "Sieve was updated in another window. Overwrite it with the editor content?")) {
@@ -404,18 +402,11 @@ var save = async function () {
                         grant[1] = grant[1].trim();
                         host = { op: ";", txt: grant[1].substr(1) };
                     } else {
-                        var grantOp = grant[2];
-                        var grantUrl = grant[3].trim();
-                        if (grantOp.length === 2) {
-                            try {
-                                new RegExp(grantUrl, "i");
-                            } catch (e) {
-                                alert("Invalid regular expression: " + e.message);
-                                fld.focus();
-                                return;
-                            }
+                        if (grant[2].length === 2) {
+                            // check if regex is valid, let it throw
+                            new RegExp(grant[3].trim(), "i");
                         }
-                        host = { op: grantOp, url: grantUrl };
+                        host = { op: grant[2], url: grant[3].trim() };
                     }
                     parsed.push(host);
                 }
@@ -427,43 +418,45 @@ var save = async function () {
                         el.op + (el.rules || el.opts || "") + ":" + el.url;
                 })
                 .join("\n");
-        } else if (pref[0] === "keys") {
-            m = pref[1].replace("-", "_");
-            prefs.keys[m] = fld.value;
         } else if (prefs[pref[0]]) {
             fldType = fld.getAttribute("type");
             if (fldType === "checkbox") prefs[pref[0]][pref[1]] = fld.checked;
             else if (fldType === "radio") { if (fld.checked) prefs[pref[0]][pref[1]] = fld.value; }
             else if (fldType === "range" || fldType === "number" || fld.classList.contains("number")) {
-                let val = parseFloat(fld.value);
-                if (isNaN(val)) val = parseFloat(fld.defaultValue) || 0;
-                let min = fld.getAttribute("min"), max = fld.getAttribute("max");
-                if (min !== null && min !== "") val = Math.max(parseFloat(min), val);
-                if (max !== null && max !== "") val = Math.min(parseFloat(max), val);
-                prefs[pref[0]][pref[1]] = val;
-                fld.value = val;
+                prefs[pref[0]][pref[1]] = fld.min ? Math.max(fld.min, Math.min(fld.max, parseFloat(fld.value))) : parseFloat(fld.value);
+                if (typeof prefs[pref[0]][pref[1]] !== "number") prefs[pref[0]][pref[1]] = parseFloat(fld.defaultValue);
+                fld.value = prefs[pref[0]][pref[1]];
             } else prefs[pref[0]][pref[1]] = fld.value;
         }
     }
-    // to avoid conflicts with EXTENSION
-    prefs.keys.hz_open = "";
-
     const sieveRepoInputSave = document.getElementById("sieveRepository");
     if (sieveRepoInputSave) prefs.sieveRepository = sieveRepoInputSave.value.trim();
+    prefs.keybindings = ShortcutEditor.getOverrides();
 
-    const saveRes = await Port.send({ cmd: "savePrefs", prefs: prefs });
+    const saveRes = await chrome.runtime.sendMessage({ cmd: "savePrefs", prefs: prefs });
     if (saveRes?.error) {
-        alert("Save failed: " + saveRes.error);
-        return false;
+        throw new Error(saveRes.error);
     }
     await readCfg();
-    applyCustomCssOptions();
-    updateSavedValues();
+    if (SieveUI.loaded && prefs.sieve) {
+        SieveUI.sieve = JSON.parse(prefs.sieve);
+        document.querySelectorAll("#sieve_container > div").forEach(ruleNode => {
+            const nameEl = ruleNode.querySelector(':scope > [data-action="rule"]');
+            const currentName = (nameEl?.textContent || "").trim();
+            if (currentName) ruleNode.rule = currentName;
+            delete ruleNode.dataset.newRule;
+            delete ruleNode.dataset.origRule;
+        });
+    }
     if (editorJson) {
         SieveUI._loadedJson = editorJson;
         SieveUI._externalSieve = null;
         SieveUI.sieve = editorSieve;
     }
+    ShortcutEditor.load(cfg.keybindings);
+    applyCustomCssOptions();
+    updateSavedValues();
+    if ($("options_search").value.trim()) optionsPageSearch();
     return true;
 };
 
@@ -496,10 +489,25 @@ if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged)
     });
 }
 
+
+// Keep the album-mode radios in step with the popup's select: both write the
+// same da.albumMode pref, and the popup's save reaches chrome.storage.local.
+try {
+    chrome.storage.onChanged.addListener(function (changes, area) {
+        if (area !== "local" || !changes.da) return;
+        let next = changes.da.newValue;
+        try { if (typeof next === "string") next = JSON.parse(next); } catch (_) { return; }
+        if (!next || typeof next.albumMode !== "string") return;
+        document.querySelectorAll('input[name="da_albumMode"]').forEach(function (r) {
+            r.checked = r.value === next.albumMode;
+        });
+    });
+} catch (_) { /* the options page still loads the pref on open */ }
+
 var download = function (data, filename, exportAsText) {
     var a = document.createElement("a");
     if (exportAsText || a.download === void 0 || !URL.createObjectURL) {
-        Port.send({ cmd: "open", url: "data:text/plain;charset=utf-8," + encodeURIComponent(data) });
+        chrome.runtime.sendMessage({ cmd: "open", url: "data:text/plain;charset=utf-8," + encodeURIComponent(data) });
         return;
     }
     var blobUrl = URL.createObjectURL(new Blob([data], { type: "text/plain" }));
@@ -512,11 +520,9 @@ var download = function (data, filename, exportAsText) {
 };
 
 var prefs = async function (data, options, ev, includeSieve) {
-    var i,
-        pref_keys = ["hz", "keys", "tls", "grants", "grantUrls", "da"];
-    // #18-3 (2026-11-28): the sieve (~900 KB) rides in the backup only when
-    // the export asks for it — the default backup is upstream-small, while
-    // the checkbox carries the local `_` rules across machines.
+    // LEGACY-KEYS: `keys` is still exported, so older versions can import the file
+    var pref_keys = ["hz", "keybindings", "keys", "tls", "grants", "grantUrls", "da"];
+    // #18-3: the sieve (~900 KB) rides in the backup only when asked.
     if (includeSieve) pref_keys = pref_keys.concat(["sieve", "sieveUpdateLast", "sieveRepository"]);
     if (typeof data === "object") {
         if (JSON.stringify(data) === "{}") return false;
@@ -536,33 +542,56 @@ var prefs = async function (data, options, ev, includeSieve) {
         return true;
     }
     data = {};
-    for (i = 0; i < pref_keys.length; ++i) if (pref_keys[i] in cfg) data[pref_keys[i]] = cfg[pref_keys[i]];
-    download(JSON.stringify(data, null, ev.shiftKey ? 2 : 0), app.name + "-conf.json", ev.ctrlKey);
+    for (const key of pref_keys) if (key in cfg) data[key] = cfg[key];
+    download(JSON.stringify(data, null, 2), app.name + "-conf.json", ev.ctrlKey);
 };
+function hasUnsavedChanges() {
+    return Object.keys(input_changes).length > 0;
+}
 
-function onValueChange (e) {
+function syncSaveAlert() {
+    $("save_button").classList.toggle("alert", hasUnsavedChanges());
+}
+
+function getFieldValue(el) {
+    if (el.classList.contains("ace_text-input")) {
+        return el.parentElement?.env?.editor?.getValue() ?? "";
+    }
+    return el.value;
+}
+
+function onValueChange(e) {
     if (e.stopPropagation) e.stopPropagation();
-    var t = e.target;
-    if (t.id === 'sieve_search') return;
+    const t = e.target;
+    if (!t || t.id === "sieve_search" || t.id === "options_search") return;
+    if (t.closest?.("#shortcut_editor")) return;
+    if (t.closest?.("#sieve_container > div")) {
+        SieveUI.syncRuleDirty(t.closest("#sieve_container > div"));
+        return;
+    }
 
     const id = t.id || t.name || t.dataset.id;
     if (!id) return;
 
-    let value;
-    if (t.classList.contains('ace_text-input')) {
-        value = t.parentElement?.env?.editor?.getValue();
-    } else if (t.type !== 'checkbox') {
-        value = typeof t.value === "string" ? t.value.trim() : t.value;
-    }
-
-    if (value !== undefined && t.defValue !== undefined && t.defValue != value ||
-        t.defChecked !== undefined && t.defChecked !== t.checked
-    ) {
-        input_changes[id] = true;
+    if (t.type === "checkbox") {
+        const baseline = t.defChecked !== undefined ? t.defChecked : false;
+        if (baseline !== t.checked) input_changes[id] = true;
+        else delete input_changes[id];
+    } else if (t.type === "radio") {
+        const group = [...document.querySelectorAll('input[type="radio"]')].filter(r => r.name === t.name);
+        const changed = group.some(r => r.checked !== (r.defChecked !== undefined ? r.defChecked : r.defaultChecked));
+        if (changed) input_changes[id] = true;
+        else delete input_changes[id];
     } else {
-        delete input_changes[id];
+        const value = getFieldValue(t);
+        const baseline = t.defValue !== undefined ? String(t.defValue) : "";
+        if (value !== undefined && String(value) !== baseline) input_changes[id] = true;
+        else delete input_changes[id];
     }
-    $("save_button").classList.toggle("alert", !!Object.keys(input_changes).length);
+    if (!Object.keys(input_changes).some(k => k !== "form_reset")) {
+        delete input_changes["form_reset"];
+    }
+    syncSaveAlert();
 }
 
 function applyCustomCssOptions() {
@@ -586,18 +615,18 @@ function updateSavedValues() {
     input_changes = {};
     const elements = document.querySelectorAll("input, textarea, select");
     for (const el of elements) {
-        if(el.matches('input[type="checkbox"]')) {
+        if (el.matches('input[type="checkbox"], input[type="radio"]')) {
             el.defChecked = !!el.checked;
         } else {
-            let value;
-            if (el.matches('textarea.ace_text-input')) {
-                value = el.parentElement?.env?.editor?.getValue();
-            } else {
-                value = el.value;
-            }
-            el.defValue = value;
+            el.defValue = getFieldValue(el);
         }
     }
+    if (typeof SieveUI !== "undefined" && SieveUI.loaded) {
+        document.querySelectorAll("#sieve_container > div").forEach(ruleNode => {
+            delete ruleNode.dataset.newRule;
+        });
+    }
+    syncSaveAlert();
 }
 
 function optionsPageSearch() {
@@ -612,11 +641,11 @@ function optionsPageSearch() {
         var regex = new RegExp(str.trim() || ".", "i");
         input.style.color = "";
         $("clear_options_search").style.visibility = "visible";
-        $("settings_sec").style.display = $("tools_sec").style.display = $("grants_sec").style.display = "";
+        $("settings_sec").style.display = $("tools_sec").style.display = $("grants_sec").style.display = $("mass_sec").style.display = "";
         $("sieve_sec").style.display = $("info_sec").style.display = "none";
         $("nav_menu").querySelectorAll("a.active").forEach(a => a.classList.remove("active"));
 
-        var rows = document.querySelectorAll("#settings_sec .prow, #tools_sec .prow, #grants_sec .prow, .sub_shortcuts li");
+        var rows = document.querySelectorAll("#settings_sec .prow, #tools_sec .prow, #grants_sec .prow, #mass_sec .prow, .sub_shortcuts li, .shortcut-row");
         for (var i = 0; i < rows.length; i++) {
             var row = rows[i];
             var text = (row.textContent || "") + " " +
@@ -630,6 +659,7 @@ function optionsPageSearch() {
             var matched = regex.test(text);
             row.classList[matched ? "remove" : "add"]("hidden");
         }
+        document.querySelectorAll(".shortcut-group").forEach(group => group.classList.toggle("hidden", !group.querySelector(".shortcut-row:not(.hidden)")));
     } catch (e) {
         input.style.color = "red";
     }
@@ -641,7 +671,7 @@ function clearOptionsSearch() {
     if (!input) return;
 
     var hiddenRows =
-        document.querySelectorAll("#settings_sec .prow.hidden, #tools_sec .prow.hidden, #grants_sec .prow.hidden, .sub_shortcuts li.hidden");
+        document.querySelectorAll("#settings_sec .prow.hidden, #tools_sec .prow.hidden, #grants_sec .prow.hidden, #mass_sec .prow.hidden, .sub_shortcuts li.hidden, .shortcut-row.hidden, .shortcut-group.hidden");
     var wasSearching = !!input.value || !!hiddenRows.length;
     input.value = "";
     input.style.color = "";
@@ -650,9 +680,9 @@ function clearOptionsSearch() {
     if (!wasSearching) return;
 
     hiddenRows.forEach(row => row.classList.remove("hidden"));
-    var hash = (location.hash.slice(1) || "settings").split("/")[0];
+    var hash = (location.hash.slice(1) || "settings").split("?")[0].split("/")[0];
 
-    ["settings", "tools", "sieve", "grants", "info"]
+    ["settings", "tools", "mass", "sieve", "grants", "info"]
         .forEach(sec => $(sec + "_sec").style.display = sec === hash ? "" : "none");
 
     $("nav_menu").querySelectorAll("a").forEach(a => a.classList.remove("active"));
@@ -665,7 +695,10 @@ window.onhashchange = function () {
         args = [],
         menu = $("nav_menu"),
         old = (menu && menu.active && menu.active.hash.slice(1)) || "settings",
-        hash = location.hash.slice(1) || "settings";
+        hashLocation = location.hash.slice(1) || "settings",
+        hashParts = hashLocation.split("?"),
+        hashParams = new URLSearchParams(hashParts[1] || ""),
+        hash = hashParts[0];
     if (hash.indexOf("/") > -1) {
         args = hash.split("/");
         hash = args.shift();
@@ -673,14 +706,15 @@ window.onhashchange = function () {
     section = $(hash + "_sec") || $("settings_sec");
     if (!section.lng_loaded)
         if (hash === "sieve") {
-            Port.listen(function (d) {
-                Port.listen(null);
+            chrome.runtime.sendMessage({ cmd: "cfg_get", keys: ["sieve"] })
+            .then(d => {
                 d = d.data || d;
                 cfg.sieve = d.cfg.sieve;
                 SieveUI.load();
                 $("sieve_search").focus();
+                const filter = hashParams.get("filter");
+                if (filter) SieveUI.openSiteRule(filter, hashParams.get("expand") === "1");
             });
-            Port.send({ cmd: "cfg_get", keys: ["sieve"] });
         } else if (hash === "grants")
             section.querySelector(".action_buttons").onclick = function (e) {
                 if (e.target.dataset.action === "show-details") {
@@ -694,14 +728,14 @@ window.onhashchange = function () {
                         ImprtHandler(_("SC_PREFS"), prefs, { overwrite: 1 });
                         break;
                     case "prefs-export":
-                        prefs(0, 0, e);
+                        prefs(0, 0, e, !!document.getElementById("prefs_export_sieve")?.checked);
                         break;
                 }
             }; */
             if (args[0]) $(args[0] === "0" ? "app_installed" : "app_updated").style.display = "block";
             // section.querySelector("h3:not([data-lng])").textContent = " v" + app.version;
-            Port.listen(function (response) {
-                Port.listen(null);
+            chrome.runtime.sendMessage({ cmd: "getLocaleList" })
+            .then(response => {
                 var alpha2,
                     td2,
                     locales = [];
@@ -732,11 +766,9 @@ window.onhashchange = function () {
                 }
                 buildNodes($("locales_table"), locales);
             });
-            Port.send({ cmd: "getLocaleList" });
         }
     if (old !== hash && (old = $(old + "_sec"))) old.style.display = "none";
     if (section) {
-        processLNG([section]);
         section.style.display = "";
     }
     if (menu.active) menu.active.classList.remove("active");
@@ -758,7 +790,7 @@ window.addEventListener(
         tmp.textContent = app.name + " v" + app.version;
 
         var menu = $("nav_menu");
-        processLNG(document.querySelectorAll('body > *'));
+        processLNG(document.querySelectorAll('body'));
         if ((tmp = document.querySelectorAll('input[type="color"] + output + input[type="range"], textarea[name="tls_sendToHosts"]'))) {
             var range_onchange = function () {
                 this.parentNode.firstElementChild.style.opacity = this.value;
@@ -774,39 +806,36 @@ window.addEventListener(
         menu.onclick = function (e) {
             if (e.target.hash) {
                 e.preventDefault();
+                clearOptionsSearch();
                 location.hash = e.target.hash;
             }
         };
 
-        function keyHandler(e) {
-            var key = shortcut.key(e, true)[0];
-            if (e.repeat || !e.target.name?.startsWith("keys_") || e.ctrlKey || e.altKey || e.metaKey || !key ||
-                (key[0] === "F" && key[1]) // F1-12 key
-            ) {
-                return;
-            }
-            e.stopPropagation();
-            e.preventDefault();
-            color_trans(e.target, null);
-            var keys = document.body.querySelectorAll('input[name^="keys_"]');
-            for (var i = 0; i < keys.length; ++i) {
-                if (keys[i].value.toUpperCase() === key.toUpperCase() &&
-                    e.target !== keys[i] && e.target.dataset.altshift === keys[i].dataset.altshift)
-                {
-                    color_trans(e.target, "red");
-                    color_trans(keys[i], "red");
-                    return false;
-                }
-            }
+        $("options_search").onkeydown = function (e) {
             if (e.code === 'Escape') {
-                if (!e.target.value) e.target.blur();
-                key = "";
+                if (this.value) {
+                    clearOptionsSearch();
+                } else {
+                    this.blur();
+                }
+            } else if (e.code === 'Enter') {
+                clearTimeout(this.timer);
+                optionsPageSearch();
             }
-            e.target.value = key;
-            document.forms[0].onchange(e);
-        }
-        document.forms[0].addEventListener("keydown", keyHandler, false);
-        document.forms[0].addEventListener("mouseup", keyHandler, false);
+        };
+        $("options_search").oninput = function () {
+            clearTimeout(this.timer);
+            $("clear_options_search").style.visibility = this.value ? "visible" : "hidden";
+            if (!this.value.trim()) {
+                clearOptionsSearch();
+            } else {
+                this.timer = setTimeout(optionsPageSearch, 200);
+            }
+        };
+        $("clear_options_search").addEventListener("click", function () {
+            clearOptionsSearch();
+            $("options_search").focus();
+        });
 
         document.forms[0].addEventListener(
             "contextmenu",
@@ -818,7 +847,7 @@ window.addEventListener(
                 if (e.ctrlKey) {
                     e.preventDefault();
                     setDefault(t);
-                    document.forms[0].onchange({ target: t });
+                    onValueChange({ target: t });
                 } else if (e.shiftKey && t.name.indexOf("_") > -1) {
                     e.preventDefault();
                     t = t.name.split("_");
@@ -833,7 +862,8 @@ window.addEventListener(
             },
             false
         );
-        document.forms[0].onchange = onValueChange;
+        document.forms[0].addEventListener("input", onValueChange);
+        document.forms[0].addEventListener("change", onValueChange);
         var reset_button = $("reset_button");
         reset_button.reset = function () {
             delete reset_button.pending;
@@ -854,6 +884,7 @@ window.addEventListener(
                     reset_button.style.color = e;
                     reset_button.nextElementSibling.style.color = "#e03c00";
                     input_changes["form_reset"] = true;
+                    syncSaveAlert();
                     setTimeout(function () {
                         [].forEach.call(document.querySelectorAll('output + input[type="range"]') || [], fill_output);
                     }, 15);
@@ -869,10 +900,15 @@ window.addEventListener(
             "click",
             async function (e) {
                 e.preventDefault();
-                if (await save() === false) return;
+                try {
+                    if ((await save()) === false) return;
+                } catch (error) {
+                    alert(error.message || error.toString());
+                    return;
+                }
                 color_trans(this, "green");
                 e.target.classList.remove("alert");
-                Port.send({ cmd: "deinit_tabs" });
+                chrome.runtime.sendMessage({ cmd: "deinit_tabs" });
             },
             false
         );
@@ -903,8 +939,8 @@ window.addEventListener(
                     if (!window.confirm(_("RESET_CONFIRM"))) {
                         return;
                     }
+                    try { localStorage.removeItem("customCssOptions"); } catch (_) { }
                     await chrome.storage.local.clear();
-                    localStorage.removeItem("customCssOptions");
                     await chrome.storage.local.set({ open_settings: true })
                     chrome.runtime.reload();
                     break;
@@ -920,20 +956,18 @@ window.addEventListener(
 
         await readCfg();
         load();
+        ShortcutEditor.init($("shortcut_editor"));
+        ShortcutEditor.load(cfg.keybindings);
+        updateSavedValues();
+        $("hz_singleArrowTimeJumpInAlbum").addEventListener("change", ShortcutEditor.render);
+        document.querySelector('[name="hz_actTrigger"]').addEventListener("change", ShortcutEditor.render);
         applyCustomCssOptions();
-        const optionsSearch = $("options_search");
-        if (optionsSearch) {
-            optionsSearch.addEventListener("input", optionsPageSearch);
-            optionsSearch.addEventListener("keydown", function (e) {
-                if (e.key === "Escape") clearOptionsSearch();
-            });
+
+        const { active_options_page } = await chrome.storage.local.get("active_options_page");
+        if (!location.hash.slice(1) && active_options_page && $(active_options_page + "_sec")) {
+            location.hash = active_options_page;
         }
-        const optionsSearchClear = $("clear_options_search");
-        if (optionsSearchClear) optionsSearchClear.addEventListener("click", clearOptionsSearch);
-        const savedOptionsPage = await chrome.storage.local.get("active_options_page");
-        if (!location.hash && savedOptionsPage.active_options_page) {
-            location.hash = "#" + savedOptionsPage.active_options_page;
-        }
+
         window.onhashchange();
         /* var advanced_prefs = $("tls_advanced");
         advanced_prefs.onchange = function () {
@@ -981,6 +1015,10 @@ window.addEventListener(
         });
 
         setTimeout(checkUserScripts, 500);
+
+        // save screen to use later to position popups
+        const { availLeft, availTop, availWidth, availHeight } = window.screen;
+        chrome.storage.local.set({ screen: { availLeft, availTop, availWidth, availHeight } });
     },
     false
 );
@@ -992,16 +1030,21 @@ document.addEventListener("keydown", function (e) {
     }
 }, true);
 
+window.addEventListener("beforeunload", function (e) {
+    if (hasUnsavedChanges() && navigator.userActivation?.hasBeenActive) {
+        e.preventDefault();
+        e.returnValue = "";
+    }
+});
+
 async function checkUserScripts() {
     try {
         const scripts = await chrome.userScripts.getScripts();
         if (scripts?.length > 0) {
-            const msg = $("allow_scripts_message");
-            msg.innerHTML = _("APP_READY").replace('"Imagus"', app.name);
-            msg.style.backgroundColor = "#dcfad7";
+            $("allow_scripts_message").style.display = "none";
             return;
         } else {
-            Port.send({ cmd: "loadScripts" });
+            chrome.runtime.sendMessage({ cmd: "loadScripts" });
             showErrorMsg();
         }
     } catch(error) {
@@ -1025,17 +1068,3 @@ function showErrorMsg(error) {
     }
     msg.style.display = "block";
 }
-
-// Keep the album-mode radios in step with the popup's select: both write the
-// same da.albumMode pref, and the popup's save reaches chrome.storage.local.
-try {
-    chrome.storage.onChanged.addListener(function (changes, area) {
-        if (area !== "local" || !changes.da) return;
-        let next = changes.da.newValue;
-        try { if (typeof next === "string") next = JSON.parse(next); } catch (_) { return; }
-        if (!next || typeof next.albumMode !== "string") return;
-        document.querySelectorAll('input[name="da_albumMode"]').forEach(function (r) {
-            r.checked = r.value === next.albumMode;
-        });
-    });
-} catch (_) { /* the options page still loads the pref on open */ }

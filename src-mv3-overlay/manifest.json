@@ -2,7 +2,7 @@
 	"manifest_version": 3,
 
 	"name": "Imagus Reborn MD",
-	"version": "2026.12.24.1",
+	"version": "2026.12.27.1",
 	"minimum_chrome_version": "120",
 	"description": "__MSG_APP_DESCRIPTION__",
 	"default_locale": "en",
@@ -33,7 +33,7 @@
 	"incognito": "split",
 
 	"background": {
-		"service_worker": "background/service.js"
+		"service_worker": "background/bg_wrapper.js"
 	},
 
 	"content_scripts": [

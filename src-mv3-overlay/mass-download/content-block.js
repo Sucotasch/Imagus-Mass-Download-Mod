@@ -909,55 +909,44 @@
             try { paceGrid(list); } catch (_) { /* pacing is an optimization */ }
         };
 
-        var doSave = function (all) {
-            if (!albumRef) return;
-            if (!all && selected.size === 0) return;
-            // P1: a save is already in flight — the chunker/resolver chain
-            // owns the buttons until afterReports; re-entry would restart
-            // the download session mid-flight (duplicate disk files).
-            if (saving) return;
-            // Save All: every grid cell index, not the manual selection.
-            // .md-gcheck = one checkbox per cell (media nodes also carry
-            // data-idx — selecting them would duplicate every index).
-            var targets = all
-                ? Array.prototype.map.call(PVI.GLR.querySelectorAll('.md-gcheck'), function (b) { return parseInt(b.dataset.idx, 10); })
-                : null;
+        var _mdSaveAlbumItems = function (albumList, targets, mdByCell, opts) {
+            opts = opts || {};
+            if (!Array.isArray(albumList) || !targets) return false;
+            if (saving) return false;
+            var tag = opts.tag || 'gallery';
+            var statusPrefix = opts.statusPrefix || 'Gallery save';
+            var logTag = opts.logTag || 'gallery-save';
+            var gridOpen = opts.gridOpen === true && PVI.galleryState === 2 && PVI.GLR && albumRef === albumList;
+            mdByCell = gridOpen && mdByCell ? mdByCell : {};
+            var itemIndexes = [];
+            if (typeof targets.forEach === 'function') targets.forEach(function (i) { itemIndexes.push(i); });
             var seen = new Set();
             var batch = [];
             var links = [];
-            // BG-2: counters live BEFORE eachItem - its synchronous death
-            // branch pushes into them, while the send plumbing reads them
-            // when finish() reports.
             var queuedCount = 0;
             var unresolved = 0;
             var unresolvedUrls = [];
-            // WHAT YOU SEE IS WHAT YOU SAVE. Every grid cell that finished
-            // loading holds its WORKING media url in dataset.mdSrc (staged by
-            // the loader / resolver stage). That url is network-proven for
-            // this session — prefer it over anything derived from the stack.
-            var mdByCell = {};
-            if (PVI.GLR) Array.prototype.forEach.call(PVI.GLR.querySelectorAll('[data-md-src]'), function (m) {
-                var u = m.dataset.mdSrc;
-                // blob: object urls are content-script scoped — the service
-                // worker cannot fetch them; those items fall through to the
-                // resolver phase instead.
-                // mdOk = the loader network-proved this url for THIS session
-                // (img/video load event or page-fetch blob) — trust it as a
-                // download target even when it has no file extension
-                // (extension-less media pages, e.g. XenForo '.../full').
-                // The SW validation (HEAD/GET content-type/size filters,
-                // referer-retry on 403/404) still applies downstream.
-                var proven = m.dataset.mdOk === '1';
-                if (u && u.slice(0, 5) !== 'blob:' && (proven || _mdIsDirectMedia(u))) {
-                    var k = String(m.dataset.idx);
-                    if (!(k in mdByCell)) mdByCell[k] = u;
-                }
-            });
+            var skippedReports = [];
+            var isYtMseItem = function (item) {
+                if (!Array.isArray(item)) return false;
+                if (item._ytm) return true;
+                return typeof item[1] === 'string' && item[1].includes('<imagus-extension type="videojs-ytmse"');
+            };
             var eachItem = function (i) {
-                var cellUrl = mdByCell[String(i)];
-                var item = albumRef[i];
+                var item = albumList[i];
+                if (!item) return;
+                if (isYtMseItem(item)) {
+                    var rawU = Array.isArray(item[0]) ? item[0][0] : item[0];
+                    if (typeof PVI._mdLogEvent === 'function')
+                        PVI._mdLogEvent("youtube_mse_skip", "album=" + (opts.albumId || "") + " url=" + String(rawU || "").slice(0, 120));
+                    skippedReports.push({ url: String(rawU || "youtube"), reason: "YouTube: use Save (720p+ with sound)" });
+                    return;
+                }
+                // WHAT YOU SEE IS WHAT YOU SAVE: a proven grid cell url wins only
+                // while the Gallery grid is open for this same album.
+                var cellUrl = gridOpen ? mdByCell[String(i)] : null;
                 var cands = null;
-                if (!cellUrl && item) {
+                if (!cellUrl) {
                     cands = [];
                     _mdFlattenCandidates(cands, Array.isArray(item) ? item[0] : item);
                     if (!cands.length) {
@@ -991,79 +980,65 @@
                 var key = _normalizeUrlKey(url);
                 if (key && seen.has(key)) return;
                 if (key) seen.add(key);
-                if (_mdIsDirectMedia(url) || mdByCell[String(i)]) batch.push({ url: url, isHd: isHd });
+                if (_mdIsDirectMedia(url) || (gridOpen && cellUrl && mdByCell[String(i)])) batch.push({ url: url, isHd: isHd });
                 else links.push(url);   // page-link without a working preview:
                                         // needs one engine resolution pass
             };
-            (targets || selected).forEach(eachItem);
-            if (batch.length === 0 && links.length === 0 && unresolved === 0) return;
-            // P1: from here to afterReports the save owns the panel —
-            // updatePanel must not touch the Save buttons and doSave must
-            // not re-enter.
+            itemIndexes.forEach(eachItem);
+            if (batch.length === 0 && links.length === 0 && unresolved === 0 && skippedReports.length === 0) return false;
+            // P1: from here to afterReports the save owns the panel/session -
+            // re-entry would restart the download session mid-flight.
             saving = true;
             // A previous failed attempt must not poison this one: drop the
             // negative cache entries so every item gets a fresh try.
             _mdResolveCache.forEach(function (v, k) { if (!v.cands) _mdResolveCache.delete(k); });
             var scanWasActive = !!PVI.downloadAllActive;
             if (!scanWasActive) Port.send({ cmd: 'openDownloadProgress' });
-            var saveBtn = panel ? panel.querySelector('[data-a="save"]') : null;
-            var saveAllBtn = panel ? panel.querySelector('[data-a="saveall"]') : null;
-            // Both save buttons lock for the whole save — a second click
-            // while the chunker/resolver is running would double-send.
-            if (saveBtn) saveBtn.disabled = true;
-            if (saveAllBtn) saveAllBtn.disabled = true;
-            if (links.length > 0 && saveBtn) { saveBtn.textContent = 'Resolving\u2026'; saveBtn.disabled = true; }
-
+            if (typeof opts.onStart === 'function')
+                opts.onStart({ scanWasActive: scanWasActive, hasLinks: links.length > 0 });
             var pendingParts = (batch.length > 0 ? 1 : 0) + (links.length > 0 ? 1 : 0);
-            // NOTE: declared BEFORE finish — finish can fire synchronously
+            // NOTE: declared BEFORE finish - finish can fire synchronously
             // from the chunker when every direct item fits the first chunk.
             var finish = function () {
                 pendingParts--;
                 if (pendingParts > 0) return;
-                // Unresolved gallery items must be VISIBLE: report each one
-                // to the SW as a skipped progress entry (progress tab + Save
-                // Log) instead of a console-only warn. Sent BEFORE the
-                // done:true status (the SW drains the session 100ms after
-                // done — N-02) and CHUNKED like downloadMass (25 per 10ms)
-                // so a large failing set cannot saturate the message port.
+                // Unresolved items and YouTube MSE items must be VISIBLE: report
+                // each one to the SW as a skipped progress entry (progress tab +
+                // Save Log) instead of a console-only warn. Sent BEFORE the
+                // done:true status (the SW drains the session 100ms after done -
+                // N-02) and CHUNKED like downloadMass (25 per 10ms).
+                var reports = unresolvedUrls.map(function (u) {
+                    return { url: u, reason: 'Could not resolve gallery item' };
+                }).concat(skippedReports);
                 var reportSkipped = function (onDone) {
                     var ri = 0;
                     (function nextSkip() {
-                        var rend = Math.min(ri + CHUNK, unresolvedUrls.length);
+                        var rend = Math.min(ri + CHUNK, reports.length);
                         for (; ri < rend; ri++)
-                            Port.send({ cmd: 'reportSkippedItem', url: unresolvedUrls[ri], reason: 'Could not resolve gallery item' });
-                        if (ri < unresolvedUrls.length) setTimeout(nextSkip, 10);
+                            Port.send({ cmd: 'reportSkippedItem', url: reports[ri].url, reason: reports[ri].reason });
+                        if (ri < reports.length) setTimeout(nextSkip, 10);
                         else onDone();
                     })();
                 };
                 var afterReports = function () {
-                    // P1: release the panel FIRST — clearSelectionUi below
-                    // calls updatePanel, which must see the buttons unlocked
-                    // so the live label/disabled state is rewritten.
-                    saving = false;                    if (!scanWasActive) {
-                        // Both parts completed — every item is queued before this
-                        // done:true lands. N-02: an early done lets the SW's
-                        // checkAllQueuesEmpty kill the session 100ms later, and
-                        // late downloadMass items arrive as canceled.
-                        var msg = 'Gallery save: ' + queuedCount + ' item(s) queued.';
+                    // P1: release the lock FIRST - caller UI cleanup below
+                    // calls updatePanel, which must see the buttons unlocked.
+                    saving = false;
+                    if (!scanWasActive) {
+                        // Every item is queued before this done:true lands. N-02:
+                        // an early done lets the SW's checkAllQueuesEmpty kill
+                        // the session 100ms later, and late downloadMass items
+                        // arrive as canceled.
+                        var msg = statusPrefix + ': ' + queuedCount + ' item(s) queued.';
                         if (unresolved > 0) msg += ' ' + unresolved + ' could not be resolved.';
                         Port.send({ cmd: 'updateStatus', status: msg, done: true, sendStats: Port.snapshot() });
                     }
                     if (unresolved > 0)
-                        console.warn(cfg.app?.name + ': [gallery-save] ' + unresolved + ' item(s) could not be resolved and were skipped');
-                    // clearSelectionUi calls updatePanel synchronously, which
-                    // rewrites the button label — set the "Queued ✓" feedback
-                    // AFTER it, then restore the live label on the delayed
-                    // updatePanel timer (1.5s).
-                    clearSelectionUi();
-                    if (saveBtn) {
-                        saveBtn.textContent = queuedCount > 0 ? 'Queued \u2713' : 'Save Selected';
-                        saveBtn.disabled = false;
-                        setTimeout(updatePanel, 1500);
-                    }
-                    if (saveAllBtn) saveAllBtn.disabled = false;
+                        console.warn(cfg.app?.name + ': [' + logTag + '] ' + unresolved + ' item(s) could not be resolved and were skipped');
+                    if (typeof opts.onReportsDone === 'function')
+                        opts.onReportsDone({ queuedCount: queuedCount, unresolved: unresolved, scanWasActive: scanWasActive });
                 };
-                if (unresolvedUrls.length > 0) reportSkipped(afterReports);
+                if (reports.length > 0) reportSkipped(afterReports);
                 else afterReports();
             };
             var sendMass = function (url, isHd) {
@@ -1073,14 +1048,14 @@
                     url: url,
                     referer: window.location.href,
                     isHd: !!isHd,
-                    elementInfo: { tag: 'gallery', src: '' },
+                    elementInfo: { tag: tag, src: '' },
                     pageDomain: mdTopDomain(window.location.href),
                     linkDomain: '',
                     fileDomain: mdTopDomain(url)
                 });
             };
 
-            // Part 1 — ready urls, chunked exactly like d337b12.
+            // Part 1 - ready urls, chunked exactly like d337b12.
             (function sendChunk(from) {
                 var end = Math.min(from + CHUNK, batch.length);
                 for (var i = from; i < end; i++) sendMass(batch[i].url, batch[i].isHd);
@@ -1088,7 +1063,7 @@
                 else if (batch.length > 0) finish(); // empty batch owns no part
             })(0);
 
-            // Part 2 — page-links without a preview yet: one serialized
+            // Part 2 - page-links without a preview yet: one serialized
             // engine resolution each (single shared resolver timer), then the
             // preferred rendition goes out as a plain downloadMass task.
             var nextIdx = 0;
@@ -1108,16 +1083,105 @@
                             .catch(function () { unresolved++; unresolvedUrls.push(probe); });
                     })(links[nextIdx]);
                 }
-                // The pristine chain (links === 0) resolves on a microtask —
+                // The pristine chain (links === 0) resolves on a microtask -
                 // attaching finish() there would double-fire it next to Part
                 // 1's own finish. Only the links part owns a finish().
                 if (links.length > 0) _mdChain.then(finish, finish);
             };
             launchLinks();
-            // BG-2: an all-dead save (every target failed the pick phase)
-            // owns no part, so no finish() would fire - invoke it so the
-            // skipped reports and the status line still land.
+            // BG-2: an all-dead or MSE-only save owns no part, so no finish()
+            // would fire - invoke it so skipped reports/status still land.
             if (batch.length === 0 && links.length === 0) finish();
+            return true;
+        };
+
+        // Direct save of the active hover/full-zoom album (no Gallery Mode).
+        PVI.saveAlbum = function () {
+            if (!(PVI.state > 2 || PVI.LDR_msg)) return false;
+            var trg = PVI.TRG;
+            var albumId = trg && trg.IMGS_album;
+            if (!albumId) return false;
+            var list = PVI.stack[albumId];
+            if (!Array.isArray(list) || list.length < 2) return false;
+            if (saving) return false;
+            var targets = [];
+            for (var i = 1; i < list.length; i++) {
+                var item = list[i];
+                if (!Array.isArray(item) || !item[0]) continue;
+                var src = item[0];
+                if (Array.isArray(src)) src = src[0];
+                if (src) targets.push(i);
+            }
+            if (!targets.length) return false;
+            PVI.showMsg(_("ALBUM_SAVE_START"));
+            return _mdSaveAlbumItems(list, targets, {}, {
+                tag: 'album',
+                statusPrefix: 'Album save',
+                logTag: 'album-save',
+                albumId: albumId
+            });
+        };
+
+        var doSave = function (all) {
+            if (!albumRef) return;
+            if (!all && selected.size === 0) return;
+            // P1: a save is already in flight - re-entry would restart the
+            // download session mid-flight (duplicate disk files).
+            if (saving) return;
+            // Save All: every grid cell index, not the manual selection.
+            // .md-gcheck = one checkbox per cell (media nodes also carry
+            // data-idx - selecting them would duplicate every index).
+            var targets = all
+                ? Array.prototype.map.call(PVI.GLR.querySelectorAll('.md-gcheck'), function (b) { return parseInt(b.dataset.idx, 10); })
+                : Array.from(selected);
+            var gridOpen = PVI.galleryState === 2 && !!PVI.GLR;
+            var mdByCell = {};
+            if (gridOpen) Array.prototype.forEach.call(PVI.GLR.querySelectorAll('[data-md-src]'), function (m) {
+                var u = m.dataset.mdSrc;
+                // blob: object urls are content-script scoped - the service
+                // worker cannot fetch them; those items fall through to the
+                // resolver phase instead.
+                // mdOk = the loader network-proved this url for THIS session
+                // (img/video load event or page-fetch blob) - trust it as a
+                // download target even when it has no file extension
+                // (extension-less media pages, e.g. XenForo '.../full').
+                var proven = m.dataset.mdOk === '1';
+                if (u && u.slice(0, 5) !== 'blob:' && (proven || _mdIsDirectMedia(u))) {
+                    var k = String(m.dataset.idx);
+                    if (!(k in mdByCell)) mdByCell[k] = u;
+                }
+            });
+            var saveBtn = panel ? panel.querySelector('[data-a="save"]') : null;
+            var saveAllBtn = panel ? panel.querySelector('[data-a="saveall"]') : null;
+            _mdSaveAlbumItems(albumRef, targets, mdByCell, {
+                tag: 'gallery',
+                statusPrefix: 'Gallery save',
+                logTag: 'gallery-save',
+                gridOpen: gridOpen,
+                onStart: function (info) {
+                    // Both save buttons lock for the whole save - a second click
+                    // while the chunker/resolver is running would double-send.
+                    if (saveBtn) saveBtn.disabled = true;
+                    if (saveAllBtn) saveAllBtn.disabled = true;
+                    if (info.hasLinks && saveBtn) {
+                        saveBtn.textContent = 'Resolving\u2026';
+                        saveBtn.disabled = true;
+                    }
+                },
+                onReportsDone: function (info) {
+                    // clearSelectionUi calls updatePanel synchronously, which
+                    // rewrites the button label - set the "Queued \u2713" feedback
+                    // AFTER it, then restore the live label on the delayed
+                    // updatePanel timer (1.5s).
+                    clearSelectionUi();
+                    if (saveBtn) {
+                        saveBtn.textContent = info.queuedCount > 0 ? 'Queued \u2713' : 'Save Selected';
+                        saveBtn.disabled = false;
+                        setTimeout(updatePanel, 1500);
+                    }
+                    if (saveAllBtn) saveAllBtn.disabled = false;
+                }
+            });
         };
 
         var origGallery = PVI.gallery;
@@ -1358,16 +1422,15 @@
 // ============================================================
 
 // >>> MASS-DOWNLOAD-HOTKEY
-            } else if (key === cfg.keys.downloadAll) {
-                if (!e.isTrusted) { pv = false; return; }
-                if (e.shiftKey || e.ctrlKey) {
-                    // Asks the worker first when a session is still running (see
-                    // mdStartDownloadAll): a second scan would cancel the queue
-                    // that is still downloading, and that must not happen silently.
-                    PVI.mdStartDownloadAll(doc);
-                    pv = true;
-                } else pv = false;
-            // <<< MASS-DOWNLOAD-HOTKEY
+        "save.saveAlbum": function (e) {
+            if (!PVI.saveAlbum) return false;
+            return PVI.saveAlbum() === false ? false : undefined;
+        },
+        "mass.downloadAll": function (e) {
+            if (e && e.isTrusted === false) return false;
+            PVI.mdStartDownloadAll(doc);
+        },
+        // <<< MASS-DOWNLOAD-HOTKEY
 
 
 // ============================================================

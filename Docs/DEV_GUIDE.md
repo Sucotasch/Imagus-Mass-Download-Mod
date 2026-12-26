@@ -2,7 +2,8 @@
 
 > **Назначение:** единственный входной документ перед любым изменением кода. Прочитал — понимаешь
 > архитектуру, правила, уже принятые/отклонённые решения и не повторяешь проведённые исследования.
-> Живой документ: актуализирован **2026-10-29** по коду HEAD `453ace7` (`v2026.10.28.1`, оба дерева).
+> Живой документ: актуализирован **2026-12-27** по ветке `rebase-upstream-v2026.12.25`
+> (upstream `v2026.12.25`, база `v2026.12.24.1`, оба дерева).
 >
 > Роли, которые НЕ здесь: текущие задачи — `Docs/PLAN.md` (живой реестр MAIN/RESEARCH); статус
 > каждого бага — `Audit/AUDIT_STATUS_CURRENT.md`; датированная история — `knowledge.md`;
@@ -47,7 +48,7 @@
    `Docs/MASS_DOWNLOAD_STRATEGY.md` (overlay-контракт, re-base), `Docs/FIREFOX_OVERLAY.md` (FF),
    `Docs/LAB_ENVIRONMENT.md` (живые прогоны), `knowledge.md` (gotchas + журнал).
 
-## 2. Верификация — 17 гейтов (все зелёные на 2026-10-29)
+## 2. Верификация — 24 статических гейта + keybindings (зелёные на 2026-12-27)
 
 Запускать из корня репо. После **любого** контентного MD-изменения — гейты 1–2; после изменения
 FF-дельты — также 3.
@@ -57,8 +58,10 @@ FF-дельты — также 3.
 | 1 | `node tools/md-unit-smoke.mjs` | вырезает реальные функции из `service-core.js`/`content.js` **обоих деревьев** и ассертит: контракт дедупа `fileKey==_normalizeUrlKey` (rule34-collapse / ArtUntamed-distinct / e-hentai), MIME/ext-хелперы, `.3gp/.3g2/.7z`/`file.a`, ремедиационные контракты F-04…F-13 (session snapshot, stop survives restart, own-candidate), offscreen delivery (SAVE-2), cut-function локи queue/adopt guard |
 | 2 | `node tools/md-marker-check.mjs` | байт-синхронность 5 маркерных секций `content.js` ↔ `content-block.js` (оба дерева) |
 | 3 | `node tools/md-ff-delta.mjs` | FF-дерево отличается **ровно 3 каноническими файлами** (`manifest.json`, `background/service.js`, `mass-download/service-core.js`), `--ignore-cr-at-eol` |
-| 4 | `node tools/_chk_defaults.mjs` | `da` / `keys.downloadAll` / `hz.saveDir` / `hz.scaleUp` в обоих `defaults.json` |
+| 4 | `node tools/_chk_defaults.mjs` | `da` / `keybindings` / toolbar `XSDOCFTIG#RP` (`D` после `S`) / `hz.saveDir` / `hz.scaleUp` / `hz.customCss` в обоих `defaults.json` |
 | 5–17 | `node scripts/verify-syntax.mjs` (+ `verify-content`, `verify-sw-core`, `verify-security`, `verify-resource-race`, `verify-regressions`, `verify-integration`, `verify-interfaces`, `verify-ui-config`, `verify-f17`, `verify-f10c`, `verify-restore-prefilter`, `verify-audit`) | `node --check` по runtime-JS обоих деревьев; DOM-фильтрация; изоляция сессий (`task._session`); security/firefox-инварианты; гонки ресурсов; регресс-локи; интеграция; интерфейсы; инварианты конфига UI; wall-clock контракт F-17; ре-очередь стёртых записей (F-10c); adoption до фильтра; структурные ассерты архивного аудита (`Audit/archive/Audit.md`) |
+| 18–24 | `node tools/keybindings-smoke.mjs`, `verify-album-mode.mjs`, `verify-phase1.mjs`…`verify-phase5.mjs` | реестр хоткеев (`mass.downloadAll`, `save.saveAlbum`, миграция `keys`), тулбар `D`, альбом-режимы, фазовые контракты overlay |
+| 25 | `node --test test/keybindings.test.mjs` | upstream-тесты реестра/редактора хоткеев (20/20) |
 
 ⚠ Ограничение экстрактора `md-unit-smoke`: режет функции из текста, предполагая top-level декларации
 в колонке 0 — **реформат `service-core.js`/`content.js` ломает извлечение** (см. антипаттерны).
@@ -420,11 +423,25 @@ content/image-load домен; модовый `_candidates` — download дом�
 
 ### 9.3 Новые горячие клавиши
 
-1. Ключ в `defaults.json` (секция `keys`).
-2. Обработчик в `PVI.key_action` (content.js) — туда попадают и keydown, и клавиши плеера/оверлея;
-   отдельного `onKeyDown` в коде нет.
-3. Поле ввода в `options.html` / `options.js`. Имя поля с дефисом (`keys_hz-copy`) нормализуется в
-   underscore (`hz_copy`) при сохранении. Помнить: `e.key` для букв, `e.code === "Space"`/`e.key === " "` для пробела.
+Начиная с upstream `v2026.12.25` горячие клавиши живут в реестре
+`common/keybindings.js` (`ACTIONS`), а не в `cfg.keys` / `PVI.key_action`:
+
+1. Новое действие — запись в `ACTIONS` (наша небольшая помеченная правка `IMAGUS-MD`:
+   `mass.downloadAll`, default `Ctrl+Q`; `save.saveAlbum`, default `Ctrl+Shift+S`, контекст
+   `popup && album`).
+2. Обработчик — `PVI.shortcutActions[actionId]` в `content/content.js` (вызывается через
+   `PVI.runShortcutAction`; проверки `isTrusted` в `key_action`/`tbarClick` не убирать).
+3. Редактор — Options → Shortcuts (`options/shortcuts.js`); старые профили мигрирует
+   `common/keybindings-legacy.js` (`LegacyKeys.toOverrides/view`).
+4. `Shift+Q`/`Ctrl+Shift+Q` больше не скрытый дубль скана: при необходимости пользователь
+   назначает `Shift+Q` на `mass.downloadAll` сам через редактор.
+
+Overlay-контракт после re-base: `PVI.ROOT_SHADOW` (closed shadow root, F-03) вместо
+upstream `PVI.ROOT.shadowRoot`; глобальные mouse-обработчики (`releaseFreeze`, `onMouseDown`,
+`onContextMenu`, `fzClickAct`) получают внутреннюю цель через `eventTarget()` /
+`ROOT_SHADOW.elementFromPoint` (closed shadow скрывает узлы из `composedPath()` снаружи);
+`da_*` настройки — во вкладке Options **Mass Download** (`#mass` / `#mass_sec`). Подробности —
+`Docs/PLAN_REBASE_UPSTREAM_2026_12_25.md`.
 
 ### 9.4 Referer для downloads (v2026.8.20.7+)
 

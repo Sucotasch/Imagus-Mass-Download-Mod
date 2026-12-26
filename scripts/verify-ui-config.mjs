@@ -67,8 +67,13 @@ if(check==='locales-xss' || check==='all'){
 if(check==='invariants' || check==='all'){
   let content = read('src-mv3-overlay/content/content.js');
   assert(content.includes('PVI') && content.includes('>>>'), 'content PVI inline markers required (I1)');
+  let bgWrapper = read('src-mv3-overlay/background/bg_wrapper.js');
   let svc = read('src-mv3-overlay/background/service.js');
-  assert(svc.includes("importScripts('../mass-download/service-init.js'"), 'importScripts order required (I2)');
+  assert(bgWrapper.includes('importScripts(') && bgWrapper.includes('"../mass-download/service-init.js"')
+    && bgWrapper.indexOf('"../mass-download/service-init.js"') < bgWrapper.indexOf('"../mass-download/service-core.js"')
+    && bgWrapper.indexOf('"../mass-download/service-core.js"') < bgWrapper.indexOf('"service.js"'),
+    'importScripts order required (I2: service-init -> service-core -> service.js in bg_wrapper)');
+  assert(!/^\s*importScripts\s*\(/m.test(svc), 'service.js must not call importScripts itself (I2)');
   let init = read('src-mv3-overlay/mass-download/service-init.js');
   assert(init.includes('filterQueue') && init.includes('downloadQueue'), 'queues must be in-memory (I3)');
   // I4 (2026-11-29): no blanket `return true` at the end of the dispatcher.
@@ -112,5 +117,36 @@ if(check==='export-sieve' || check==='all'){
   let ru = JSON.parse(read('src-mv3-overlay/_locales/ru/messages.json'));
   assert(ru.PREF_EXPORT_SIEVE_HINT, 'ru must define the sieve-export hint');
   console.log('export sieve label localized');
+}
+if(check==='mass-tab' || check==='all'){
+  let optsHtml = read('src-mv3-overlay/options/options.html');
+  let optsJs = read('src-mv3-overlay/options/options.js');
+  let optsCss = read('src-mv3-overlay/options/options.css');
+  assert(/<nav id="nav_menu">[\s\S]*?href="#mass"[\s\S]*?data-lng="DA_MASS_DOWNLOAD"[\s\S]*?<\/nav>/.test(optsHtml),
+    'MASS-TAB: nav must link to #mass with DA_MASS_DOWNLOAD');
+  assert(optsHtml.indexOf('href="#mass"') < optsHtml.indexOf('href="#sieve"'), 'MASS-TAB: Mass Download tab sits before Sieve');
+  assert(/<section id="mass_sec"[^>]*>/.test(optsHtml), 'MASS-TAB: #mass_sec section must exist');
+  const settingsBlock = optsHtml.slice(optsHtml.indexOf('<section id="settings_sec"'), optsHtml.indexOf('<section id="mass_sec"'));
+  const massBlock = optsHtml.slice(optsHtml.indexOf('<section id="mass_sec"'), optsHtml.indexOf('<section id="tools_sec"'));
+  assert(!/name="da_/.test(settingsBlock), 'MASS-TAB: da_* fields must not stay inside settings_sec');
+  assert(/name="da_albumMode"/.test(massBlock) && /name="da_maxConcurrentFilters"/.test(massBlock) && /name="da_genericAlbums"/.test(massBlock),
+    'MASS-TAB: da_* fields live inside #mass_sec');
+  assert(/mass_sec"\)\.style\.display/.test(optsJs) && /#mass_sec \.prow/.test(optsJs),
+    'MASS-TAB: optionsPageSearch must include #mass_sec rows');
+  assert(/\["settings", "tools", "mass", "sieve", "grants", "info"\]/.test(optsJs),
+    'MASS-TAB: clearOptionsSearch must restore the mass section');
+  assert(/if \(el\.type === "checkbox" \|\| el\.type === "radio"\) el\.checked = el\.defaultChecked;/.test(optsJs)
+    && /fld_type === "radio"\) fld\.checked = fld\.defChecked = String\(prefs\[pref\[0\]\]\[pref\[1\]\]\) === fld\.value;/.test(optsJs)
+    && /fldType === "radio"\) \{ if \(fld\.checked\) prefs\[pref\[0\]\]\[pref\[1\]\] = fld\.value; \}/.test(optsJs),
+    'MASS-TAB: album-mode radios load, save and reset through the generic prefs machinery');
+  assert(/chrome\.storage\.onChanged\.addListener/.test(optsJs) && /da_albumMode/.test(optsJs),
+    'MASS-TAB: options radios follow popup writes live');
+  assert(/#mass_sec\b/.test(optsCss), 'MASS-TAB: #mass_sec styles present');
+  const localesDir = 'src-mv3-overlay/_locales';
+  for (const loc of fs.readdirSync(localesDir)) {
+    const messages = JSON.parse(read(`${localesDir}/${loc}/messages.json`));
+    assert(messages.DA_MASS_DOWNLOAD && messages.DA_MASS_DOWNLOAD.message, `MASS-TAB: ${loc} missing DA_MASS_DOWNLOAD`);
+  }
+  console.log('mass download tab checks ok');
 }
 console.log('ui verification passed');

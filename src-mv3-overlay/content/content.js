@@ -42,10 +42,6 @@
         return;
     }
 
-    const _ = function (msg) {
-        return cfg?.messages?.[msg] || msg;
-    };
-
     function serializeEvent(e) {
         return {
             type: e.type,
@@ -76,15 +72,33 @@
         };
     }
 
-    function savePointerPos(e) {
-        PVI.x = e.clientX;
-        PVI.y = e.clientY;
+    async function transformToAsync(code) {
+        const m = /\bXMLHttpRequest\b[\s\S]+\.open\(.+,.+,/.exec(code);
+        if (!cfg.hz.asyncRules || !m) return code;
 
-        if (e.screenX !== undefined && e.screenY !== undefined) {
-            PVI.x0 = e.screenX - e.clientX;
-            PVI.y0 = e.screenY - e.clientY;
+        const result = await chrome.runtime.sendMessage({ cmd: "transform_to_async", code });
+        if (result?.error) {
+            throw new Error(result.error);
         }
+
+        return result.code;
     }
+
+    const _ = function (msg) {
+        return cfg?.messages?.[msg] || msg;
+    };
+
+    const isDisabled = function () {
+        return !!cfg && cfg.hz.deactivate === 1;
+    };
+
+    const enableUntilPageReload = function () {
+        if (!cfg || cfg.hz.deactivate !== 2 || !PVI.TRG)
+            return false;
+        cfg.hz.deactivate = 1;
+        PVI.freeze = false;
+        return true;
+    };
 
     function sendRuntimeMessage(message) {
         try {
@@ -107,15 +121,6 @@
             }
         });
     }
-
-    async function transformToAsync(code) {
-        const m = /\bXMLHttpRequest\b[\s\S]+\.open\(.+,.+,/.exec(code);
-        if (!cfg.hz.asyncRules || !m) return code;
-        const result = await chrome.runtime.sendMessage({ cmd: "transform_to_async", code });
-        if (result?.error) throw new Error(result.error);
-        return result.code;
-    }
-
     const RESIZE_MODE = {
         FIT:      "fit",
         ORIG:     "orig",
@@ -125,15 +130,13 @@
         ZOOMLOCK: "zoomlock",
     };
 
-    function keyToResizeMode(key) {
-        if (!key) return RESIZE_MODE.ORIG;
-        switch(key) {
-            case cfg.keys.mOrig:     return RESIZE_MODE.ORIG;
-            case cfg.keys.mFit:      return RESIZE_MODE.FIT;
-            case cfg.keys.mFitW:     return RESIZE_MODE.FITW;
-            case cfg.keys.mFitH:     return RESIZE_MODE.FITH;
-            case cfg.keys.mFitBoth:  return RESIZE_MODE.FITBOTH;
-            case cfg.keys.mZoomLock: return RESIZE_MODE.ZOOMLOCK;
+    function savePointerPos(e) {
+        PVI.x = e.clientX;
+        PVI.y = e.clientY;
+
+        if (e.screenX !== undefined && e.screenY !== undefined) {
+            PVI.x0 = e.screenX - e.clientX;
+            PVI.y0 = e.screenY - e.clientY;
         }
     }
 
@@ -166,10 +169,10 @@
             css += text;
         }
 
-        let style = document.createElement('style');
+        let style = doc.createElement('style');
         style.textContent = css;
         if (inHead) {
-            document.head.appendChild(style);
+            doc.head.appendChild(style);
         } else {
             PVI.ROOT_SHADOW?.appendChild(style);
         }
@@ -1080,55 +1083,44 @@
             try { paceGrid(list); } catch (_) { /* pacing is an optimization */ }
         };
 
-        var doSave = function (all) {
-            if (!albumRef) return;
-            if (!all && selected.size === 0) return;
-            // P1: a save is already in flight — the chunker/resolver chain
-            // owns the buttons until afterReports; re-entry would restart
-            // the download session mid-flight (duplicate disk files).
-            if (saving) return;
-            // Save All: every grid cell index, not the manual selection.
-            // .md-gcheck = one checkbox per cell (media nodes also carry
-            // data-idx — selecting them would duplicate every index).
-            var targets = all
-                ? Array.prototype.map.call(PVI.GLR.querySelectorAll('.md-gcheck'), function (b) { return parseInt(b.dataset.idx, 10); })
-                : null;
+        var _mdSaveAlbumItems = function (albumList, targets, mdByCell, opts) {
+            opts = opts || {};
+            if (!Array.isArray(albumList) || !targets) return false;
+            if (saving) return false;
+            var tag = opts.tag || 'gallery';
+            var statusPrefix = opts.statusPrefix || 'Gallery save';
+            var logTag = opts.logTag || 'gallery-save';
+            var gridOpen = opts.gridOpen === true && PVI.galleryState === 2 && PVI.GLR && albumRef === albumList;
+            mdByCell = gridOpen && mdByCell ? mdByCell : {};
+            var itemIndexes = [];
+            if (typeof targets.forEach === 'function') targets.forEach(function (i) { itemIndexes.push(i); });
             var seen = new Set();
             var batch = [];
             var links = [];
-            // BG-2: counters live BEFORE eachItem - its synchronous death
-            // branch pushes into them, while the send plumbing reads them
-            // when finish() reports.
             var queuedCount = 0;
             var unresolved = 0;
             var unresolvedUrls = [];
-            // WHAT YOU SEE IS WHAT YOU SAVE. Every grid cell that finished
-            // loading holds its WORKING media url in dataset.mdSrc (staged by
-            // the loader / resolver stage). That url is network-proven for
-            // this session — prefer it over anything derived from the stack.
-            var mdByCell = {};
-            if (PVI.GLR) Array.prototype.forEach.call(PVI.GLR.querySelectorAll('[data-md-src]'), function (m) {
-                var u = m.dataset.mdSrc;
-                // blob: object urls are content-script scoped — the service
-                // worker cannot fetch them; those items fall through to the
-                // resolver phase instead.
-                // mdOk = the loader network-proved this url for THIS session
-                // (img/video load event or page-fetch blob) — trust it as a
-                // download target even when it has no file extension
-                // (extension-less media pages, e.g. XenForo '.../full').
-                // The SW validation (HEAD/GET content-type/size filters,
-                // referer-retry on 403/404) still applies downstream.
-                var proven = m.dataset.mdOk === '1';
-                if (u && u.slice(0, 5) !== 'blob:' && (proven || _mdIsDirectMedia(u))) {
-                    var k = String(m.dataset.idx);
-                    if (!(k in mdByCell)) mdByCell[k] = u;
-                }
-            });
+            var skippedReports = [];
+            var isYtMseItem = function (item) {
+                if (!Array.isArray(item)) return false;
+                if (item._ytm) return true;
+                return typeof item[1] === 'string' && item[1].includes('<imagus-extension type="videojs-ytmse"');
+            };
             var eachItem = function (i) {
-                var cellUrl = mdByCell[String(i)];
-                var item = albumRef[i];
+                var item = albumList[i];
+                if (!item) return;
+                if (isYtMseItem(item)) {
+                    var rawU = Array.isArray(item[0]) ? item[0][0] : item[0];
+                    if (typeof PVI._mdLogEvent === 'function')
+                        PVI._mdLogEvent("youtube_mse_skip", "album=" + (opts.albumId || "") + " url=" + String(rawU || "").slice(0, 120));
+                    skippedReports.push({ url: String(rawU || "youtube"), reason: "YouTube: use Save (720p+ with sound)" });
+                    return;
+                }
+                // WHAT YOU SEE IS WHAT YOU SAVE: a proven grid cell url wins only
+                // while the Gallery grid is open for this same album.
+                var cellUrl = gridOpen ? mdByCell[String(i)] : null;
                 var cands = null;
-                if (!cellUrl && item) {
+                if (!cellUrl) {
                     cands = [];
                     _mdFlattenCandidates(cands, Array.isArray(item) ? item[0] : item);
                     if (!cands.length) {
@@ -1162,79 +1154,65 @@
                 var key = _normalizeUrlKey(url);
                 if (key && seen.has(key)) return;
                 if (key) seen.add(key);
-                if (_mdIsDirectMedia(url) || mdByCell[String(i)]) batch.push({ url: url, isHd: isHd });
+                if (_mdIsDirectMedia(url) || (gridOpen && cellUrl && mdByCell[String(i)])) batch.push({ url: url, isHd: isHd });
                 else links.push(url);   // page-link without a working preview:
                                         // needs one engine resolution pass
             };
-            (targets || selected).forEach(eachItem);
-            if (batch.length === 0 && links.length === 0 && unresolved === 0) return;
-            // P1: from here to afterReports the save owns the panel —
-            // updatePanel must not touch the Save buttons and doSave must
-            // not re-enter.
+            itemIndexes.forEach(eachItem);
+            if (batch.length === 0 && links.length === 0 && unresolved === 0 && skippedReports.length === 0) return false;
+            // P1: from here to afterReports the save owns the panel/session -
+            // re-entry would restart the download session mid-flight.
             saving = true;
             // A previous failed attempt must not poison this one: drop the
             // negative cache entries so every item gets a fresh try.
             _mdResolveCache.forEach(function (v, k) { if (!v.cands) _mdResolveCache.delete(k); });
             var scanWasActive = !!PVI.downloadAllActive;
             if (!scanWasActive) Port.send({ cmd: 'openDownloadProgress' });
-            var saveBtn = panel ? panel.querySelector('[data-a="save"]') : null;
-            var saveAllBtn = panel ? panel.querySelector('[data-a="saveall"]') : null;
-            // Both save buttons lock for the whole save — a second click
-            // while the chunker/resolver is running would double-send.
-            if (saveBtn) saveBtn.disabled = true;
-            if (saveAllBtn) saveAllBtn.disabled = true;
-            if (links.length > 0 && saveBtn) { saveBtn.textContent = 'Resolving\u2026'; saveBtn.disabled = true; }
-
+            if (typeof opts.onStart === 'function')
+                opts.onStart({ scanWasActive: scanWasActive, hasLinks: links.length > 0 });
             var pendingParts = (batch.length > 0 ? 1 : 0) + (links.length > 0 ? 1 : 0);
-            // NOTE: declared BEFORE finish — finish can fire synchronously
+            // NOTE: declared BEFORE finish - finish can fire synchronously
             // from the chunker when every direct item fits the first chunk.
             var finish = function () {
                 pendingParts--;
                 if (pendingParts > 0) return;
-                // Unresolved gallery items must be VISIBLE: report each one
-                // to the SW as a skipped progress entry (progress tab + Save
-                // Log) instead of a console-only warn. Sent BEFORE the
-                // done:true status (the SW drains the session 100ms after
-                // done — N-02) and CHUNKED like downloadMass (25 per 10ms)
-                // so a large failing set cannot saturate the message port.
+                // Unresolved items and YouTube MSE items must be VISIBLE: report
+                // each one to the SW as a skipped progress entry (progress tab +
+                // Save Log) instead of a console-only warn. Sent BEFORE the
+                // done:true status (the SW drains the session 100ms after done -
+                // N-02) and CHUNKED like downloadMass (25 per 10ms).
+                var reports = unresolvedUrls.map(function (u) {
+                    return { url: u, reason: 'Could not resolve gallery item' };
+                }).concat(skippedReports);
                 var reportSkipped = function (onDone) {
                     var ri = 0;
                     (function nextSkip() {
-                        var rend = Math.min(ri + CHUNK, unresolvedUrls.length);
+                        var rend = Math.min(ri + CHUNK, reports.length);
                         for (; ri < rend; ri++)
-                            Port.send({ cmd: 'reportSkippedItem', url: unresolvedUrls[ri], reason: 'Could not resolve gallery item' });
-                        if (ri < unresolvedUrls.length) setTimeout(nextSkip, 10);
+                            Port.send({ cmd: 'reportSkippedItem', url: reports[ri].url, reason: reports[ri].reason });
+                        if (ri < reports.length) setTimeout(nextSkip, 10);
                         else onDone();
                     })();
                 };
                 var afterReports = function () {
-                    // P1: release the panel FIRST — clearSelectionUi below
-                    // calls updatePanel, which must see the buttons unlocked
-                    // so the live label/disabled state is rewritten.
-                    saving = false;                    if (!scanWasActive) {
-                        // Both parts completed — every item is queued before this
-                        // done:true lands. N-02: an early done lets the SW's
-                        // checkAllQueuesEmpty kill the session 100ms later, and
-                        // late downloadMass items arrive as canceled.
-                        var msg = 'Gallery save: ' + queuedCount + ' item(s) queued.';
+                    // P1: release the lock FIRST - caller UI cleanup below
+                    // calls updatePanel, which must see the buttons unlocked.
+                    saving = false;
+                    if (!scanWasActive) {
+                        // Every item is queued before this done:true lands. N-02:
+                        // an early done lets the SW's checkAllQueuesEmpty kill
+                        // the session 100ms later, and late downloadMass items
+                        // arrive as canceled.
+                        var msg = statusPrefix + ': ' + queuedCount + ' item(s) queued.';
                         if (unresolved > 0) msg += ' ' + unresolved + ' could not be resolved.';
                         Port.send({ cmd: 'updateStatus', status: msg, done: true, sendStats: Port.snapshot() });
                     }
                     if (unresolved > 0)
-                        console.warn(cfg.app?.name + ': [gallery-save] ' + unresolved + ' item(s) could not be resolved and were skipped');
-                    // clearSelectionUi calls updatePanel synchronously, which
-                    // rewrites the button label — set the "Queued ✓" feedback
-                    // AFTER it, then restore the live label on the delayed
-                    // updatePanel timer (1.5s).
-                    clearSelectionUi();
-                    if (saveBtn) {
-                        saveBtn.textContent = queuedCount > 0 ? 'Queued \u2713' : 'Save Selected';
-                        saveBtn.disabled = false;
-                        setTimeout(updatePanel, 1500);
-                    }
-                    if (saveAllBtn) saveAllBtn.disabled = false;
+                        console.warn(cfg.app?.name + ': [' + logTag + '] ' + unresolved + ' item(s) could not be resolved and were skipped');
+                    if (typeof opts.onReportsDone === 'function')
+                        opts.onReportsDone({ queuedCount: queuedCount, unresolved: unresolved, scanWasActive: scanWasActive });
                 };
-                if (unresolvedUrls.length > 0) reportSkipped(afterReports);
+                if (reports.length > 0) reportSkipped(afterReports);
                 else afterReports();
             };
             var sendMass = function (url, isHd) {
@@ -1244,14 +1222,14 @@
                     url: url,
                     referer: window.location.href,
                     isHd: !!isHd,
-                    elementInfo: { tag: 'gallery', src: '' },
+                    elementInfo: { tag: tag, src: '' },
                     pageDomain: mdTopDomain(window.location.href),
                     linkDomain: '',
                     fileDomain: mdTopDomain(url)
                 });
             };
 
-            // Part 1 — ready urls, chunked exactly like d337b12.
+            // Part 1 - ready urls, chunked exactly like d337b12.
             (function sendChunk(from) {
                 var end = Math.min(from + CHUNK, batch.length);
                 for (var i = from; i < end; i++) sendMass(batch[i].url, batch[i].isHd);
@@ -1259,7 +1237,7 @@
                 else if (batch.length > 0) finish(); // empty batch owns no part
             })(0);
 
-            // Part 2 — page-links without a preview yet: one serialized
+            // Part 2 - page-links without a preview yet: one serialized
             // engine resolution each (single shared resolver timer), then the
             // preferred rendition goes out as a plain downloadMass task.
             var nextIdx = 0;
@@ -1279,16 +1257,105 @@
                             .catch(function () { unresolved++; unresolvedUrls.push(probe); });
                     })(links[nextIdx]);
                 }
-                // The pristine chain (links === 0) resolves on a microtask —
+                // The pristine chain (links === 0) resolves on a microtask -
                 // attaching finish() there would double-fire it next to Part
                 // 1's own finish. Only the links part owns a finish().
                 if (links.length > 0) _mdChain.then(finish, finish);
             };
             launchLinks();
-            // BG-2: an all-dead save (every target failed the pick phase)
-            // owns no part, so no finish() would fire - invoke it so the
-            // skipped reports and the status line still land.
+            // BG-2: an all-dead or MSE-only save owns no part, so no finish()
+            // would fire - invoke it so skipped reports/status still land.
             if (batch.length === 0 && links.length === 0) finish();
+            return true;
+        };
+
+        // Direct save of the active hover/full-zoom album (no Gallery Mode).
+        PVI.saveAlbum = function () {
+            if (!(PVI.state > 2 || PVI.LDR_msg)) return false;
+            var trg = PVI.TRG;
+            var albumId = trg && trg.IMGS_album;
+            if (!albumId) return false;
+            var list = PVI.stack[albumId];
+            if (!Array.isArray(list) || list.length < 2) return false;
+            if (saving) return false;
+            var targets = [];
+            for (var i = 1; i < list.length; i++) {
+                var item = list[i];
+                if (!Array.isArray(item) || !item[0]) continue;
+                var src = item[0];
+                if (Array.isArray(src)) src = src[0];
+                if (src) targets.push(i);
+            }
+            if (!targets.length) return false;
+            PVI.showMsg(_("ALBUM_SAVE_START"));
+            return _mdSaveAlbumItems(list, targets, {}, {
+                tag: 'album',
+                statusPrefix: 'Album save',
+                logTag: 'album-save',
+                albumId: albumId
+            });
+        };
+
+        var doSave = function (all) {
+            if (!albumRef) return;
+            if (!all && selected.size === 0) return;
+            // P1: a save is already in flight - re-entry would restart the
+            // download session mid-flight (duplicate disk files).
+            if (saving) return;
+            // Save All: every grid cell index, not the manual selection.
+            // .md-gcheck = one checkbox per cell (media nodes also carry
+            // data-idx - selecting them would duplicate every index).
+            var targets = all
+                ? Array.prototype.map.call(PVI.GLR.querySelectorAll('.md-gcheck'), function (b) { return parseInt(b.dataset.idx, 10); })
+                : Array.from(selected);
+            var gridOpen = PVI.galleryState === 2 && !!PVI.GLR;
+            var mdByCell = {};
+            if (gridOpen) Array.prototype.forEach.call(PVI.GLR.querySelectorAll('[data-md-src]'), function (m) {
+                var u = m.dataset.mdSrc;
+                // blob: object urls are content-script scoped - the service
+                // worker cannot fetch them; those items fall through to the
+                // resolver phase instead.
+                // mdOk = the loader network-proved this url for THIS session
+                // (img/video load event or page-fetch blob) - trust it as a
+                // download target even when it has no file extension
+                // (extension-less media pages, e.g. XenForo '.../full').
+                var proven = m.dataset.mdOk === '1';
+                if (u && u.slice(0, 5) !== 'blob:' && (proven || _mdIsDirectMedia(u))) {
+                    var k = String(m.dataset.idx);
+                    if (!(k in mdByCell)) mdByCell[k] = u;
+                }
+            });
+            var saveBtn = panel ? panel.querySelector('[data-a="save"]') : null;
+            var saveAllBtn = panel ? panel.querySelector('[data-a="saveall"]') : null;
+            _mdSaveAlbumItems(albumRef, targets, mdByCell, {
+                tag: 'gallery',
+                statusPrefix: 'Gallery save',
+                logTag: 'gallery-save',
+                gridOpen: gridOpen,
+                onStart: function (info) {
+                    // Both save buttons lock for the whole save - a second click
+                    // while the chunker/resolver is running would double-send.
+                    if (saveBtn) saveBtn.disabled = true;
+                    if (saveAllBtn) saveAllBtn.disabled = true;
+                    if (info.hasLinks && saveBtn) {
+                        saveBtn.textContent = 'Resolving\u2026';
+                        saveBtn.disabled = true;
+                    }
+                },
+                onReportsDone: function (info) {
+                    // clearSelectionUi calls updatePanel synchronously, which
+                    // rewrites the button label - set the "Queued \u2713" feedback
+                    // AFTER it, then restore the live label on the delayed
+                    // updatePanel timer (1.5s).
+                    clearSelectionUi();
+                    if (saveBtn) {
+                        saveBtn.textContent = info.queuedCount > 0 ? 'Queued \u2713' : 'Save Selected';
+                        saveBtn.disabled = false;
+                        setTimeout(updatePanel, 1500);
+                    }
+                    if (saveAllBtn) saveAllBtn.disabled = false;
+                }
+            });
         };
 
         var origGallery = PVI.gallery;
@@ -1447,7 +1514,83 @@
     };
     // <<< MASS-DOWNLOAD-HELPERS
 
+    function computeStyles() {
+        PVI.DBOX = {};
+        PVI.DIV.style.border = "";
+        PVI.DIV.style.boxShadow = "";
+
+        const x = win.getComputedStyle(PVI.DIV);
+
+        // temporarely until EXT rule is updated
+        PVI.DIV.style.border = x.border;
+        PVI.DIV.style.boxShadow = x.boxShadow;
+
+        let y = {
+            mt: "marginTop",
+            mr: "marginRight",
+            mb: "marginBottom",
+            ml: "marginLeft",
+            bt: "borderTopWidth",
+            br: "borderRightWidth",
+            bb: "borderBottomWidth",
+            bl: "borderLeftWidth",
+            pt: "paddingTop",
+            pr: "paddingRight",
+            pb: "paddingBottom",
+            pl: "paddingLeft",
+        };
+        let p;
+        for (const z in y) {
+            if (z[0] === "m") PVI.DBOX[z] = parseInt(x[y[z]], 10);
+            if (z[1] === "t" || z[1] === "b") {
+                p = z[1] + (z[0] === "p" ? "p" : "bm");
+                PVI.DBOX[p] = (PVI.DBOX[p] || 0) + parseInt(x[y[z]], 10);
+            }
+            p = (z[1] === "l" || z[1] === "r" ? "w" : "h") + (z[0] === "m" ? "m" : "pb");
+            PVI.DBOX[p] = (PVI.DBOX[p] || 0) + parseInt(x[y[z]], 10);
+        }
+        PVI.anim = {
+            maxDelay: 0,
+        };
+        y = "transition";
+        if (x[y + "Property"]) {
+            p = /,\s*/;
+            p = [x[y + "Property"].split(p), x[y + "Duration"].replace(/initial/g, "0s").split(p)];
+            PVI.anim.css = x[y] || PVI.DIV.style[y];
+            ["opacity", "left", "top", "width", "height"].forEach(function (el) {
+                var idx = p[0].indexOf(el),
+                    val = parseFloat(p[1][idx]) * 1e3;
+                if (val > 0 && idx > -1) {
+                    PVI.anim[el] = val;
+                    if (val > PVI.anim.maxDelay) PVI.anim.maxDelay = val;
+                    if (el === "opacity" && x.opacity) PVI.DIV.opacity = "" + Math.max(0.01, x.opacity);
+                }
+            });
+        }
+
+        let s = win.getComputedStyle(PVI.CUR);
+        PVI.wh.curW = parseInt(s.width, 10) || PVI.wh.curW;
+        PVI.wh.curH = parseInt(s.height, 10) || PVI.wh.curH;
+        s = win.getComputedStyle(PVI.LDR);
+        PVI.wh.ldrW = parseInt(s.width, 10) || PVI.wh.ldrW;
+        PVI.wh.ldrH = parseInt(s.height, 10) || PVI.wh.ldrH;
+    }
+
     // Mirrors the picture; a video mirrors inside its player, so the controls stay readable.
+    // IMAGUS-MD: old profiles stored a key name in hz.resizeMode; map it
+    // through the legacy cfg.keys view so it still resolves to a mode.
+    function keyToResizeMode(key) {
+        if (!key) return RESIZE_MODE.ORIG;
+        switch (key) {
+            case cfg.keys.mOrig: return RESIZE_MODE.ORIG;
+            case cfg.keys.mFit: return RESIZE_MODE.FIT;
+            case cfg.keys.mFitW: return RESIZE_MODE.FITW;
+            case cfg.keys.mFitH: return RESIZE_MODE.FITH;
+            case cfg.keys.mFitBoth: return RESIZE_MODE.FITBOTH;
+            case cfg.keys.mZoomLock: return RESIZE_MODE.ZOOMLOCK;
+        }
+    }
+
     var flip = function (ori) {
         const el = PVI.CNT === PVI.VIDEOJS ? PVI.VID : PVI.CNT;
         if (!el.scale) el.scale = { h: 1, v: 1 };
@@ -1482,7 +1625,7 @@
     }
 
     async function canvasToPng(el) {
-        const canvas = document.createElement('canvas');
+        const canvas = doc.createElement('canvas');
         canvas.width = el.videoWidth || el.naturalWidth || el.clientWidth;
         canvas.height = el.videoHeight || el.naturalHeight || el.clientHeight;
         const ctx = canvas.getContext('2d');
@@ -1517,7 +1660,7 @@
         } catch (error) { }
 
         // try workaround with CORS
-        const offscreenVid = document.createElement("video");
+        const offscreenVid = doc.createElement("video");
         offscreenVid.crossOrigin = "anonymous";
         offscreenVid.src = vid.currentSrc || vid.src;
         offscreenVid.currentTime = vid.currentTime;
@@ -1622,7 +1765,9 @@
         return urls;
     }
 
-    var openTab = async function (e) {
+    // `how` is "tab", "bg" (background tab), or "popup" (popup window).  Without it, the
+    // toolbar click's button and modifiers decide.
+    var openTab = async function (e, how) {
         let src = getSrc();
         if (PVI.galleryState === 2 && PVI.TRG?.href) {
             src = PVI.TRG.href
@@ -1632,7 +1777,7 @@
             if (PVI.isVideo()) {
                 src += "#imagus_time=" + Math.floor(PVI.PLAYER.currentTime());
             }
-            const how =
+            how ??=
                 e.shiftKey && e.button === undefined || e.ctrlKey && e.button === 0 || e.button === 1 ? "bg" :
                 e.shiftKey && e.button === 0 || e.ctrlKey ? "popup" :
                 "tab";
@@ -1665,43 +1810,25 @@
     var isUrlIgnored = function(url) {
         if (!cfg.hz.grantUrlsEnabled || !cfg.grantUrls?.length || !url) return false;
 
-        for (const g of cfg.grantUrls) {
-            if (g.op[1] && typeof g.url === "string") {
-                try { g.url = new RegExp(g.url, "i"); } catch (_) { continue; } // GRANTS-2: an invalid regex must be skipped, not thrown
-            }
-            if (g.op[0] !== "!") continue;
-            // GRANTS-1 (2026-11-05, upstream #164): a single-bang rule is
-            // host-anchored — "x.com/" must not match "yandex.com/images"
-            // ("x.com/" is a suffix of "yandex.com/"). Double-bang stays a
-            // user-authored regex, unanchored by design.
-            // 2026-11-29: the rule may carry a scheme ("https://x.com/", what
-            // the site toggle writes) and a port. Parse "[scheme://]authority
-            // path" the same way mdGrantHostRule does in the worker, or the
-            // scheme's colon becomes the "host" and the rule dies.
-            if (!g.op[1] && typeof g.url === "string" && g._host === undefined) {
-                const m = /^(?:[a-z][a-z0-9+.-]*:\/\/)?([^/?#]*)(.*)$/i.exec(g.url) || [];
-                let u = null;
-                try { u = new URL("http://" + (m[1] || "")); } catch (_) { /* legacy path below */ }
-                g._host = u ? u.hostname.toLowerCase() : (m[1] || "").toLowerCase();
-                g._port = u ? u.port : "";
-                g._path = (m[2] || "").toLowerCase();
-            }
-            let hit = false;
-            if (g.url === "*") {
-                hit = true;
-            } else if (g._host) {
-                let u = null;
-                try { u = new URL(url); } catch (_) { /* no host to compare */ }
-                const host = u ? u.hostname.toLowerCase() : "";
-                hit = !!host && (host === g._host || host.endsWith("." + g._host)) &&
-                      (!g._port || u.port === g._port) &&
-                      (!g._path || url.toLowerCase().includes(g._path));
-            } else {
-                hit = typeof g.url.test === "function" ? g.url.test(url) : url.includes(g.url);
-            }
-            if (hit) {
-                console.log(`Imagus ignore element with url: ${url}`);
-                return true;
+        if (Array.isArray(url)) {
+            return url.some(checkUrl);
+        } else if (typeof url === "string") {
+            return checkUrl(url);
+        }
+
+        function checkUrl(url) {
+            for (const g of cfg.grantUrls) {
+                try {
+                    if (g.op[1] && typeof g.url === "string") {
+                        g.url = new RegExp(g.url, "i");
+                    }
+                    if (g.op[0] === "!" && Grants.matches(url, g)) {
+                        console.log(`Imagus ignore element with url: ${url}`);
+                        return true;
+                    }
+                } catch (error) {
+                    console.error("Error processing grants:", error);
+                }
             }
         }
     }
@@ -1778,12 +1905,13 @@
 
     var releaseFreeze = function (e) {
         if (typeof PVI.freeze === "number") {
-            PVI.freeze = !cfg.hz.deactivate;
+            PVI.freeze = !isDisabled();
             return;
         }
         if (e.type === "mouseup") {
+            const target = eventTarget(e);
             if ([1, 3, 4].includes(e.button)) {
-                if (e.button === 1 && PVI.TBAR?.contains(e.target)) {
+                if (e.button === 1 && PVI.TBAR?.contains(target)) {
                     // middle click on the toolbar
                     PVI.tbarClick(e);
                 } else {
@@ -1791,7 +1919,7 @@
                 }
                 return;
             }
-            if (e.target !== PVI.ROOT || PVI.fullZm || e.button !== 0) return;
+            if (target !== PVI.ROOT || PVI.fullZm || e.button !== 0) return;
             if (e.ctrlKey || e.shiftKey || e.altKey) return;
             if (PVI.md_x !== e.clientX || PVI.md_y !== e.clientY) return;
             PVI.reset(true);
@@ -1801,12 +1929,13 @@
     };
 
     var onMouseDown = function (e) {
-        if (!cfg || !e.isTrusted || e.target === PVI.ROOT) return;
+        if (!cfg || !e.isTrusted || PVI.state < 0) return;
         const root = doc.compatMode && doc.compatMode[0] === "B" ? doc.body : doc.documentElement;
         if (e.clientX >= root.clientWidth || e.clientY >= root.clientHeight) return;
+        const target = eventTarget(e);
 
         const isRightButton = e.button === 2;
-        const shouldFreeze = isRightButton && PVI.freeze && PVI.SRC !== undefined && !cfg.hz.deactivate;
+        let shouldFreeze = isRightButton && PVI.freeze && PVI.SRC !== undefined && !isDisabled();
 
         if (PVI.fireHide && PVI.state < 3 && !shouldFreeze) {
             PVI.m_over({ relatedTarget: PVI.TRG });
@@ -1814,11 +1943,11 @@
             return;
         }
         if (e.button === 0) {
-            if (PVI.isVideo() && e.target?.closest?.(".vjs-control-bar")) return;
+            if (PVI.isVideo() && target?.closest?.(".vjs-control-bar")) return;
 
             if (PVI.fullZm) {
                 if (e.fromIframe) return;
-                if (e.ctrlKey || PVI.CAP?.contains(e.target) || PVI.fullZm === 2) {
+                if (e.ctrlKey || PVI.CAP?.contains(target) || PVI.fullZm === 2) {
                     mdownstart = true;
                     pdsp(e);
                     PVI.fullZm = 3;
@@ -1829,7 +1958,7 @@
                 }
                 return;
             }
-            if (e.target === PVI.CNT) {
+            if (target === PVI.CNT) {
                 PVI.md_x = e.clientX;
                 PVI.md_y = e.clientY;
                 return;
@@ -1843,18 +1972,22 @@
             return;
         }
 
-        if (e.button === 1 && PVI.TBAR?.contains(e.target)) {
-            // middle click on the toolbar
+        // middle button pressed
+        if (e.button === 1 && (
+                PVI.TBAR?.contains(target) || // on the toolbar
+                PVI.state === 4 && PVI.keymap?.usesKey("M1") // visible and the middle button is bound
+            )
+        ) {
             e.preventDefault();
             return;
         }
 
         if (!isRightButton) return;
         if (cfg.hz.actTrigger === "m2") {
+            if (enableUntilPageReload()) shouldFreeze = isDisabled();
             if (PVI.fireHide && shouldFreeze) {
                 PVI.SRC = { m2: PVI.SRC === null ? PVI.TRG.IMGS_c_resolved : PVI.SRC.m2 || PVI.SRC };
             }
-            PVI.freeze = cfg.hz.deactivate;
         } else if (PVI.keyup_freeze_on) {
             PVI.keyup_freeze();
             PVI.freeze = PVI.freeze ? 1 : 0;
@@ -1863,7 +1996,7 @@
         PVI.md_x = e.clientX;
         PVI.md_y = e.clientY;
 
-        if (e.target?.href || e.target?.parentNode?.href) {
+        if (target?.href || target?.parentNode?.href) {
             e.preventDefault();
         }
 
@@ -1871,13 +2004,12 @@
             sendRuntimeMessage({ cmd: "from_frame", event: serializeEvent(e) });
             return;
         }
-
         if (PVI.state > 2 && (cfg.hz.fzOnPress === 1 || cfg.hz.fzOnPress === 2) && !PVI.fullZm) {
             clearTimeout(PVI.timers.cursor_hide);
             clearTimeout(PVI.timers.cursor_wait);
-            if (e.target) {
-                const oldCursor = e.target.style.cursor;
-                const oldTarget = e.target;
+            if (target) {
+                const oldCursor = target.style.cursor;
+                const oldTarget = target;
                 oldTarget.style.cursor = "progress";
                 PVI.timers.cursor_wait = setTimeout(() => oldTarget.style.cursor = oldCursor, 300);
             }
@@ -1898,7 +2030,7 @@
                 (!PVI.fireHide || PVI.state > 2) &&
                 isCursorMoved &&
                 cfg.hz.actTrigger === "m2" &&
-                !cfg.hz.deactivate
+                !isDisabled()
             ) {
                 pdsp(e);
             }
@@ -1911,7 +2043,7 @@
         const shouldFullZoom = PVI.state > 2 && ((elapsed && cfg.hz.fzOnPress === 2) || (!elapsed && !PVI.fullZm && cfg.hz.fzOnPress === 1));
 
         if (shouldFullZoom) {
-            PVI.key_action({ which: 13, shiftKey: PVI.fullZm ? true : e.shiftKey });
+            PVI.runShortcutAction(PVI.fullZm || e.shiftKey ? "view.fullZoomOtherMode" : "view.fullZoom");
             pdsp(e);
             return;
         }
@@ -1930,7 +2062,7 @@
             return;
         }
 
-        if (PVI.DIV.contains(e.target) || e.target === PVI.ROOT) {
+        if (PVI.DIV.contains(eventTarget(e)) || e.target === PVI.ROOT) {
             pdsp(e, false);
         } else if (e.ctrlKey && !elapsed && !e.shiftKey && !e.altKey && cfg.tls.opzoom && PVI.state < 2) {
             const tags = ['IMG', 'VIDEO', 'SVG', 'CANVAS', 'EMBED', 'OBJECT', 'AREA'];
@@ -1948,6 +2080,22 @@
             }
         }
     };
+
+    // Closed shadow roots hide their inner nodes from composedPath() outside the root;
+    // resolve mouse events that targeted the host through PVI.ROOT_SHADOW instead.
+    function eventTarget(e) {
+        if (!e) return undefined;
+        const first = e.composedPath?.()[0];
+        if (first && first !== PVI.ROOT) return first;
+        if (e.target === PVI.ROOT && typeof e.clientX === "number" && typeof e.clientY === "number" && PVI.ROOT_SHADOW?.elementFromPoint) {
+            return PVI.ROOT_SHADOW.elementFromPoint(e.clientX, e.clientY) || e.target;
+        }
+        return first || e.target;
+    }
+
+    function getElementFromPoint(x, y) {
+        return PVI.ROOT_SHADOW?.elementFromPoint(x, y) || doc.elementFromPoint(x, y);
+    }
 
     function getElementsFromPoint(x, y, importantFirst = true) {
         let limit = 20;
@@ -2086,12 +2234,311 @@
         });
     }
 
+    function isTextInput(target) {
+        const nodeName = target?.nodeName?.toUpperCase();
+        return !!target && (!!target.isContentEditable || nodeName === "INPUT" || nodeName === "TEXTAREA");
+    }
+
+    function seekMediaBy(seconds, e) {
+        const time = PVI.PLAYER.currentTime() + seconds;
+        PVI.PLAYER.currentTime(Math.max(0, time));
+        PVI.PLAYER.userActive(true);
+        e.preventDefault?.();
+    }
+
+    function changeMediaVolume(delta) {
+        PVI.PLAYER.volume(Math.max(0, Math.min(1, PVI.PLAYER.volume() + delta)));
+        PVI.PLAYER.userActive(true);
+        if (delta > 0) {
+            PVI.PLAYER.muted(false);
+        }
+    }
+
+    function changeMediaSpeed(delta) {
+        const rate = Math.round((PVI.PLAYER.playbackRate() + delta) * 100) / 100;
+        PVI.PLAYER.playbackRate(rate);
+    }
+
+    function stepMediaFrame(direction) {
+        if (PVI.isAudio) {
+            PVI.PLAYER.currentTime(PVI.PLAYER.currentTime() + direction * 4);
+        } else {
+            PVI.PLAYER.pause();
+            PVI.PLAYER.currentTime(PVI.PLAYER.currentTime() + direction / 30);
+        }
+    }
+
+    function setResizeMode(mode, e) {
+        PVI.resizeMode = cfg.hz.resizeMode = mode;
+        if (cfg.hz.resizeModeType === "memory") {
+            Port.send({ cmd: "savePrefs", prefs: { hz: { resizeMode: PVI.resizeMode } } });
+        }
+
+        if (PVI.fullZm) {
+            transitionOnce();
+            PVI.resize(PVI.resizeMode);
+        } else {
+            PVI.fzEnable(e, PVI.resizeMode);
+        }
+    }
+
+    // What each action in common/keybindings.js does when its shortcut is pressed.  A handler
+    // that returns false leaves the event to the page; otherwise the event stops here.
+    var shortcutActions = {
+        "popup.reset": function () {
+            if (PVI.state < 3 && PVI.fireHide) {
+                PVI.m_over({ relatedTarget: PVI.TRG });
+                return;
+            }
+            // leave the key to the browser, so it can exit fullscreen
+            if (PVI.isFullscreenVideo()) return false;
+            PVI.reset(true);
+        },
+        "media.playPause": function (e) {
+            if (e.repeat) {
+                // held down: play at double speed until it's released (see keyup_pause)
+                if (PVI.pauseIsDown === 1) {
+                    PVI.pauseIsDown = 2;
+                    PVI.playerIsPaused = PVI.PLAYER.paused();
+                    PVI.PLAYER.play();
+                    PVI.PLAYER.playbackRate(2);
+                    PVI.PLAYER.options({ inactivityTimeout: 0 });
+                    PVI.PLAYER.controls(true);
+                    PVI.PLAYER.userActive(true);
+                }
+            } else {
+                PVI.pauseIsDown = 1;
+                PVI.pauseKey = shortcut.key(e)[0];
+                win.addEventListener("keyup", PVI.keyup_pause, true);
+            }
+        },
+        "general.preload": function () {
+            PVI.preload();
+        },
+        "general.toggleSite": function () {
+            chrome.runtime.sendMessage({ cmd: "toggle" });
+        },
+        "save.save": function (e) {
+            if (!e.repeat) {
+                download(null, e);
+            }
+        },
+        "save.copyImage": function () {
+            copyImg();
+        },
+        "save.copyUrl": function (e) {
+            copyUrls(e);
+        },
+        "view.zoomIn": function () {
+            PVI.resize("+");
+        },
+        "view.zoomOut": function () {
+            PVI.resize("-");
+        },
+        "album.grid": function () {
+            PVI.gallery();
+        },
+        "view.hiRes": function () {
+            PVI.hiResToggle({ shiftKey: false });
+        },
+        "view.hiResDefault": function () {
+            PVI.hiResToggle({ shiftKey: true });
+        },
+        "view.fullZoom": function () {
+            if (PVI.fullZm) PVI.fzDisable();
+            else PVI.fzEnable({ shiftKey: false });
+        },
+        "view.fullZoomOtherMode": function () {
+            PVI.fzEnable({ shiftKey: true });
+        },
+        "media.controls": function () {
+            PVI.PLAYER.controls(!PVI.PLAYER.controls());
+        },
+        "media.forward": function (e) {
+            seekMediaBy(5, e);
+        },
+        "media.back": function (e) {
+            seekMediaBy(-5, e);
+        },
+        "media.forwardLong": function (e) {
+            seekMediaBy(15, e);
+        },
+        "media.backLong": function (e) {
+            seekMediaBy(-15, e);
+        },
+        "media.volumeUp": function () {
+            changeMediaVolume(0.05);
+        },
+        "media.volumeDown": function () {
+            changeMediaVolume(-0.05);
+        },
+        "media.faster": function () {
+            changeMediaSpeed(0.05);
+        },
+        "media.slower": function () {
+            changeMediaSpeed(-0.05);
+        },
+        "album.next": function () {
+            PVI.album(1, true);
+        },
+        "album.previous": function () {
+            PVI.album(-1, true);
+        },
+        "album.forward5": function () {
+            PVI.album(5, true);
+        },
+        "album.back5": function () {
+            PVI.album(-5, true);
+        },
+        "album.first": function () {
+            PVI.album(true, true);
+        },
+        "album.last": function () {
+            PVI.album(false, true);
+        },
+        "album.jump": function () {
+            const album = PVI.stack[PVI.TRG.IMGS_album];
+            const search = prompt("#", album.search || "") || null;
+            if (search) {
+                album.search = search;
+                PVI.album(search, true);
+            } else {
+                // cancelling the prompt goes to the last item
+                PVI.album(false, true);
+            }
+        },
+        "media.nextFrame": function () {
+            stepMediaFrame(1);
+        },
+        "media.previousFrame": function () {
+            stepMediaFrame(-1);
+        },
+        ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(tenths => ["media.jumpTo" + tenths * 10, function () {
+            PVI.PLAYER.currentTime(PVI.PLAYER.duration() * (tenths / 10));
+            PVI.PLAYER.userActive(true);
+        }])),
+        "view.sizeNatural": function (e) {
+            setResizeMode(RESIZE_MODE.ORIG, e);
+        },
+        "view.sizeFit": function (e) {
+            setResizeMode(RESIZE_MODE.FIT, e);
+        },
+        "view.sizeFitWidth": function (e) {
+            setResizeMode(RESIZE_MODE.FITW, e);
+        },
+        "view.sizeFitHeight": function (e) {
+            setResizeMode(RESIZE_MODE.FITH, e);
+        },
+        "view.sizeFitBoth": function (e) {
+            setResizeMode(RESIZE_MODE.FITBOTH, e);
+        },
+        "view.sizeZoomLock": function (e) {
+            setResizeMode(RESIZE_MODE.ZOOMLOCK, e);
+        },
+        "view.scaleUp": function () {
+            if (!PVI.fullZm && PVI.state > 2) {
+                cfg.hz.scaleUp = !cfg.hz.scaleUp;
+                Port.send({ cmd: "savePrefs", prefs: { hz: { scaleUp: cfg.hz.scaleUp } } });
+                PVI.show();
+            }
+        },
+        "view.fullSpace": function () {
+            cfg.hz.fullspace = !cfg.hz.fullspace;
+            Port.send({ cmd: "savePrefs", prefs: { hz: { fullspace: cfg.hz.fullspace } } });
+            PVI.show();
+        },
+        "view.fullscreen": function () {
+            PVI.toggleFullscreen();
+        },
+        "view.flipVertical": function () {
+            flip(0);
+        },
+        "view.flipHorizontal": function () {
+            flip(1);
+        },
+        "view.rotateLeft": function () {
+            rotate(false);
+        },
+        "view.rotateRight": function () {
+            rotate(true);
+        },
+        "caption.wrap": function () {
+            if (PVI.CAP) PVI.CAP.style.whiteSpace = PVI.CAP.style.whiteSpace === "nowrap" ? "normal" : "nowrap";
+            cfg.hz.capWrapByDef = !cfg.hz.capWrapByDef;
+            Port.send({ cmd: "savePrefs", prefs: { hz: { capWrapByDef: cfg.hz.capWrapByDef } } });
+        },
+        "caption.cycle": function () {
+            let captionState;
+            switch (PVI.CAP.state) {
+                case 0:
+                    captionState = cfg.hz.capWH || cfg.hz.capText ? 1 : 2;
+                    break;
+                case 2:
+                    captionState = 0;
+                    break;
+                default:
+                    captionState = cfg.hz.capWH && cfg.hz.capText ? 0 : 2;
+            }
+            PVI.CAP.state = captionState;
+            PVI.CAP.style.display = "none";
+            PVI.updateCaption();
+            PVI.show();
+        },
+        "general.history": function () {
+            PVI.history(false);
+        },
+        "general.autoHistory": function () {
+            PVI.history(true);
+        },
+        "open.sendTo": function () {
+            if (PVI.CNT === PVI.IMG) imageSendTo({ url: PVI.CNT.src, active: true });
+        },
+        "open.sendToBackground": function () {
+            if (PVI.CNT === PVI.IMG) imageSendTo({ url: PVI.CNT.src, active: false });
+        },
+        "open.tab": function (e) {
+            openTab(e, "tab");
+        },
+        "open.backgroundTab": function (e) {
+            openTab(e, "bg");
+        },
+        "open.window": function (e) {
+            openTab(e, "popup");
+        },
+        "general.preferences": function () {
+            Port.send({ cmd: "options" });
+            if (!PVI.fullZm) PVI.reset();
+        },
+        "general.editSiteRule": function () {
+            Port.send({ cmd: "edit_site_rule" });
+            if (!PVI.fullZm) PVI.reset();
+        },
+        "media.mute": function () {
+            if (PVI.CNT !== PVI.VIDEOJS) return false;
+            PVI.PLAYER.muted(!PVI.PLAYER.muted());
+        },
+        // >>> MASS-DOWNLOAD-HOTKEY
+        "save.saveAlbum": function (e) {
+            if (!PVI.saveAlbum) return false;
+            return PVI.saveAlbum() === false ? false : undefined;
+        },
+        "mass.downloadAll": function (e) {
+            if (e && e.isTrusted === false) return false;
+            PVI.mdStartDownloadAll(doc);
+        },
+        // <<< MASS-DOWNLOAD-HOTKEY
+    };
+
+
     var PVI = {
         TRG: null,
         DIV: null,
         IMG: null,
         CAP: null,
+        LDR: null,
         CUR: null,
+        PREVIEW: null,
+        POSTVIEW: null,
         HLP: doc.createElement("a"),
         anim: {},
         stack: {},
@@ -2099,7 +2546,11 @@
         resolving: [],
         lastTRGStyle: { cursor: null, outline: null },
         lastEvent: null,
-        iFrame: false,
+        wh: {
+            ldrW: 38, ldrH: 38,
+            curW: 38, curH: 38,
+        },
+        iFrame: undefined,
         x0: 0,
         y0: 0,
         /* state
@@ -2395,20 +2846,20 @@
                 i;
             if (!Array.isArray(s) || !(i = s.length) || typeof (s[0].link || s[0].img) !== "string") return;
             while (i--) {
-                if (s[i].link) s[i].link = RegExp(s[i].link, s[i].ci && s[i].ci & 1 ? "i" : "");
-                if (s[i].img) s[i].img = RegExp(s[i].img, s[i].ci && s[i].ci & 2 ? "i" : "");
+                if (s[i].link) s[i].link = RegExp(s[i].link, "i");
+                if (s[i].img) s[i].img = RegExp(s[i].img, "i");
             }
         },
 
-        create: async function () {
-            if (PVI.DIV) return;
+        create: function () {
+            if (PVI.DIV || PVI.state < 0) return;
 
             PVI.ROOT = doc.createElement("div");
             PVI.ROOT.classList.add("imagus");
             PVI.ROOT_SHADOW = PVI.ROOT.attachShadow({ mode: "closed" });
+            PVI.ROOT.style.display = "none";
             doc.documentElement.appendChild(PVI.ROOT);
 
-            var x, y, z, p;
             PVI.HLP = doc.createElement("a");
             PVI.DIV = doc.createElement("div");
             PVI.VID = doc.createElement("video");
@@ -2419,50 +2870,42 @@
             PVI.HVR = doc.createElement("div");
             PVI.GLR = doc.createElement("div");
             PVI.MSG = doc.createElement("div");
-
-            await injectCss("content/styles.css")
-            await injectCss("", cfg.hz.customCss);
+            PVI.PREVIEW = doc.createElement("div");
+            PVI.POSTVIEW = doc.createElement("div");
+            PVI.DIV.IMGS_ = PVI.DIV.IMGS_c = PVI.VID.IMGS_ = PVI.VID.IMGS_c = PVI.IMG.IMGS_ = PVI.IMG.IMGS_c = true;
 
             PVI.DIV.id = "imagus-popup";
-            PVI.CUR.id = "imagus-cursor";
-            PVI.DIV.IMGS_ = PVI.DIV.IMGS_c = PVI.LDR.IMGS_ = PVI.LDR.IMGS_c = PVI.VID.IMGS_ = PVI.VID.IMGS_c = PVI.IMG.IMGS_ = PVI.IMG.IMGS_c = true;
+            if (!cfg.hz.displayMessages) PVI.DIV.classList.add("no-messages");
+            if (!cfg.hz.useAnimations) PVI.DIV.classList.add("no-animations");
             PVI.DIV.curdeg = 0;
-            PVI.LDR.wh = [35, 35];
-            var onLDRLoad = function () {
-                this.removeEventListener("load", onLDRLoad, false);
-                onLDRLoad = null;
-                var x = win.getComputedStyle(this);
-                this.wh = [
-                    x.width ? parseInt(x.width, 10) : this.naturalWidth || this.wh[0],
-                    x.height ? parseInt(x.height, 10) : this.naturalHeight || this.wh[1],
-                ];
-            };
-            PVI.LDR.addEventListener("load", onLDRLoad, false);
+
             PVI.LDR.alt = "";
             PVI.LDR.id = "imagus-loader";
             PVI.LDR.draggable = false;
-            PVI.LDR.style.display = "none";
             PVI.LDR.src =
                 "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOng9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHZpZXdCb3g9IjAgMCAxMDAgMTAwIiBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJ4TWluWU1pbiBub25lIj48Zz48cGF0aCBpZD0icCIgZD0iTTMzIDQyYTEgMSAwIDAgMSA1NS0yMCAzNiAzNiAwIDAgMC01NSAyMCIvPjx1c2UgeDpocmVmPSIjcCIgdHJhbnNmb3JtPSJyb3RhdGUoNzIgNTAgNTApIi8+PHVzZSB4OmhyZWY9IiNwIiB0cmFuc2Zvcm09InJvdGF0ZSgxNDQgNTAgNTApIi8+PHVzZSB4OmhyZWY9IiNwIiB0cmFuc2Zvcm09InJvdGF0ZSgyMTYgNTAgNTApIi8+PHVzZSB4OmhyZWY9IiNwIiB0cmFuc2Zvcm09InJvdGF0ZSgyODggNTAgNTApIi8+PGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJyb3RhdGUiIHZhbHVlcz0iMzYwIDUwIDUwOzAgNTAgNTAiIGR1cj0iMS44cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz48L2c+PC9zdmc+";
-            x =
-                "display: none; visibility: inherit !important; background: none; position: relative; width: 100%; height: 100%; max-width: inherit; max-height: inherit; margin: 0; padding: 0; border: 0; ";
+
+            PVI.CUR.id = "imagus-cursor";
 
             PVI.IMG.alt = "";
-            PVI.IMG.style.cssText = x + "; image-orientation: initial !important";
-            PVI.IMG.classList.add("content");
+            PVI.IMG.id = "imagus-img";
             PVI.IMG.addEventListener("error", PVI.content_onerror);
             PVI.IMG.addEventListener("load", PVI.content_onload);
+            PVI.PREVIEW.id = "imagus-preview";
+            PVI.POSTVIEW.id = "imagus-postview";
+            PVI.DIV.appendChild(PVI.POSTVIEW);
+            PVI.DIV.appendChild(PVI.PREVIEW);
             PVI.DIV.appendChild(PVI.IMG);
 
             PVI.VID.style.display = "none";
             PVI.VID.id = "imagus-videojs";
-            PVI.VID.classList.add("content", "video-js");
+            PVI.VID.classList.add("video-js");
             PVI.DIV.appendChild(PVI.VID);
 
             if (cfg.hz.hideIdleCursor >= 50) {
                 PVI.DIV.cursor_hide = function () {
                     PVI.CNT.style.cursor = "none";
-                    PVI.setCursorHint();
+                    PVI.setCursorHint(false);
                     PVI.timers.cursor_hide = null;
                 };
                 PVI.DIV.addEventListener("mousemove", function (e) {
@@ -2485,73 +2928,27 @@
                 );
             } else if (cfg.hz.hideIdleCursor >= 0) PVI.IMG.style.cursor = "none";
 
-            PVI.DIV.addEventListener("mousedown", onMouseDown, true);
-            PVI.DIV.addEventListener(
-                "dragstart",
-                function (e) {
-                    pdsp(e, false);
-                },
-                true
-            );
+            PVI.DIV.addEventListener("dragstart", e => pdsp(e, false), true);
+            PVI.ROOT.addEventListener("fullscreenchange", e => {
+                PVI.DIV.classList.toggle("fs", doc.fullscreenElement === PVI.ROOT);
+                computeStyles();
+                PVI.resize(PVI.resizeMode || false);
+            });
 
             let docEl = PVI.ROOT_SHADOW;
-            docEl.appendChild(PVI.DIV);
             docEl.appendChild(PVI.LDR);
+            docEl.appendChild(PVI.DIV);
             docEl.appendChild(PVI.CUR);
-            x = win.getComputedStyle(PVI.CUR);
-            PVI.CUR.wh = [parseInt(x.width, 10) || 26, parseInt(x.height, 10) || 26];
-            PVI.DBOX = {};
-            x = win.getComputedStyle(PVI.DIV);
 
-            // temporarely until EXT rule is updated
-            PVI.DIV.style.border = x.border;
-            PVI.DIV.style.boxShadow = x.boxShadow;
+            injectCss("content/styles.css")
+            .then(() => {
+                injectCss("", cfg.hz.customCss);
+                computeStyles();
+                PVI.createCAP();
+                PVI.ROOT.style.display = "";
+            })
+            .catch(e => console.error(e));
 
-            y = {
-                mt: "marginTop",
-                mr: "marginRight",
-                mb: "marginBottom",
-                ml: "marginLeft",
-                bt: "borderTopWidth",
-                br: "borderRightWidth",
-                bb: "borderBottomWidth",
-                bl: "borderLeftWidth",
-                pt: "paddingTop",
-                pr: "paddingRight",
-                pb: "paddingBottom",
-                pl: "paddingLeft",
-            };
-            for (z in y) {
-                if (z[0] === "m") PVI.DBOX[z] = parseInt(x[y[z]], 10);
-                if (z[1] === "t" || z[1] === "b") {
-                    p = z[1] + (z[0] === "p" ? "p" : "bm");
-                    PVI.DBOX[p] = (PVI.DBOX[p] || 0) + parseInt(x[y[z]], 10);
-                }
-                p = (z[1] === "l" || z[1] === "r" ? "w" : "h") + (z[0] === "m" ? "m" : "pb");
-                PVI.DBOX[p] = (PVI.DBOX[p] || 0) + parseInt(x[y[z]], 10);
-            }
-            PVI.anim = {
-                maxDelay: 0,
-                opacityTransition: function () {
-                    PVI.BOX.style.opacity = PVI.BOX.opacity || "1";
-                },
-            };
-            y = "transition";
-            if (x[y + "Property"]) {
-                p = /,\s*/;
-                p = [x[y + "Property"].split(p), x[y + "Duration"].replace(/initial/g, "0s").split(p)];
-                PVI.anim.css = x[y] || PVI.DIV.style[y];
-                ["opacity", "left", "top", "width", "height"].forEach(function (el) {
-                    var idx = p[0].indexOf(el),
-                        val = parseFloat(p[1][idx]) * 1e3;
-                    if (val > 0 && idx > -1) {
-                        PVI.anim[el] = val;
-                        if (val > PVI.anim.maxDelay) PVI.anim.maxDelay = val;
-                        if (el === "opacity" && x.opacity) PVI.DIV.opacity = "" + Math.max(0.01, x.opacity);
-                    }
-                });
-            }
-            if (cfg.hz.capText || cfg.hz.capWH) PVI.createCAP();
             if (doc.querySelector("embed, object")) {
                 try {
                     const iframe = doc.createElement("iframe");
@@ -2568,29 +2965,30 @@
 
             // gallery container
             PVI.GLR.id = 'imagus-gallery';
-            PVI.GLR.classList.add("content");
             PVI.GLR.style.display = 'none';
             PVI.DIV.appendChild(PVI.GLR);
             PVI.GLR.addEventListener('mousedown', pdsp, true);
             PVI.GLR.addEventListener('click', PVI.galleryClick, true);
 
             // create popup toolbar
-            const BOTTONS = {
-                "X": { tag: "button", text: "≡", attrs: { "data-action": "hide", title: _("HIDE_TOOLBAR") }, nodes: [
-                    { tag: "span", text: "≡" },
-                    { tag: "span", text: "⨉" },
+            const BUTTONS = {
+                "X": { tag: "button", attrs: { "data-action": "hide", title: _("HIDE_TOOLBAR") }, nodes: [
+                    { tag: "span", attrs: { class: "icon-menu" } },
+                    { tag: "span", attrs: { class: "icon-close" } },
                 ]},
-                "S": { tag: "button", text: "S", attrs: { "data-action": "download", title: _("SAVE") } },
-                "O": { tag: "button", text: "O", attrs: { "data-action": "open", title: _("OPEN_IN_NEW_TAB") } },
-                "C": { tag: "button", text: "C", attrs: { "data-action": "copy", title: _("COPY_URL") } },
-                "T": { tag: "button", text: "T", attrs: { "data-action": "copy_caption", title: _("COPY_CAPTION") } },
-                "I": { tag: "button", text: "I", attrs: { "data-action": "copy_image", title: _("COPY_IMG") } },
-                "G": { tag: "button", text: "G", attrs: { "data-action": "gallery", title: _("GALLERY") } },
-                "#": { tag: "button", text: "#", attrs: { "data-action": "goto", title: _("GOTO_SEARCH") } },
-                "R": { tag: "button", text: "↻", attrs: { "data-action": "rotate", title: _("ROTATE_RIGHT") } },
-                "P": { tag: "button", text: "P", attrs: { "data-action": "preferences", title: _("PREFERENCES") } },
+                "S": { tag: "button", attrs: { class: "icon-download", "data-action": "download", title: _("SAVE") } },
+                "D": { tag: "button", attrs: { class: "icon-download-album", "data-action": "savealbum", title: _("SAVE_ALBUM") } },
+                "O": { tag: "button", attrs: { class: "icon-open", "data-action": "open", title: _("OPEN_IN_NEW_TAB") } },
+                "C": { tag: "button", attrs: { class: "icon-copy", "data-action": "copy", title: _("COPY_URL") } },
+                "T": { tag: "button", attrs: { class: "icon-copy-caption", "data-action": "copy_caption", title: _("COPY_CAPTION") } },
+                "I": { tag: "button", attrs: { class: "icon-copy-image", "data-action": "copy_image", title: _("COPY_IMG") } },
+                "G": { tag: "button", attrs: { class: "icon-gallery", "data-action": "gallery", title: _("GALLERY") } },
+                "#": { tag: "button", attrs: { class: "icon-goto", "data-action": "goto", title: _("GOTO_SEARCH") } },
+                "R": { tag: "button", attrs: { class: "icon-rotate", "data-action": "rotate", title: _("ROTATE_RIGHT") } },
+                "F": { tag: "button", attrs: { class: "icon-fullscreen", "data-action": "fullscreen", title: _("FULLSCREEN") } },
+                "P": { tag: "button", attrs: { class: "icon-preferences", "data-action": "preferences", title: _("PREFERENCES") } },
             };
-            const btns = cfg.hz.toolbarButtons.toUpperCase().split("").map(b => BOTTONS[b] || null).filter(Boolean);
+            const btns = cfg.hz.toolbarButtons.toUpperCase().split("").map(b => BUTTONS[b] || null).filter(Boolean);
             buildNodes(PVI.DIV, [{
                 tag: "div",
                 attrs: { id: "imagus-toolbar", "data-mode": cfg.hz.toolbar },
@@ -2601,26 +2999,23 @@
             PVI.TBAR.addEventListener("mousedown", PVI.tbarClick);
 
             // append message container
-            PVI.MSG.id = "imagus-message";
-            // #18/AUD-1 (2026-11-29): the toast must outlive the hover popup.
-            // As a child of PVI.DIV it inherited reset()'s display:none and
-            // opacity:0, and the popup's transform turned its `fixed` position
-            // into a popup-relative box — a "Download complete" arriving after
-            // the mouse left was invisible. The shadow root is DIV's parent and
-            // is never hidden, and the CSS lives in the same root.
+            PVI.MSG.id = "imagus-message-area";
             docEl.appendChild(PVI.MSG);
 
-            PVI.reset();
+            if (!PVI.iFrame) PVI.reset();
         },
 
         showMsg: function(text) {
+            if (PVI.iFrame) {
+                chrome.runtime.sendMessage({ cmd: "from_frame", message: text });
+                return;
+            }
             if (!PVI.MSG) return;
-            clearTimeout(PVI.timers.message);
-            PVI.MSG.textContent = text;
-            PVI.MSG.classList.add("visible");
-            PVI.timers.message = setTimeout(() => {
-                PVI.MSG.classList.remove("visible");
-            }, 2000);
+            const msg = doc.createElement("p");
+            msg.classList.add("imagus-message");
+            msg.textContent = text;
+            PVI.MSG.appendChild(msg);
+            setTimeout(() => msg.remove(), 10_000);
         },
 
         openVideojs: async function(src, ytMseMeta) {
@@ -2689,8 +3084,8 @@
             videojs.log.history.disable();
             videojs(PVI.VID, playerOptions, () => {
                 PVI.VIDEOJS = PVI.VID.parentElement;
-                PVI.VIDEOJS.classList.add("content");
                 PVI.PLAYER = videojs.getPlayer(PVI.VID) || PVI.VIDEOJS.player;
+                PVI.setPlayerSize(400, 300);
                 const qLevels = PVI.PLAYER.qualityLevels();
                 const mqSelector = PVI.PLAYER.maxQualitySelector({
                     autoLabel: "Auto ",
@@ -2709,6 +3104,7 @@
                 }
 
                 PVI.PLAYER.on("loadstart", () => {
+                    PVI.show(true);
                     PVI.PLAYER.muted(false);
                 });
 
@@ -3197,6 +3593,7 @@
                     ).bind(PVI);
                 } catch (ex) {
                     console.error(cfg.app?.name + ": " + param + " - " + ex.message);
+                    if (cfg.hz.debugRules) PVI.showMsg("❌ " + ex.message);
                     return false;
                 }
             }
@@ -3334,13 +3731,14 @@
                         tmp_el = getElementsFromPoint(x, y);
                         for (i = 0; i < tmp_el.length && i < 5; ++i) {
                             if (!tmp_el[i] || tmp_el[i] === doc.body || /^(iframe|object|embed)$/i.test(tmp_el[i].localName)) break;
+
                             const src =
                                 tmp_el[i].href ||
                                 tmp_el[i].currentSrc ||
                                 tmp_el[i].src ||
                                 tmp_el[i].attributes?.src?.value ||
-                                (tmp_el[i].style.backgroundImage.startsWith("url(") &&
-                                    tmp_el[i].style.backgroundImage.slice(4, -1).replace(/["']/g, ""));
+                                tmp_el[i].style.backgroundImage.startsWith("url(") &&
+                                    tmp_el[i].style.backgroundImage.slice(4, -1).replace(/["']/g, "");
                             if (!src) continue;
                             n.href ||= src;
                             var elRect = tmp_el[i].getBoundingClientRect();
@@ -3620,7 +4018,7 @@
             n = trg;
             do {
                 if (n.IMGS_caption || (n.title && (!trg.hasAttribute("src") || trg.src !== n.title))) trg.IMGS_caption = n.IMGS_caption || n.title;
-                if (i === 0 && !cfg.hz.capNoSBar && (cfg.hz.deactivate || cfg.hz.actTrigger === "0")) trg.title = "";
+                if (i === 0 && (isDisabled() || cfg.hz.actTrigger === "0")) trg.title = "";
                 if (trg.IMGS_caption) break;
             } while (++i <= 5 && (n = n.parentNode) && n.nodeType === 1);
             if (!trg.IMGS_caption)
@@ -3633,11 +4031,7 @@
             return ret;
         },
 
-        delayed_loader: function () {
-            if (PVI.TRG && PVI.state < 4) PVI.show(PVI.LDR_msg, true);
-        },
-
-        show: function (msg, delayed) {
+        show: function (msg) {
             if (PVI.iFrame) {
                 sendRuntimeMessage({
                     cmd: "from_frame",
@@ -3649,20 +4043,13 @@
                 });
                 return;
             }
-            if (!delayed && typeof msg === "string") {
-                PVI.DIV.style.display = "none";
+            if (typeof msg === "string") {
                 PVI.HD_cursor(true);
                 PVI.BOX = PVI.LDR;
-                PVI.LDR.style.backgroundColor =
-                    cfg.hz.LDRbgOpacity < 100 ? PVI.palette[msg].replace(/\(([^)]+)/, "a($1, " + cfg.hz.LDRbgOpacity / 100) : PVI.palette[msg];
-                if (cfg.hz.LDRdelay > 20) {
-                    clearTimeout(PVI.timers.delayed_loader);
-                    if (msg[0] !== "R" && PVI.state !== 3 && !PVI.fullZm) {
-                        PVI.setState(3);
-                        PVI.LDR_msg = msg;
-                        PVI.timers.delayed_loader = setTimeout(PVI.delayed_loader, cfg.hz.LDRdelay);
-                        return;
-                    }
+                PVI.LDR.style.backgroundColor = PVI.palette[msg];
+                if (msg[0] !== "R" && PVI.state !== 3 && !PVI.fullZm) {
+                    PVI.setState(3);
+                    PVI.LDR_msg = msg;
                 }
             }
             var box;
@@ -3675,8 +4062,7 @@
                 }
                 if (msg === true) {
                     PVI.BOX = PVI.DIV;
-                    PVI.LDR.style.display = "none";
-                    if (cfg.hz.LDRanimate) PVI.LDR.style.opacity = "0";
+                    PVI.LDR.classList.remove("show");
                     PVI.CNT.style.display = "block";
                     const el = (PVI.CNT === PVI.IMG ? PVI.VIDEOJS : PVI.IMG);
                     if (el) el.style.display = "none";
@@ -3691,20 +4077,21 @@
                 box = PVI.BOX.style;
                 if (
                     (PVI.state < 3 || PVI.BOX === PVI.LDR) &&
-                    box.display === "none" &&
-                    (((PVI.anim.left || PVI.anim.top) && PVI.BOX === PVI.DIV) || (cfg.hz.LDRanimate && PVI.BOX === PVI.LDR))
+                    !PVI.BOX.classList.contains("show") &&
+                    (((PVI.anim.left || PVI.anim.top) && PVI.BOX === PVI.DIV) || PVI.BOX === PVI.LDR)
                 )
                     PVI.show(null);
-                box.display = "block";
-                if (box.opacity === "0" && ((PVI.BOX === PVI.DIV && PVI.anim.opacity) || (PVI.BOX === PVI.LDR && cfg.hz.LDRanimate)))
-                    if (PVI.state === 2) PVI.anim.opacityTransition();
-                    else setTimeout(PVI.anim.opacityTransition, 0);
+                PVI.BOX.classList.add("show");
                 PVI.setState(PVI.BOX === PVI.LDR ? 3 : 4);
 
                 if (cfg.hz.fzDefault && !PVI.fzDefaultSuspended && PVI.state === 4) {
-                    PVI.fzEnable();
+                    win.requestAnimationFrame(PVI.fzEnable);
                 }
                 PVI.DIV.classList.toggle("album", !!PVI.TRG?.IMGS_album);
+                if (PVI.TRG?.title) {
+                    PVI.TRG.IMGS_title = PVI.TRG.title;
+                    PVI.TRG.title = "";
+                }
             }
             var x = PVI.x;
             var y = PVI.y;
@@ -3731,10 +4118,7 @@
                 if (!PVI.BOX) PVI.BOX = PVI.LDR;
                 if (msg === false) {
                     box = PVI.DIV.style;
-                    box.visibility = "hidden";
                     PVI.resize(PVI.resizeMode || false);
-                    // PVI.m_move();
-                    box.visibility = "visible";
                     PVI.updateCaption();
                 } else PVI.m_move();
                 return;
@@ -3857,12 +4241,12 @@
             } else {
                 if (cfg.hz.placement === 1) {
                     left = cfg.hz.minPopupDistance;
-                    top = PVI.LDR.wh[1] / 2;
+                    top = PVI.wh.ldrH / 2;
                 } else {
                     left = 13;
-                    top = y < bSide ? -13 : PVI.LDR.wh[1] + 13;
+                    top = y < bSide ? -13 : PVI.wh.ldrH + 13;
                 }
-                left = x - (x < rSide ? -left : PVI.LDR.wh[0] + left);
+                left = x - (x < rSide ? -left : PVI.wh.ldrW + left);
                 top = y - top;
             }
             if (left !== undefined) {
@@ -3932,6 +4316,7 @@
             PVI.CAP.firstChild.textContent = idx + " / " + (album.length - 1);
             PVI.prepareCaption(PVI.TRG, album[idx][1]);
             PVI.set(album[idx][0]);
+
             s = (s <= idx && !(s === 1 && idx === album.length - 1)) || (s === album.length - 1 && idx === 1) ? 1 : -1;
             i = 0;
             var until = cfg.hz.preload < 3 ? 1 : 3;
@@ -4023,7 +4408,7 @@
                 return;
             }
             if (isVideoUrl(src)) {
-                PVI.show("load");
+                if (!PVI.VIDEOJS) PVI.show("load");
                 PVI.openVideojs(src);
                 return;
             }
@@ -4033,9 +4418,13 @@
             if (PVI.CNT !== PVI.IMG) {
                 PVI.CNT = PVI.IMG;
             }
-                if (PVI.interlacer) PVI.interlacer.style.display = "none";
-                PVI.CNT.loaded = PVI.TRG.IMGS_SVG || PVI.stack[src] === 1;
+            PVI.PREVIEW.classList.remove("show");
+            PVI.CNT.loaded = PVI.TRG.IMGS_SVG || PVI.stack[src] === 1;
             if (!PVI.TRG.IMGS_SVG && !PVI.stack[src] && cfg.hz.preload === 1) new Image().src = src;
+            if (PVI.CNT.src) {
+                PVI.POSTVIEW.style.backgroundImage = `url("${encodeURI(PVI.CNT.src)}")`;
+                PVI.POSTVIEW.classList.add("show");
+            }
             PVI.CNT.removeAttribute("src");
             if (PVI.TRG.IMGS_SVG && !PVI.stack[src]) {
                 var svg = doc.createElement("img");
@@ -4085,6 +4474,7 @@
 
             } else if (!PVI.IMG.naturalWidth) return;
             clearInterval(PVI.timers.onReady);
+            PVI.POSTVIEW.classList.remove("show");
             // an album step can switch between an image and a video, which turn differently
             rotate(0);
             PVI.assign_src();
@@ -4093,6 +4483,7 @@
         content_onerror: function (e) {
             clearInterval(PVI.timers.onReady);
             if (!PVI.TRG || (this !== PVI.CNT && this !== PVI.PLAYER)) return;
+            PVI.POSTVIEW.classList.remove("show");
             var src_left;
             var t = PVI.TRG;
             var src_res_arr = t.IMGS_c_resolved;
@@ -4119,16 +4510,19 @@
             } else {
                 if (PVI.CAP) PVI.CAP.style.display = "none";
                 delete t.IMGS_c_resolved;
-                PVI.show("R_load");
+                if (this !== PVI.PLAYER) {
+                    PVI.show("R_load");
+                }
             }
             console.info(`${cfg.app?.name}: Load error > ${src}`, e);
         },
 
         content_onload: function (e) {
-            /* if (cfg.hz.thumbAsBG) */ this.loaded = true;
+            this.loaded = true;
             if (PVI.TRG) delete PVI.TRG.IMGS_c_resolved;
             if (PVI.stack[this.src] && !(PVI.TRG || e).IMGS_SVG) PVI.stack[this.src] = 1;
-            if (PVI.interlacer) PVI.interlacer.style.display = "none";
+            PVI.PREVIEW.classList.remove("show");
+            PVI.POSTVIEW.classList.remove("show");
         },
 
         history: function (manual) {
@@ -4234,7 +4628,7 @@
                         } else {
                             delete PVI.TRG.IMGS_thumb;
                             delete PVI.TRG.IMGS_thumb_ok;
-                            if (PVI.interlacer) PVI.interlacer.style.display = "none";
+                            PVI.PREVIEW.classList.remove("show");
                         }
                     } else if (typeof PVI.TRG.IMGS_thumb !== "string") {
                         PVI.TRG.IMGS_thumb = PVI.TRG?.src || PVI.TRG?.IMGS_MEDIA?.src || null;
@@ -4256,14 +4650,8 @@
                             w = (w < 1024 || h < 1024) && w < PVI.IMG.naturalWidth && h < PVI.IMG.naturalHeight;
                         }
                         if (w && PVI.TRG.IMGS_thumb_ok) {
-                            if (PVI.interlacer) w = PVI.interlacer.style;
-                            else {
-                                PVI.interlacer = doc.createElement("div");
-                                PVI.interlacer.id = "imagus-preview";
-                                PVI.DIV.insertBefore(PVI.interlacer, PVI.IMG);
-                            }
-                            PVI.interlacer.style.backgroundImage = "url(" + PVI.TRG.IMGS_thumb + ")";
-                            PVI.interlacer.style.display = "block";
+                            PVI.PREVIEW.style.backgroundImage = `url("${encodeURI(PVI.TRG.IMGS_thumb)}")`;
+                            PVI.PREVIEW.classList.add("show");
                         }
                         delete PVI.TRG.IMGS_thumb;
                         delete PVI.TRG.IMGS_thumb_ok;
@@ -4299,28 +4687,15 @@
                 if (PVI.state >= 2) PVI.reset();
                 return;
             }
-            var animDIV = PVI.BOX === PVI.DIV && PVI.anim.maxDelay;
-            var animLDR = PVI.BOX === PVI.LDR && cfg.hz.LDRanimate;
-            if ((!animDIV && !animLDR) || PVI.fullZm) {
+            if (PVI.fullZm) {
                 if (!cfg.hz.waitHide) PVI.hideTime = Date.now();
                 PVI.reset();
                 return;
             }
             PVI.setState(2);
-            PVI.CUR?.classList.remove("show");
-            if (PVI.CAP) {
-                PVI.HLP.textContent = "";
-                PVI.CAP.style.display = "none";
-            }
-            if ((animDIV && PVI.anim.left) || animLDR)
-                PVI.BOX.style.left = (/* cfg.hz.follow ?  */e.clientX || PVI.x/*  : parseInt(PVI.BOX.style.left, 10) + PVI.BOX.offsetWidth / 2 */) + "px";
-            if ((animDIV && PVI.anim.top) || animLDR)
-                PVI.BOX.style.top = (/* cfg.hz.follow ?  */e.clientY || PVI.y/*  : parseInt(PVI.BOX.style.top, 10) + PVI.BOX.offsetHeight / 2 */) + "px";
-            if (animDIV) {
-                if (PVI.anim.width) PVI.DIV.style.width = "0";
-                if (PVI.anim.height) PVI.DIV.style.height = "0";
-            }
-            if ((animDIV && PVI.anim.opacity) || animLDR) PVI.BOX.style.opacity = "0";
+            PVI.LDR.classList.remove("show");
+            PVI.CUR.classList.remove("show");
+            PVI.DIV.classList.remove("show");
             PVI.timers.anim_end = setTimeout(PVI.reset, PVI.anim.maxDelay, null, e.relatedTarget);
         },
 
@@ -4333,11 +4708,11 @@
             PVI._genericHoverHref = null;
             PVI._genericHoverRestart = null;
             if (PVI.iFrame && buble) sendRuntimeMessage({ cmd: "from_frame", reset: true });
-            if (PVI.state) win.removeEventListener("mousemove", PVI.m_move, true);
+            if (PVI.state > 0) win.removeEventListener("mousemove", PVI.m_move, true);
             PVI.node = null;
             PVI.LDR_msg = null;
-            clearTimeout(PVI.timers.delayed_loader);
             win.removeEventListener("wheel", PVI.onWheel, true);
+            if (doc.fullscreenElement) doc.exitFullscreen();
 
             if (wheelRAF) {
                 cancelAnimationFrame(wheelRAF);
@@ -4347,23 +4722,17 @@
             albumDeltaAccum = 0;
             clearTimeout(albumDeltaTimer);
 
-            PVI.DIV.style.display = PVI.LDR.style.display = "none";
-            PVI.DIV.style.width = PVI.DIV.style.height = "0";
-            PVI.DIV.style.transition = "";
-            PVI.CUR?.classList.remove("show");
+            PVI.LDR.classList.remove("show");
+            PVI.CUR.classList.remove("show");
+            PVI.DIV.classList.remove("show");
             PVI.DIV.classList.remove("video1", "video2", "album");
             if (PVI.CNT === PVI.IMG) PVI.CNT.removeAttribute("src");
             PVI.TBAR.style.display = "";
             PVI.stopYoutubeMse();
             PVI.PLAYER?.pause();
+            PVI.PLAYER?.poster("");
             if (PVI.VIDEOJS) PVI.VIDEOJS.IMGS_src = undefined;
             if (PVI.anim.left || PVI.anim.top) PVI.DIV.style.left = PVI.DIV.style.top = "auto";
-            if (PVI.anim.opacity) PVI.DIV.style.opacity = "0";
-            if (cfg.hz.LDRanimate) {
-                PVI.LDR.style.left = "auto";
-                PVI.LDR.style.top = "auto";
-                PVI.LDR.style.opacity = "0";
-            }
             if (PVI.CAP) {
                 PVI.CAP.style.display = "none";
                 PVI.CAP.children[0].style.display = "none";
@@ -4380,7 +4749,7 @@
             PVI.DIV.curdeg = 0;
             PVI.DIV.style.transform = "";
             PVI.DIV.dataset.rotate = "";
-            PVI.DIV.classList.remove("fz");
+            PVI.DIV.classList.remove("fz", "fz1", "fz2");
             doc.documentElement.classList.remove("imagus-fz");
             PVI.fzDefaultSuspended = false;
             PVI.HD_cursor(true);
@@ -4388,8 +4757,6 @@
                 PVI.fullZm = false;
                 PVI.hideTime = null;
                 win.removeEventListener("click", PVI.fzClickAct, true);
-                PVI.DIV.removeEventListener("click", PVI.fzClickAct, true);
-                win.addEventListener("mouseover", PVI.m_over, true);
                 doc.addEventListener("wheel", PVI.onPageScroll, { capture: true, passive: true });
                 doc.documentElement.addEventListener("mouseleave", PVI.m_leave);
             }
@@ -4408,18 +4775,57 @@
         },
 
         onVisibilityChange: function (e) {
-            if (doc.hidden) PVI.setCursorHint(false);
-            if (PVI.fullZm) return;
             if (doc.hidden) {
-                if (PVI.fireHide) PVI.m_over({ relatedTarget: PVI.TRG });
-            } else releaseFreeze(e);
+                PVI.setCursorHint(false);
+                if (!PVI.fullZm && PVI.fireHide) PVI.m_over({ relatedTarget: PVI.TRG });
+            } else if (!PVI.fullZm) {
+                releaseFreeze(e);
+            }
+        },
+        // A lone modifier bound as a shortcut (the chord "shift", say) runs when it's tapped:
+        // pressed and released with no other key, click, or wheel input in between.  That keeps it
+        // working as a modifier for every other shortcut, click, and wheel action.  The activation
+        // trigger can't be tapped this way, since holding it already means something.  In an
+        // iframe, the tap is tracked in the frame (where its clicks and wheel input happen), and
+        // only a completed tap's release is forwarded to the top frame, which runs the action.
+        trackModifierTap: function (e) {
+            if (e.repeat) return;
+            // a new modifier press ends any earlier tap, so a second modifier makes it a chord
+            PVI.cancelModifierTap();
+
+            const [modifier, combination] = shortcut.key(e);
+            if (combination !== modifier || e.metaKey) return;
+            if (modifier === cfg.hz.actTrigger || !PVI.keymap?.entriesFor(modifier).length) return;
+
+            PVI.tappedModifier = modifier;
+            win.addEventListener("keyup", PVI.keyup_modifierTap, true);
+            win.addEventListener("mousedown", PVI.cancelModifierTap, true);
+            win.addEventListener("wheel", PVI.cancelModifierTap, { capture: true, passive: true });
+        },
+        cancelModifierTap: function () {
+            if (!PVI.tappedModifier) return;
+            PVI.tappedModifier = null;
+            win.removeEventListener("keyup", PVI.keyup_modifierTap, true);
+            win.removeEventListener("mousedown", PVI.cancelModifierTap, true);
+            win.removeEventListener("wheel", PVI.cancelModifierTap, true);
+        },
+        keyup_modifierTap: function (e) {
+            const chord = PVI.tappedModifier;
+            if (!chord || shortcut.key(e)[0] !== chord) return;
+            PVI.cancelModifierTap();
+            if (PVI.iFrame) {
+                chrome.runtime.sendMessage({ cmd: "from_frame", event: serializeEvent(e) });
+                return;
+            }
+            const match = PVI.resolveShortcut(chord, e);
+            if (match) shortcutActions[match.action.id](e);
         },
         onBlur: function () {
             PVI.setCursorHint(false);
         },
         keyup_freeze: function (e) {
             if (!e || shortcut.key(e)[0] === cfg.hz.actTrigger) {
-                PVI.freeze = !cfg.hz.deactivate;
+                PVI.freeze = !isDisabled();
                 PVI.keyup_freeze_on = false;
                 win.removeEventListener("keyup", PVI.keyup_freeze, true);
             }
@@ -4427,7 +4833,7 @@
 
         tbarClick: function (e) {
             if (!e.isTrusted) return;
-            const action = e.target.closest("[data-action]")?.dataset?.action;
+            const action = (e.composedPath?.()[0] || e.target).closest("[data-action]")?.dataset?.action;
             if (e.type === "mousedown") {
                 if (e.button === 1 && action === "open") {
                     openTab(e);
@@ -4439,6 +4845,9 @@
                 case "hide":
                     PVI.TBAR.style.display = "none";
                     break;
+                case "savealbum":
+                    PVI.runShortcutAction("save.saveAlbum");
+                    break;
                 case "gallery":
                     PVI.gallery();
                     break;
@@ -4446,13 +4855,16 @@
                     download();
                     break;
                 case "goto":
-                    PVI.key_action({ which: 35, shiftKey: true });
+                    PVI.runShortcutAction("album.jump");
                     break;
                 case "preferences":
                     Port.send({ cmd: "options" });
                     break;
                 case "rotate":
                     rotate(true);
+                    break;
+                case "fullscreen":
+                    PVI.toggleFullscreen();
                     break;
                 case "open":
                     openTab(e);
@@ -4474,8 +4886,7 @@
 
         keyup_pause: function (e) {
             if (!PVI.pauseIsDown) return;
-            const k = shortcut.key(e)[0];
-            if (k !== (cfg.keys.pause || "Space") && !(k === "Space" && e.ctrlKey)) return;
+            if (shortcut.key(e)[0] !== PVI.pauseKey) return;
 
             PVI.PLAYER.options({ inactivityTimeout: PVI.PLAYER._isAudio ? 0 : cfg.hz.hideControlsDelay });
             PVI.PLAYER.controls(cfg.hz.hideControlsDelay >= 0 || PVI.PLAYER._isAudio);
@@ -4500,8 +4911,8 @@
         },
 
         key_action: function (e) {
-            var pv;
             if (!cfg) return;
+            if (!e.isTrusted) return;
             if (e?.type) PVI.lastEvent = e;
 
             if (PVI.iFrame) {
@@ -4511,27 +4922,35 @@
                         action: "key_action",
                         event: serializeEvent(e),
                     });
+                    // a release ends a tap in its own listener (keyup_modifierTap)
+                    if (e.type !== "keyup") {
+                        if (shortcut.isModifier(e)) PVI.trackModifierTap(e);
+                        else PVI.cancelModifierTap();
+                    }
                 }
                 return;
             }
 
-            if (e?.type === "keyup") {
+            if (e.type === "keyup") {
                 PVI.setCursorHint(e);
                 return;
             }
 
             if (shortcut.isModifier(e)) {
+                PVI.trackModifierTap(e);
                 if (PVI.keyup_freeze_on || typeof PVI.freeze === "number") return;
                 if (!e.repeat && PVI.fullZm && (e.shiftKey || e.altKey || e.ctrlKey)) PVI.m_move(e);
                 if (e.repeat || shortcut.key(e)[0] !== cfg.hz.actTrigger) return;
                 if (PVI.fireHide && PVI.state < 3)
-                    if (cfg.hz.deactivate) PVI.m_over({ relatedTarget: PVI.TRG });
+                    if (isDisabled()) PVI.m_over({ relatedTarget: PVI.TRG });
                     else PVI.load(PVI.SRC === null ? PVI.TRG.IMGS_c_resolved : PVI.SRC);
-                PVI.freeze = !!cfg.hz.deactivate;
+                enableUntilPageReload();
                 PVI.keyup_freeze_on = true;
                 win.addEventListener("keyup", PVI.keyup_freeze, true);
                 return;
             }
+
+            PVI.cancelModifierTap();
 
             if (!e.repeat) {
                 if (PVI.keyup_freeze_on) PVI.keyup_freeze();
@@ -4539,254 +4958,11 @@
                 PVI.mover({ target: PVI.lastScrollTRG });
             }
 
-            let [key, sc] = shortcut.key(e);
-            if (PVI.state < 3 && PVI.fireHide && key === "Esc") {
-                PVI.m_over({ relatedTarget: PVI.TRG });
-            }
-            pv = e.target;
-
-            if (cfg.hz.scOffInInput && pv && (pv.isContentEditable || ((pv = pv.nodeName.toUpperCase()) && (pv[2] === "X" || pv === "INPUT")))) {
-                return;
-            }
-
-            if (PVI.state === 4 && PVI.isVideo() && !e.shiftKey &&
-                (key === (cfg.keys.pause || "Space") && !e.ctrlKey || key === "Space" && e.ctrlKey)
-            ) {
-                if (e.repeat) {
-                    if (PVI.pauseIsDown === 1) {
-                        PVI.pauseIsDown = 2;
-                        PVI.playerIsPaused = PVI.PLAYER.paused();
-                        PVI.PLAYER.play();
-                        PVI.PLAYER.playbackRate(2);
-                        PVI.PLAYER.options({ inactivityTimeout: 0 });
-                        PVI.PLAYER.controls(true);
-                        PVI.PLAYER.userActive(true);
-                    }
-                } else {
-                    PVI.pauseIsDown = 1;
-                    win.addEventListener("keyup", PVI.keyup_pause, true);
-                }
-
-            } else if (e.altKey && e.shiftKey) {
-                pv = true;
-                if (key === cfg.keys.hz_preload) {
-                    PVI.preload();
-                } else if (key === cfg.keys.hz_toggle) {
-                    chrome.runtime.sendMessage({ cmd: "toggle" });
-                } else {
-                    pv = false;
-                }
-
-            } else if (!(e.altKey || e.metaKey) && (PVI.state > 2 || PVI.LDR_msg) && !((e.ctrlKey || e.shiftKey) && key === cfg.keys.downloadAll)) {
-                pv = !e.ctrlKey;
-                if (e.ctrlKey && !e.shiftKey && key === "S" || !e.ctrlKey && !e.shiftKey && key === cfg.keys.hz_save) {
-                    if (!e.repeat) {
-                        download();
-                    }
-                    pv = true;
-
-                } else if (PVI.state === 4 && sc === cfg.keys.copyImg) {
-                    pv = true;
-                    copyImg();
-                } else if (PVI.state === 4 && !e.shiftKey &&
-                    (e.ctrlKey && key === "C" || !e.ctrlKey && key === cfg.keys.hz_copy)
-                ) {
-                    pv = true;
-                    copyUrls(e);
-                } else if (e.ctrlKey) {
-                    if (PVI.state === 4) {
-                        if (key === cfg.keys.openTab) {
-                            openTab(e);
-                            pv = true;
-                        } else if (PVI.isVideo()) {
-                            if (key === "Left" || key === "Right") {
-                                let delta = (key === "Left" ? -5 : 5) * (e.shiftKey ? 3 : 1);
-                                let time = PVI.PLAYER.currentTime() + delta;
-                                PVI.PLAYER.currentTime(Math.max(0, time));
-                                PVI.PLAYER.userActive(true);
-                                e.preventDefault?.();
-                            } else if (key === "Up" || key === "Down") {
-                                const delta = key === "Down" ? -0.05 : 0.05;
-                                PVI.PLAYER.volume(Math.max(0, Math.min(1, PVI.PLAYER.volume() + delta)));
-                                PVI.PLAYER.userActive(true);
-                                if (delta > 0) {
-                                    PVI.PLAYER.muted(false);
-                                }
-                            }
-                        }
-                    }
-
-                } else if (key === "-" || key === "+" || key === "=") {
-                    PVI.resize(key === "-" ? "-" : "+");
-
-                } else if (key === cfg.keys.gallery) {
-                    PVI.gallery();
-
-                } else if (key === cfg.keys.hiResToggle) {
-                    PVI.hiResToggle(e);
-
-                } else if (key === "Esc" || key === cfg.keys.hz_reset) {
-                    if (PVI.isVideo() && (win.fullScreen || doc.fullscreenElement || (topWinW === win.screen.width && topWinH === win.screen.height))) {
-                        pv = false;
-                    } else {
-                        PVI.reset(true);
-                    }
-
-                } else if (key === cfg.keys.hz_fullZm || key === "Enter") {
-                    if (PVI.fullZm)
-                        if (e.shiftKey) PVI.fullZm = PVI.fullZm === 1 ? 2 : 1;
-                        else PVI.fzDisable();
-                    else {
-                        PVI.fzEnable(e);
-                    }
-                } else if (e.which > 31 && e.which < 41) {
-                    pv = null;
-                    if (PVI.isVideo()) {
-                        pv = true;
-                        if (key === "Space" && e.shiftKey) {
-                            PVI.PLAYER.controls(!PVI.PLAYER.controls());
-                        } else if (key === "Space" && e.ctrlKey) {
-                            PVI.PLAYER.controls(!PVI.PLAYER.controls());
-                        } else if (
-                            (key === "Right" || key === "Left") &&
-                            (!PVI.TRG.IMGS_album || PVI.TRG.IMGS_album && (e.ctrlKey || cfg.hz.singleArrowTimeJumpInAlbum))
-                        ) {
-                            let delta = (key === "Left" ? -5 : 5) * (e.shiftKey ? 3 : 1);
-                            let time = PVI.PLAYER.currentTime() + delta;
-                            PVI.PLAYER.currentTime(Math.max(0, time));
-                            PVI.PLAYER.userActive(true);
-                            e.preventDefault?.();
-
-                        } else if (key === "Up" || key === "Down") {
-                            if (e.shiftKey) {
-                                let rate = PVI.PLAYER.playbackRate() + (key === "Up" ? 0.05 : -0.05);
-                                rate = Math.round(rate * 100) / 100;
-                                PVI.PLAYER.playbackRate(rate);
-                            } else {
-                                const delta = key === "Down" ? -0.05 : 0.05;
-                                PVI.PLAYER.volume(Math.max(0, Math.min(1, PVI.PLAYER.volume() + delta)));
-                                PVI.PLAYER.userActive(true);
-                                if (delta > 0) {
-                                    PVI.PLAYER.muted(false);
-                                }
-                            }
-
-                        } else pv = null;
-                    }
-                    if (!pv && PVI.TRG.IMGS_album) {
-                        switch (key) {
-                            case "End":
-                                if (e.shiftKey && (pv = prompt("#", PVI.stack[PVI.TRG.IMGS_album].search || "") || null))
-                                    PVI.stack[PVI.TRG.IMGS_album].search = pv;
-                                else pv = false;
-                                break;
-                            case "Home":
-                                pv = true;
-                                break;
-                            case "Up":
-                            case "Down":
-                                pv = null;
-                                break;
-                            default:
-                                pv = ((key === "Space" && !e.shiftKey) || key === "Right" || key === "PgDn" ? 1 : -1) * (e.shiftKey && key !== "Space" ? 5 : 1);
-                        }
-                        if (pv !== null) {
-                            PVI.album(pv, true);
-                            pv = true;
-                        }
-                    }
-
-                } else if (key === cfg.keys.frameNext || key === cfg.keys.framePrev) {
-                    if (PVI.isVideo()) {
-                        if (PVI.PLAYER?._isAudio) {
-                            PVI.PLAYER.currentTime(PVI.PLAYER.currentTime() + (key === cfg.keys.frameNext ? 4 : -4));
-                        } else {
-                            PVI.PLAYER.pause();
-                            PVI.PLAYER.currentTime(PVI.PLAYER.currentTime() + (key === cfg.keys.frameNext ? 1 : -1) / 30);
-                        }
-                        pv = true;
-                    }
-
-                // Shift + 0-9
-                } else if (e.shiftKey && e.keyCode >= 48 && e.keyCode <= 57 && PVI.isVideo()) {
-                    PVI.PLAYER.currentTime(PVI.PLAYER.duration() * ((e.keyCode - 48) / 10));
-                    PVI.PLAYER.userActive(true);
-
-                } else if (keyToResizeMode(key)) {
-                    PVI.resizeMode = cfg.hz.resizeMode = keyToResizeMode(key);
-                    if (cfg.hz.resizeModeType === "memory") {
-                        Port.send({ cmd: "savePrefs", prefs: { hz: { resizeMode: PVI.resizeMode } } });
-                    }
-
-                    if (PVI.fullZm) {
-                        transitionOnce();
-                        PVI.resize(PVI.resizeMode);
-                    } else {
-                        PVI.fzEnable(e, PVI.resizeMode);
-                    }
-                } else if (key === cfg.keys.toggleScaleUp) {
-                    if (!PVI.fullZm && PVI.state > 2) {
-                        cfg.hz.scaleUp = !cfg.hz.scaleUp;
-                        Port.send({ cmd: "savePrefs", prefs: { hz: { scaleUp: cfg.hz.scaleUp } } });
-                        PVI.show();
-                    }
-                } else if (key === cfg.keys.hz_fullSpace) {
-                    cfg.hz.fullspace = !cfg.hz.fullspace;
-                    Port.send({ cmd: "savePrefs", prefs: { hz: { fullspace: cfg.hz.fullspace } } });
-                    PVI.show();
-                } else if (key === cfg.keys.flipH) flip(0);
-                else if (key === cfg.keys.flipV) flip(1);
-                else if (key === cfg.keys.rotL || key === cfg.keys.rotR) {
-                    rotate(key === cfg.keys.rotR);
-                } else if (key === cfg.keys.hz_caption)
-                    if (e.shiftKey) {
-                        PVI.createCAP();
-                        switch (PVI.CAP.state) {
-                            case 0:
-                                key = cfg.hz.capWH || cfg.hz.capText ? 1 : 2;
-                                break;
-                            case 2:
-                                key = 0;
-                                break;
-                            default:
-                                key = cfg.hz.capWH && cfg.hz.capText ? 0 : 2;
-                        }
-                        PVI.CAP.state = key;
-                        PVI.CAP.style.display = "none";
-                        PVI.updateCaption();
-                        PVI.show();
-                    } else {
-                        if (PVI.CAP) PVI.CAP.style.whiteSpace = PVI.CAP.style.whiteSpace === "nowrap" ? "normal" : "nowrap";
-                        cfg.hz.capWrapByDef = !cfg.hz.capWrapByDef;
-                        Port.send({ cmd: "savePrefs", prefs: { hz: { capWrapByDef: cfg.hz.capWrapByDef } } });
-                    }
-                else if (key === cfg.keys.hz_history) PVI.history(e.shiftKey);
-                else if (key === cfg.keys.send) {
-                    if (PVI.CNT === PVI.IMG) imageSendTo({ url: PVI.CNT.src, active: !e.shiftKey });
-                } else if (key === cfg.keys.openTab) {
-                    openTab(e);
-                } else if (key === cfg.keys.prefs) {
-                    Port.send({ cmd: "options" });
-                    if (!PVI.fullZm) PVI.reset();
-
-                } else if (key === "M" && PVI.CNT === PVI.VIDEOJS) {
-                    PVI.PLAYER.muted(!PVI.PLAYER.muted());
-
-                } else pv = false;
-
-// >>> MASS-DOWNLOAD-HOTKEY
-            } else if (key === cfg.keys.downloadAll) {
-                if (!e.isTrusted) { pv = false; return; }
-                if (e.shiftKey || e.ctrlKey) {
-                    // Asks the worker first when a session is still running (see
-                    // mdStartDownloadAll): a second scan would cancel the queue
-                    // that is still downloading, and that must not happen silently.
-                    PVI.mdStartDownloadAll(doc);
-                    pv = true;
-                } else pv = false;
-            // <<< MASS-DOWNLOAD-HOTKEY
-            } else pv = false;
-            if (pv) pdsp(e);
+            const chord = shortcut.chord(e);
+            if (!chord || !PVI.keymap) return;
+            const match = PVI.resolveShortcut(chord, e);
+            if (!match) return;
+            if (shortcutActions[match.action.id](e) !== false) pdsp(e);
         },
 
         gallery: function (state) {
@@ -4891,21 +5067,34 @@
             return true;
         },
 
-        fzEnable: function (e, mode) {
+        toggleFullscreen: function () {
+            if (doc.fullscreenElement) {
+                doc.exitFullscreen();
+            } else {
+                PVI.fzEnable(null, null, true);
+                PVI.ROOT.requestFullscreen({ navigationUI: "hide" });
+            }
+        },
+
+        fzEnable: function (e, mode, noAnimation) {
             if (!e && PVI.fullZm) return;
-            win.removeEventListener("mouseover", PVI.m_over, true);
             doc.removeEventListener("wheel", PVI.onPageScroll, true);
-            PVI.fullZm = (cfg.hz.fzMode !== 1) !== !e?.shiftKey ? 1 : 2;
+            // entering full-zoom animates, except when "Always view in full-zoom" does it automatically
+            if (!PVI.fullZm && (!cfg.hz.fzDefault || PVI.fzDefaultSuspended) && (e || !PVI.galleryState) && !noAnimation) transitionOnce();
+            PVI.fullZm = PVI.fullZm || cfg.hz.fzMode;
+            if (e?.shiftKey) PVI.fullZm = PVI.fullZm === 1 ? 2 : 1;
             if (PVI.iFrame) return;
             PVI.switchToHiResInFZ();
-            if (PVI.anim.maxDelay)
+            PVI.DIV.style.transition = "";
+            PVI.DIV.style.animation = "";
+            if (PVI.anim.maxDelay) {
                 setTimeout(function () {
-                    if (PVI.fullZm) PVI.DIV.style.transition = "all 0s";
-                }, PVI.anim.maxDelay);
-            if (e) transitionOnce();
+                    if (!PVI.fullZm) return;
+                    PVI.DIV.style.transition = "all 0s";
+                    PVI.DIV.style.animation = "none";
+                }, PVI.anim.maxDelay * 2);
+            }
             if (PVI.state > 2) {
-                PVI.DIV.style.visibility = "hidden";
-
                 if (!mode && cfg.hz.resizeModeType === "memory") {
                     // shortcut: a stored value whose key binding was later
                     // reassigned cannot be mapped and falls back to the old
@@ -4915,15 +5104,18 @@
                     mode = keyToResizeMode(cfg.hz.resizeMode) || cfg.hz.resizeMode;
                 }
                 PVI.resizeMode = mode || cfg.hz.resizeModeType || RESIZE_MODE.ORIG;
-
-                PVI.resize(PVI.resizeMode || false);
-                PVI.m_move();
-                PVI.DIV.style.visibility = "visible";
+                if (PVI.state === 3) {
+                    PVI.m_move();
+                } else if (PVI.fullZm !== 2) {
+                    PVI.resize(PVI.resizeMode || false);
+                } else {
+                    PVI.resize(PVI.resizeMode || false, [0, 0]);
+                }
             }
             if (!PVI.iFrame) win.addEventListener("mousemove", PVI.m_move, true);
             win.addEventListener("click", PVI.fzClickAct, true);
-            PVI.DIV.addEventListener("click", PVI.fzClickAct, true);
-            PVI.DIV.classList.add("fz");
+            PVI.DIV.classList.remove(`fz${PVI.fullZm === 1 ? 2 : 1}`);
+            PVI.DIV.classList.add("fz", `fz${PVI.fullZm}`);
             doc.documentElement.classList.add("imagus-fz");
             PVI.setCursorHint();
             if (!PVI.iFrame) {
@@ -4936,16 +5128,17 @@
             if (!PVI.fullZm) return;
             PVI.fullZm = false;
             // "Always view in full-zoom" stays off until the pop-up closes, even when the page
-            // replaces the element under the pointer and the pop-up reloads for the new one.
+            // replaces the element under the pointer and the pop-up reloads for the new one
             PVI.fzDefaultSuspended = true;
             doc.addEventListener("wheel", PVI.onPageScroll, { capture: true, passive: true });
             if (PVI.iFrame) return;
+            if (doc.fullscreenElement === PVI.ROOT) doc.exitFullscreen();
             win.removeEventListener("click", PVI.fzClickAct, true);
-            PVI.DIV.removeEventListener("click", PVI.fzClickAct, true);
-            win.addEventListener("mouseover", PVI.m_over, true);
-            PVI.DIV.classList.remove("fz", "dragging");
+            win.removeEventListener("mouseup", PVI.fzDragEnd, true);
+            PVI.DIV.classList.remove("fz", "fz1", "fz2", "dragging");
             doc.documentElement.classList.remove("imagus-fz");
             PVI.DIV.style.transition = "";
+            PVI.DIV.style.animation = "";
             transitionOnce();
             PVI.setCursor();
             PVI.show();
@@ -4964,10 +5157,8 @@
             if (e.button !== 0) return;
             if (e?.type) PVI.lastEvent = e;
 
-            // clicked inside the root element but handler is attached to the window
-            if (PVI.ROOT === e.target) {
-                return;
-            }
+            // get the real target element if clicked inside shadow DOM
+            const target = eventTarget(e);
 
             if (mdownstart === false) {
                 mdownstart = null;
@@ -4975,24 +5166,26 @@
                 return;
             }
 
-            if (PVI.GLR.contains(e.target) || PVI.TBAR?.contains(e.target)) {
+            if (PVI.GLR.contains(target) || PVI.TBAR?.contains(target)) {
                 // clicking inside the gallery or toolbar - ignore
                 return;
             }
 
-            if (PVI.isVideo() && e.target?.closest?.(".vjs-control-bar")) {
+            if (PVI.isVideo() && target?.closest?.(".vjs-control-bar")) {
                 // leave Video.js controls to their own click handlers
                 return;
             }
 
-            if (PVI.VIDEOJS?.contains(e.target)) {
-                if (e.target.localName === "video") {
-                    if ((e.offsetY || e.layerY || 0) < Math.min(PVI.CNT.clientHeight - 40, (2 * PVI.CNT.clientHeight) / 3)) {
+            if (PVI.VIDEOJS?.contains(target)) {
+                if (target.matches("video, .vjs-poster, .vjs-poster *") && target instanceof Element) {
+                    const rect = target.getBoundingClientRect();
+                    const y = e.clientY - rect.top - target.clientTop;
+                    if (y < Math.min(PVI.CNT.clientHeight - 40, (2 * PVI.CNT.clientHeight) / 3)) {
                         PVI.DIV.click();
 
                     } else if (
-                        (e.offsetY || e.layerY || 0) < PVI.CNT.clientHeight - 40 &&
-                        (e.offsetY || e.layerY || 0) > (2 * PVI.CNT.clientHeight) / 3
+                        y < PVI.CNT.clientHeight - 40 &&
+                        y > (2 * PVI.CNT.clientHeight) / 3
                     ) {
                         if (PVI.PLAYER.paused()) {
                             PVI.PLAYER.play();
@@ -5003,14 +5196,14 @@
                     pdsp(e);
                 }
 
-            } else if (PVI.DIV.contains(e.target) && PVI.GLR.childElementCount > 0) {
+            } else if (PVI.DIV.contains(target) && PVI.GLR.childElementCount > 0) {
                 PVI.gallery();
 
             } else {
                 PVI.reset(true);
             }
 
-            if (e.target.IMGS_ || e.target === PVI.ROOT) pdsp(e);
+            if (target.IMGS_ || PVI.ROOT_SHADOW?.contains(target) || PVI.ROOT === target) pdsp(e);
         },
 
         onPageScroll: function (e) {
@@ -5040,7 +5233,7 @@
                 PVI.lastScrollTRG = null;
                 return;
             }
-            if (PVI.freeze === true) PVI.freeze = !cfg.hz.deactivate;
+            if (PVI.freeze === true) PVI.freeze = !isDisabled();
             if (PVI.lastScrollTRG !== e.target) {
                 PVI.hideTime -= 1e3;
                 PVI.m_over(e);
@@ -5048,12 +5241,18 @@
             PVI.lastScrollTRG = null;
         },
 
+        /**
+         * returns:
+         *   0 - should not scroll
+         *   1 - should scroll album
+         *   2 - should scroll video
+         */
         shouldScroll: function (e, target) {
             const gap = 100;
-            let x = e?.clientX || PVI.x;
-            let y = e?.clientY || PVI.y;
+            let x = e?.clientX ?? PVI.x;
+            let y = e?.clientY ?? PVI.y;
             target ||= e?.target;
-            if (
+            const isScroll =
                 PVI.TRG &&
                 cfg.hz.pileWheel &&
                 !e?.altKey &&
@@ -5064,25 +5263,76 @@
                     y < gap ||
                     win.innerWidth - x < gap ||
                     win.innerHeight - y < gap ||
-                    target && !PVI.DIV.contains(target) && (e?.clientX >= 0 || e?.ctrlKey) ||
-                    e?.ctrlKey && PVI.isVideo()
-                )
-            ) {
-                return true;
+                    target && !PVI.DIV.contains(target)
+                );
+            if (PVI.isVideo() && (
+                e?.ctrlKey ||
+                !PVI.TRG?.IMGS_album && !cfg.hz.scrollVideoWithCtrl && isScroll ||
+                target?.closest?.(".vjs-progress-control, .vjs-volume-panel") && !e?.shiftKey && !e?.altKey
+            )) {
+                return 2;
             }
-            return false;
+
+            if (PVI.TRG?.IMGS_album && isScroll) return 1;
+
+            return 0;
         },
 
         isVideo: function() {
             return PVI.CNT === PVI.VID || PVI.CNT === PVI.VIDEOJS;
         },
 
+        isFullscreenVideo: function () {
+            return PVI.isVideo() && !!(win.fullScreen || doc.fullscreenElement || (topWinW === win.screen.width && topWinH === win.screen.height));
+        },
+
+        // The flags that `when` expressions in common/keybindings.js test.
+        shortcutContext: function () {
+            return {
+                pending: PVI.state < 3 && !!PVI.fireHide,
+                popup: PVI.state > 2 || !!PVI.LDR_msg,
+                visible: PVI.state === 4,
+                fullZm: !!PVI.fullZm,
+                album: !!PVI.TRG?.IMGS_album,
+                video: PVI.isVideo(),
+                image: PVI.CNT === PVI.IMG,
+                singleArrowSeek: !!cfg.hz.singleArrowTimeJumpInAlbum,
+            };
+        },
+
+        // Finds the binding a chord runs right now, if any, for the key event `e`.
+        resolveShortcut: function (chord, e) {
+            const inTextInput = !!cfg.hz.scOffInInput && isTextInput(e.target);
+            return PVI.keymap.resolve(chord, PVI.shortcutContext(), { inTextInput });
+        },
+
+        // Runs an action directly, for the toolbar, the mouse wheel, and right-click full-zoom,
+        // so they keep working however the action's keys are bound.  Like a key press, it's
+        // forwarded from an iframe to the top frame, and it does nothing outside the action's
+        // context.
+        runShortcutAction: function (actionId, e = {}) {
+            if (PVI.iFrame) {
+                chrome.runtime.sendMessage({ cmd: "from_frame", shortcutAction: actionId, event: serializeEvent(e) });
+                return;
+            }
+            if (!e.repeat && PVI.keyup_freeze_on) PVI.keyup_freeze();
+            const isActive = Keybindings.compileWhen(Keybindings.getAction(actionId).when);
+            if (!isActive(PVI.shortcutContext())) return;
+            return shortcutActions[actionId](e);
+        },
+
+        loadKeymap: function () {
+            PVI.keymap = Keybindings.createKeymap(cfg.keybindings);
+            // LEGACY-KEYS: sieve rules may read the old single-key settings
+            cfg.keys = LegacyKeys.view(PVI.keymap);
+        },
+
         // for backward compatibility with Extension rule
         wheeler: function () {},
 
         onWheel: function (e) {
-            if (e?.type) PVI.lastEvent = e;
-            if (e.clientX >= winW || e.clientY >= winH) return;
+            PVI.lastEvent = e;
+            if (e.clientX >= winW || e.clientY >= winH || PVI.state < 0) return;
             const target =
                 PVI.ROOT_SHADOW?.elementsFromPoint?.(e.clientX, e.clientY)?.[0] ||
                 doc.elementsFromPoint(e.clientX, e.clientY)?.[0];
@@ -5101,20 +5351,15 @@
                 if (e.timeStamp - (PVI.lastScrollTime || 0) < d) d = null;
                 else PVI.lastScrollTime = e.timeStamp;
 
-            const isScroll = PVI.shouldScroll(e, target);
-            if (PVI.isVideo() && (
-                    e.ctrlKey ||
-                    !PVI.TRG?.IMGS_album && !cfg.hz.scrollVideoWithCtrl && isScroll ||
-                    target?.closest?.(".vjs-progress-control, .vjs-volume-panel") && !e?.shiftKey && !e?.altKey
-                )
-            ) {
+            const scroll = PVI.shouldScroll(e, target);
+            if (scroll === 2) {
                 pdsp(e);
                 let wheelDown = cfg.hz.invertWheel ? e.deltaY < 0 : e.deltaY > 0;
                 if (target.closest(".vjs-volume-panel")) {
                     if (cfg.hz.mediaVolOrient === "vertical" && !cfg.hz.invertWheel) wheelDown = !wheelDown;
-                    PVI.key_action({ which: wheelDown ? 38 : 40, target: PVI.CNT });
-                } else {
-                    PVI.key_action({ which: wheelDown ? 39 : 37, ctrlKey: true, target: PVI.CNT });
+                    PVI.runShortcutAction(wheelDown ? "media.volumeUp" : "media.volumeDown");
+                } else if (PVI.state === 4) {
+                    PVI.runShortcutAction(wheelDown ? "media.forward" : "media.back");
                 }
                 return;
 
@@ -5132,12 +5377,12 @@
             } else if (PVI.galleryState === 2) {
                 // 2026-11-29 (owner report): with the album GRID open (A), a
                 // wheel OUTSIDE it fell through to the hover-album branch
-                // below — PVI.album() flips the picture and calls gallery(1),
+                // below ? PVI.album() flips the picture and calls gallery(1),
                 // which hides the grid the user just opened. Outside the grid
                 // the wheel belongs to the page, not to the album.
                 return;
 
-            } else if (isScroll && PVI.TRG.IMGS_album) {
+            } else if (scroll === 1) {
                 if (d !== null) {
                     if (e.timeStamp - lastZoomScrollTime < 500) {
                         pdsp(e);
@@ -5192,13 +5437,15 @@
         },
 
         setCursor: function (cursor) {
-            win.document.documentElement.style.setProperty("cursor", cursor || "", "important");
+            doc.documentElement.style.setProperty("cursor", cursor || "", "important");
             PVI.DIV.style.setProperty("cursor", cursor || "");
         },
 
         setCursorHint: function (e, target, state) {
-            if (!cfg?.hz?.cursorHints || e === false || target?.nodeName === "IFRAME") {
+            const cursorHintsEnabled = state === "zoom" ? cfg?.hz?.cursorHintsOnHovered : cfg?.hz?.cursorHints;
+            if (!cursorHintsEnabled || e === false || target?.nodeName === 'IFRAME') {
                 PVI.CUR?.classList.remove("show");
+                if (PVI.CUR) PVI.CUR.textContent = "";
                 return;
             }
             PVI.create();
@@ -5212,54 +5459,72 @@
             }
 
             e = e?.type ? e : PVI.lastEvent;
-            target ||= PVI.ROOT_SHADOW?.elementFromPoint?.(x, y) || doc.elementFromPoint(x, y) || e?.target;
+            target ||= getElementFromPoint(x, y) || e?.target;
             const isTrgHover = state === "zoom" || (!PVI.fullZm && PVI.lastTRGStyle.cursor !== null);
-            if ((!isTrgHover && PVI.state < 4) || target && win.getComputedStyle(target)?.cursor === "none") {
+            if (!isTrgHover && PVI.state < 4 || target && win.getComputedStyle(target)?.cursor === "none") {
                 PVI.CUR.classList.remove("show");
                 return;
             }
-            const curW = PVI.CUR.wh?.[0] || 26;
-            const curH = PVI.CUR.wh?.[1] || 26;
-            let curLeft = x + 14;
-            let curTop = y + 14;
-            if (curLeft + curW > winW) curLeft = x - curW - 6;
-            if (curTop + curH > winH) curTop = y - curH - 6;
-            PVI.CUR.style.left = curLeft + "px";
-            PVI.CUR.style.top = curTop + "px";
 
             if (isTrgHover && PVI.state < 4) {
-                PVI.CUR.classList.remove("scroll", "scroll-h");
-                PVI.CUR.classList.add("show", "zoom");
-                return;
-            }
-
-            let scroll = 0;
-            if (PVI.isVideo() && (
-                e?.ctrlKey ||
-                (!PVI.TRG?.IMGS_album && !cfg.hz.scrollVideoWithCtrl && PVI.shouldScroll(e, target)) ||
-                (target?.closest?.(".vjs-progress-control, .vjs-volume-panel") && !e?.shiftKey && !e?.altKey)
-            )) {
-                scroll = 2;
-            } else if (PVI.TRG?.IMGS_album && PVI.shouldScroll(e, target)) {
-                scroll = 1;
-            }
-            const isControlBar = target?.closest?.(".imagus-sidebar, .vjs-control-bar") && !target?.closest?.(".vjs-progress-control, .vjs-volume-panel");
-            const isGallery = PVI.galleryState === 2 && target && PVI.GLR.contains(target) && !e?.altKey;
-            const isDragging = PVI.DIV.classList.contains("dragging");
-
-            if (!isGallery && !isDragging && !isControlBar) {
-                PVI.CUR.classList.toggle("scroll", scroll === 1);
-                PVI.CUR.classList.toggle("scroll-h", scroll === 2);
-                PVI.CUR.classList.toggle("zoom", scroll === 0 && !!PVI.fullZm);
-                PVI.CUR.classList.toggle("show", scroll > 0 || !!PVI.fullZm);
+                PVI.CUR.classList.remove("scroll", "scroll-h", "zoom", "hover", "key");
+                if (cfg.hz.actTrigger === "m2" && !isDisabled()) {
+                    PVI.CUR.classList.add("mouse", "show");
+                } else {
+                    PVI.CUR.classList.remove("mouse");
+                    if (["shift", "ctrl", "alt"].includes(cfg.hz.actTrigger) && !isDisabled()) {
+                        PVI.CUR.dataset.content = cfg.hz.actTrigger[0].toUpperCase() + cfg.hz.actTrigger.slice(1);
+                        PVI.CUR.classList.add("key", "show");
+                    } else if (!PVI.CUR.classList.contains("hover")) {
+                        PVI.CUR.style.setProperty("--imagus-hover-duration", `${Math.max(cfg.hz.delay || 300, 50)}ms`);
+                        PVI.CUR.classList.add("hover");
+                    }
+                    if (!PVI.CUR.classList.contains("key")) PVI.CUR.classList.add("show");
+                }
             } else {
-                PVI.CUR.classList.remove("show");
+                const scroll = PVI.shouldScroll(e, target);
+                if (scroll === 0 && !PVI.fullZm) return;
+                const isControlBar = target?.closest?.(".imagus-sidebar, .vjs-control-bar") && !target?.closest?.(".vjs-progress-control, .vjs-volume-panel");
+                const isGallery = PVI.galleryState === 2 && PVI.GLR.contains(target) && !e.altKey;
+                const isDragging = PVI.DIV.classList.contains("dragging");
+
+                if (!isGallery && !isDragging && !isControlBar) {
+                    PVI.CUR.classList.remove("hover", "mouse", "key");
+                    PVI.CUR.classList.toggle("scroll", scroll === 1);
+                    PVI.CUR.classList.toggle("scroll-h", scroll === 2);
+                    PVI.CUR.classList.toggle("zoom", scroll === 0 && !!PVI.fullZm);
+                    PVI.CUR.classList.toggle("show", scroll > 0 || !!PVI.fullZm);
+                } else {
+                    PVI.CUR.classList.remove("show");
+                }
+            }
+
+            const hoverHint = PVI.CUR.classList.contains("mouse") || PVI.CUR.classList.contains("hover") || PVI.CUR.classList.contains("key");
+            const rSide = winW - x;
+            const bSide = winH - y;
+            if (hoverHint) {
+                // we to align centers of the hint and the loader
+                let left, top;
+                if (cfg.hz.placement === 1) {
+                    left = cfg.hz.minPopupDistance;
+                    top = PVI.wh.ldrH / 2;
+                } else {
+                    left = 13;
+                    top = y < bSide ? -13 : PVI.wh.ldrH + 13;
+                }
+                left = x - (x < rSide ? -left : PVI.wh.ldrW + left);
+                top = y - top;
+                PVI.CUR.style.left = left + (PVI.wh.ldrW - PVI.wh.curW) / 2 + "px";
+                PVI.CUR.style.top = top + (PVI.wh.ldrH - PVI.wh.curH) / 2 + "px";
+            } else {
+                PVI.CUR.style.left = (x + PVI.wh.curW + 10 <= winW ? x + 10 : x - PVI.wh.curW - 0) + "px";
+                PVI.CUR.style.top = Math.max(0, Math.min(y, winH - PVI.wh.curH)) + "px";
             }
         },
 
         resize: function (x, xy_img) {
             if (PVI.state !== 4 || !PVI.fullZm) return;
-            var s = PVI.TRG.IMGS_SVG ? PVI.stack[PVI.IMG.src].slice() : [PVI.CNT.naturalWidth, PVI.CNT.naturalHeight];
+            var s = PVI.TRG?.IMGS_SVG ? PVI.stack[PVI.IMG.src].slice() : [PVI.CNT.naturalWidth, PVI.CNT.naturalHeight];
             var rot = PVI.popupRotation() % 180;
             viewportDimensions();
             if (rot) s.reverse();
@@ -5281,20 +5546,20 @@
                     x = RESIZE_MODE.FITH;
                 }
             }
+            let incrementalZoom;
             switch (typeof x === "number" ? "num" : x) {
                 case RESIZE_MODE.FITW:
                     s[1] *= winWI / s[0];
                     s[0] = winWI;
-                    if (PVI.fullZm > 1) PVI.y = 0;
                     break;
                 case RESIZE_MODE.FITH:
                     s[0] *= winHI / s[1];
                     s[1] = winHI;
-                    if (PVI.fullZm > 1) PVI.y = 0;
                     break;
                 case "+":
                 case "-":
                 case "num": {
+                    incrementalZoom = true;
                     let k = [parseInt(PVI.DIV.style.width, 10), 0];
                     k[1] = (k[0] * s[rot ? 0 : 1]) / s[rot ? 1 : 0];
                     if (xy_img) {
@@ -5311,7 +5576,7 @@
                     }
                     x = typeof x === "number" ?
                         Math.max(0.25, Math.min(4, Math.exp(-x * 0.002877))) :
-                        x === "+" ? 4 / 3 : 0.75;
+                        x === "+" ? 1.25 : 1/1.25;
                     s[0] = x * Math.max(16, k[rot ? 1 : 0]);
                     s[1] = x * Math.max(16, k[rot ? 0 : 1]);
                     if (xy_img) {
@@ -5333,28 +5598,32 @@
             }
             if (!xy_img) xy_img = [true, null];
             xy_img.push(Math.floor(s[rot ? 1 : 0]), Math.ceil(s[rot ? 0 : 1]));
-            PVI.m_move(xy_img);
+            PVI.m_move(xy_img, incrementalZoom);
         },
 
         m_leave: function (e) {
             PVI.setCursorHint(false);
-            if (!PVI.fireHide || e.relatedTarget || PVI.iFrame) return;
+            if (PVI.fullZm || !PVI.fireHide || e?.relatedTarget || PVI.iFrame) return;
             if (PVI.x === e.clientX && PVI.y === e.clientY) return;
             PVI.m_over({ relatedTarget: PVI.TRG, clientX: e.clientX, clientY: e.clientY });
         },
 
         m_over: function (e) {
             if (e?.type) PVI.lastEvent = e;
-            if (cfg.hz.deactivate && (PVI.freeze || e[cfg._freezeTriggerEventKey]) || PVI.fullZm || doc.fullscreenElement) return;
+            if (isDisabled() && (PVI.freeze || e[cfg._freezeTriggerEventKey]) || PVI.state < 0 ||
+                PVI.fullZm || doc.fullscreenElement && doc.fullscreenElement !== PVI.ROOT
+            ) {
+                return;
+            }
             // While the mass scan walks the page, the page belongs to the walk:
             // a hover resolve steals PVI.TRG and the single chain slot (PVI.res)
-            // from it — the walk's answer then lands as "background" and its
-            // album chain is dropped — and the extra fetches compete with the
+            // from it ? the walk's answer then lands as "background" and its
+            // album chain is dropped ? and the extra fetches compete with the
             // walk's own. Previews resume the moment the walk ends.
             if (PVI.downloadAllActive) return;
 
             var src, trg, cache, prevTrg = PVI.fireHide ? PVI.TRG : null;
-            var isFrozen = PVI.freeze && !cfg.hz.deactivate && !e[cfg._freezeTriggerEventKey];
+            var isFrozen = PVI.freeze && !isDisabled() && !e[cfg._freezeTriggerEventKey];
 
             if (e.target === PVI.ROOT) return;
 
@@ -5362,12 +5631,7 @@
                 // Coming off the pop-up back onto its element changes nothing, but coming off it onto
                 // another element is a move like any other.
                 const isFromPopup = e.relatedTarget === PVI.ROOT || (e.relatedTarget || e).IMGS_;
-                if (e.target === PVI.ROOT
-                    || e.target && (e.target.IMGS_ || (isFromPopup && e.target === PVI.TRG))
-                ) {
-                    if (cfg.hz.capNoSBar) e.preventDefault();
-                    return;
-                }
+                if (e.target && (e.target.IMGS_ || (isFromPopup && e.target === PVI.TRG))) return;
                 // A change under a still pointer (the page replacing the element there or sliding another one
                 // under it, or the pop-up resizing off it) leaves a pop-up alone, so it stays on what the user
                 // pointed at until the pointer moves.  Without a pop-up, the same change (e.g., the page
@@ -5416,6 +5680,10 @@
                             PVI.timers.no_anim_in_album = null;
                             PVI.DIV.style.transition = PVI.anim.css;
                         }
+                    if (PVI.TRG?.IMGS_title) {
+                        PVI.TRG.title = PVI.TRG.IMGS_title;
+                        PVI.TRG.IMGS_title = null;
+                    }
                     PVI.TRG = null;
                 }
                 if (PVI.hideTime === 0 && PVI.state < 3) PVI.hideTime = Date.now();
@@ -5465,7 +5733,6 @@
                 else PVI.TRG = trg;
             if (cache || src || (src = PVI.find(trg, e.clientX, e.clientY)) || src === null) {
                 if (src === 1) src = false;
-                if (cfg.hz.capNoSBar) e.preventDefault();
                 clearTimeout(PVI.timers.preview);
                 if (!cfg.hz.waitHide) clearTimeout(PVI.timers.anim_end);
                 if (!PVI.iFrame) win.addEventListener("mousemove", PVI.m_move, true);
@@ -5486,7 +5753,7 @@
                     PVI.load(PVI.SRC);
                     return;
                 }
-                if (PVI.fireHide && PVI.state > 2 && (cfg.hz.waitHide || !cfg.hz.deactivate)) {
+                if (PVI.fireHide && PVI.state > 2 && (cfg.hz.waitHide || !isDisabled())) {
                     PVI.hide(e);
                     if (!PVI.anim.maxDelay && !PVI.iFrame) win.addEventListener("mousemove", PVI.m_move, true);
                     if (PVI.hideTime) PVI.hideTime = 0;
@@ -5495,8 +5762,11 @@
                 if (cfg.hz.markOnHovered && (isFrozen || cfg.hz.delay >= 25))
                     if (cfg.hz.markOnHovered === "cr" || cfg.hz.markOnHovered === "both") {
                         PVI.lastTRGStyle.cursor = trg.style.cursor;
-                        if (cfg.hz.cursorHints) PVI.setCursorHint(e, null, "zoom");
-                        else trg.style.cursor = "zoom-in";
+                        if (cfg.hz.cursorHintsOnHovered) {
+                            PVI.setCursorHint(e, null, "zoom");
+                        } else {
+                            trg.style.cursor = "zoom-in";
+                        }
                     }
                     if (cfg.hz.markOnHovered === "styled" || cfg.hz.markOnHovered === "both") {
                         PVI.showHVR(true);
@@ -5505,6 +5775,7 @@
                     clearTimeout(PVI.timers.resolver);
                     return;
                 }
+                enableUntilPageReload();
                 var delay = (PVI.state === 2 || PVI.hideTime) && cfg.hz.waitHide ? Math.max(PVI.anim.maxDelay, cfg.hz.delay) : cfg.hz.delay;
                 if (delay) PVI.timers.preview = setTimeout(PVI.load, delay);
                 else PVI.load(PVI.SRC);
@@ -5526,13 +5797,13 @@
         showHVR: function (visible = true, target) {
             if (!PVI.HVR) return;
             clearTimeout(PVI.timers.hvr_hide);
-            if (!visible){
+            if (!visible) {
                 if (PVI.HVR?.style.opacity !== "0" && (!target || !PVI.TRG || target === PVI.TRG || PVI.ROOT.contains(target))) {
                     PVI.timers.hvr_hide = setTimeout(() => PVI.HVR.style.opacity = "0", 0);
                 }
                 return;
             }
-            if (!PVI.TRG || cfg.hz.markOnHovered !== "styled" && cfg.hz.markOnHovered !== "both") return;
+            if (!PVI.TRG || !PVI.TRG.isConnected || cfg.hz.markOnHovered !== "styled" && cfg.hz.markOnHovered !== "both") return;
             PVI.HVR.TRG = PVI.TRG;
             PVI.placeHVR();
             const style = win.getComputedStyle(PVI.TRG);
@@ -5586,7 +5857,7 @@
         },
 
         load: function (src) {
-            if ((cfg.hz.waitHide || !cfg.hz.deactivate) && PVI.anim.maxDelay && !PVI.iFrame) win.addEventListener("mousemove", PVI.m_move, true);
+            if ((cfg.hz.waitHide || !isDisabled()) && PVI.anim.maxDelay && !PVI.iFrame) win.addEventListener("mousemove", PVI.m_move, true);
             if (!PVI.TRG) return;
             if (src === undefined) src = (cfg.hz.delayOnIdle && PVI.TRG.IMGS_c_resolved) || PVI.SRC;
             if (PVI.SRC !== undefined) PVI.SRC = undefined;
@@ -5622,7 +5893,6 @@
                 }
             }
             if (PVI.TRG.IMGS_album) {
-                PVI.createCAP();
                 const idx = PVI.TRG.IMGS_album_idx ?? PVI.stack[PVI.TRG.IMGS_album][0];
                 PVI.album(String(idx));
                 return;
@@ -5630,8 +5900,12 @@
             PVI.set(src);
         },
 
-        m_move: function (e) {
-            if (e && PVI.x === e.clientX && PVI.y === e.clientY || doc.fullscreenElement) return;
+        m_move: function (e, incrementalZoom) {
+            if (e && PVI.x === e.clientX && PVI.y === e.clientY || PVI.state < 0 ||
+                doc.fullscreenElement && doc.fullscreenElement !== PVI.ROOT
+            ) {
+                return;
+            }
             if (e?.type) PVI.lastEvent = e;
             rotate(0);
             let trg = e?.target;
@@ -5642,14 +5916,16 @@
             }
 
             if (PVI.fullZm) {
-                const target = e?.clientX >= 0 && PVI.ROOT_SHADOW?.elementsFromPoint(e.clientX, e.clientY)?.[0] || trg;
+                const target = PVI.ROOT_SHADOW?.elementsFromPoint(e?.clientX ?? PVI.x, e?.clientY ?? PVI.y)?.[0] || trg;
                 if (cfg.hz.cursorHints) {
                     PVI.setCursorHint(e, target);
-                } else if (PVI.shouldScroll(e, target) && (PVI.TRG.IMGS_album || PVI.isVideo() && (!cfg.hz.scrollVideoWithCtrl || e?.ctrlKey))) {
-                    PVI.setCursor();
-                } else if (trg) {
-                    if (PVI.fullZm !== 3) {
-                        PVI.setCursor("zoom-in");
+                } else {
+                    if (PVI.shouldScroll(e, target)) {
+                        PVI.setCursor();
+                    } else if (trg) {
+                        if (PVI.fullZm !== 3) {
+                            PVI.setCursor("zoom-in");
+                        }
                     }
                 }
                 // that's keydown event
@@ -5688,8 +5964,8 @@
                         w += PVI.DBOX["hpb"];
                         h += PVI.DBOX["wpb"];
                     } else {
-                        w = PVI.LDR.wh[0];
-                        h = PVI.LDR.wh[1];
+                        w = PVI.wh.ldrW;
+                        h = PVI.wh.ldrH;
                     }
                     let shift = 0;
                     if (rot) {
@@ -5702,6 +5978,16 @@
                 if (e[2] !== undefined) {
                     w = Math.floor(e[2]);
                     h = Math.ceil(e[3]);
+                    if (PVI.fullZm === 2 && !incrementalZoom && x !== null) {
+                        const { wpb, hpb, ml, mt } = PVI.DBOX;
+                        const boxWidth = w + wpb;
+                        const boxHeight = h + hpb;
+                        const shift = rot ? (boxHeight - boxWidth) / 2 : 0;
+                        const fit = (position, space) =>
+                            Math.max(Math.min(position, Math.max(0, space)), Math.min(0, space));
+                        x = fit(x + ml - shift, winW - (rot ? boxHeight : boxWidth)) + shift - ml;
+                        y = fit(y + mt + shift, winH - (rot ? boxWidth : boxHeight)) - shift - mt;
+                    }
                     PVI.BOX.style.width = w + "px";
                     PVI.BOX.style.height = h + "px";
                     PVI.updateCaption(null, w, h);
@@ -5714,7 +6000,7 @@
             }
             PVI.setCursorHint(e);
             savePointerPos(e);
-            if (PVI.freeze && !cfg.hz.deactivate && !e[cfg._freezeTriggerEventKey]) return;
+            if (PVI.freeze && !isDisabled() && !e[cfg._freezeTriggerEventKey]) return;
             if (PVI.state < 3) {
                 if (cfg.hz.delayOnIdle && PVI.fireHide !== 1 && PVI.state < 2) {
                     if (PVI.timers.resolver) clearTimeout(PVI.timers.resolver);
@@ -5723,7 +6009,7 @@
                     if (PVI._genericHoverRestart) PVI._genericHoverRestart();
                 }
             } else if (
-                ((trg?.IMGS_ || trg === PVI.ROOT) && PVI.TBOX &&
+                ((trg?.IMGS_ || trg === PVI.ROOT || PVI.DIV.contains(trg)) && PVI.TBOX &&
                     (PVI.TBOX.Left > e.pageX || PVI.TBOX.Right < e.pageX || PVI.TBOX.Top > e.pageY || PVI.TBOX.Bottom < e.pageY)
                 ) ||
                 (!trg?.IMGS_ && trg !== PVI.ROOT && PVI.TRG !== trg && !PVI.DIV.contains(trg))
@@ -5871,6 +6157,7 @@
             }
         },
 
+
         // handle messages from iframes
         onIframeMessage: function (d) {
             if (d.event) {
@@ -5881,12 +6168,16 @@
                     stopPropagation: () => {},
                     stopImmediatePropagation: () => {},
                 };
-                if (event.type === "keydown" || d.action === "key_action") {
+                if (d.shortcutAction) {
+                    PVI.runShortcutAction(d.shortcutAction, event);
+                } else if (event.type === "keydown" || d.action === "key_action") {
                     PVI.key_action(event);
                 } else if (event.type === "mousedown") {
                     onMouseDown(event);
                 } else if (event.type === "contextmenu") {
                     onContextMenu(event);
+                } else if (event.type === "keyup") {
+                    PVI.keyup_modifierTap(event);
                 }
                 return;
             }
@@ -5925,7 +6216,7 @@
                         right: d.tbox.right + iRect.x,
                         top: d.tbox.top + iRect.y,
                         bottom: d.tbox.bottom + iRect.y,
-                    };
+                    }
                 }
             }
 
@@ -5933,6 +6224,7 @@
                 PVI.show(d.msg);
                 return;
             }
+
             if (!d.src) return;
             PVI.TRG.IMGS_caption = d.caption;
             if (d.album) {
@@ -6463,20 +6755,28 @@
                 PVI.setState(0, true);
                 if (PVI.ROOT) {
                     doc.documentElement.removeChild(PVI.ROOT);
-                    PVI.ROOT = PVI.BOX = PVI.DIV = PVI.MSG = PVI.HVR = PVI.CNT = PVI.VID = PVI.VIDEOJS = PVI.IMG = PVI.CAP = PVI.CUR = PVI.TRG = PVI.interlacer = null;
+                    PVI.ROOT = PVI.ROOT_SHADOW = PVI.BOX = PVI.DIV = PVI.LDR = PVI.MSG = PVI.HVR = PVI.CNT = PVI.VID = PVI.VIDEOJS = PVI.IMG = PVI.CAP = PVI.CUR = PVI.TRG =
+                        PVI.PREVIEW = PVI.POSTVIEW = PVI.interlacer = null;
                 }
                 PVI.lastScrollTRG = null;
                 PVI.lastEvent = null;
             } else {
-                PVI.iFrame = !!e.isIframe;
-                catchEvent.onkeydown = PVI.key_action;
+                if (PVI.iFrame === undefined) {
+                    PVI.iFrame = !!e.isIframe;
+                    win.addEventListener("keydown", PVI.key_action, { capture: !PVI.iFrame });
+                    win.addEventListener("keyup", PVI.key_action, { capture: !PVI.iFrame });
+                }
+
                 if (e !== undefined) {
                     if (!e) {
                         PVI.initOnMouseMoveEnd();
                         return;
                     }
                     cfg = e.prefs;
-                    if (cfg && !cfg.hz.deactivate && cfg.hz.actTrigger === "0") cfg = null;
+                    if (cfg && !isDisabled() && cfg.hz.actTrigger === "0") cfg = null;
+                    if (e.disabled) {
+                        PVI.setState(-1, true);
+                    }
                     if (!cfg?.sieve) {
                         // `sieve: undefined` means the worker has not finished
                         // its boot updatePrefs yet; deinit here left the first
@@ -6494,9 +6794,10 @@
                         return;
                     }
                     PVI._helloRetries = 0;
-                    PVI.freeze = !cfg.hz.deactivate;
+                    PVI.freeze = !isDisabled();
                     cfg._freezeTriggerEventKey = cfg.hz.actTrigger.toLowerCase() + "Key";
                     PVI.convertSieveRegexes();
+                    PVI.loadKeymap();
                     var pageLoaded = function () {
                         doc.removeEventListener("DOMContentLoaded", pageLoaded);
                         if (doc.body) doc.body.IMGS_c = true;
@@ -6519,13 +6820,12 @@
                 doc[e]("mouseleave", PVI.m_leave, false);
             }
             doc[e]("visibilitychange", PVI.onVisibilityChange, true);
+            win[e]("blur", PVI.onBlur, true);
             win[e]("contextmenu", onContextMenu, true);
             win[e]("mouseover", PVI.m_over, true);
             win[e]("mousedown", onMouseDown, true);
             win[e]("mouseup", releaseFreeze, true);
             win[e]("dragend", releaseFreeze, true);
-            win[e]("blur", PVI.onBlur, true);
-            if (!PVI.iFrame) win[e]("keyup", PVI.keyup_hint, true);
             if (!PVI.iFrame) win[e]("resize", PVI.onWinResize);
             PVI.initOnMouseMoveEnd(!!PVI.capturedMoveEvent);
             if (!win.MutationObserver) {
@@ -6564,20 +6864,6 @@
             });
             PVI.mutObserverConf = { attributes: true, attributeOldValue: true, attributeFilter: ["href", "src", "style", "alt", "title"] };
             PVI.observedNodes = new Set();
-        },
-
-        _: function (varName) {
-            var value;
-            var evName = Math.random().toString(36).slice(2);
-            var callback = function (e) {
-                this.removeEventListener(e.type, callback);
-                value = e.detail;
-            };
-            win.addEventListener(evName, callback);
-            var script = doc.createElement("script");
-            script.textContent = "dispatchEvent(new CustomEvent('" + evName + "', {bubbles: false, detail: window['" + varName + "']}))";
-            doc.body.appendChild(script).parentNode.removeChild(script);
-            return value;
         },
 
         capturedMoveEvent: null,

@@ -57,13 +57,13 @@
 		"message": "Uit"
 	},
 	"HZ_ENDIS_WHEN": {
-		"message": "vasthoudende"
+		"message": "wanneer ingedrukt"
 	},
 	"HZ_ENDIS_NONE": {
 		"message": "niets"
 	},
 	"HZ_ENDIS_TIP": {
-		"message": "<b>Uit</b> vasthoudende <b>niets</b> - altijd aan.\n<b>Uit</b> vasthoudende (<b>toets/knop</b>) - alleen aan wanneer geselecteerde knop/toets wordt vastgehouden, anders uit.\n<b>Aan</b> vasthoudende <b>niets</b> - altijd uit.\n<b>Aan</b> vasthoudende (<b>toets/knop</b>) - alleen aan wanneer de wijzigings-knop/-toets wordt vastgehouden, anders uit."
+		"message": "<b>Uit</b> wanneer <b>niets</b> is ingedrukt - altijd aan.\n<b>Uit</b> wanneer (<b>toets/knop</b>) is ingedrukt - alleen uit zolang de geselecteerde toets/knop wordt ingedrukt, anders aan.\n<b>Aan</b> wanneer <b>niets</b> is ingedrukt - altijd uit.\n<b>Aan</b> wanneer (<b>toets/knop</b>) is ingedrukt - alleen aan zolang de modificatortoets/-knop wordt ingedrukt, anders uit.\n<b>Aan tot het opnieuw laden van de pagina</b> - werkt als <b>Aan</b> en schakelt tot het opnieuw laden van de pagina over naar <b>Uit</b> wanneer (<b>toets/knop</b>) is ingedrukt."
 	},
 	"HZ_DELAY": {
 		"message": "Weergave vertraging (ms)"
@@ -164,30 +164,6 @@
 	"HZ_WAITHIDE": {
 		"message": "Wachten voor het starten met een andere zoom"
 	},
-	"HZ_SC_TOGGLE": {
-		"message": "uitschakelen/inschakelen voor het huidige domein"
-	},
-	"HZ_SC_PRELOAD": {
-		"message": "handmatig afbeeldingen van tevoren laden"
-	},
-	"HZ_SC_FULLZOOM": {
-		"message": "volledige zoommodus (<b>+ Shift</b> voor de andere verplaatsingsmodus)"
-	},
-	"HZ_SC_FULLSPACE": {
-		"message": "schakelen tussen het gebruik van alle beschikbare ruimte"
-	},
-	"HZ_SC_CAPTION": {
-		"message": "onderschrift wrappen (of verbergen wanneer <b>Shift</b> wordt ingedrukt)"
-	},
-	"HZ_SC_OPEN": {
-		"message": "afbeelding in nieuwe tab openen (<b>+ Shift</b> voor achtergrond tab, <b>+ Ctrl</b> voor pop-up)"
-	},
-	"HZ_SC_RESET": {
-		"message": "pop-up verbergen en het laden van de huidige media stoppen"
-	},
-	"SC_ZOOMINOUT": {
-		"message": "In-/uitzoomen"
-	},
 	"SC_PREFS": {
 		"message": "Voorkeuren"
 	},
@@ -217,9 +193,6 @@
 	},
 	"SC_MFITH": {
 		"message": "Hoogte passend maken"
-	},
-	"SC_SENDTO": {
-		"message": "Afbeelding sturen naar..."
 	},
 	"OP_ZOOM": {
 		"message": "Ctrl + Rechts klik op een afbeelding opent hem in een pop-up"
@@ -350,9 +323,6 @@
 	"HZ_HISTORY_TIP": {
 		"message": "Markeert automatisch de zwevende link als bezocht wanneer de pop-up zichtbaar wordt.\nBij albums moeten minimaal de eerste twee items bekeken worden.\nHet is mogelijk om links handmatig te markeren met de snelkoppeling (zie hieronder). Als de link al in de geschiedenis staat, wordt deze verwijderd.\n<b>Shift + sneltoets</b> schakelt deze optie direct in/uit."
 	},
-	"HZ_SC_HISTORY": {
-		"message": "aan geschiedenis toevoegen / verwijderen van geschiedenis"
-	},
 	"IMPR_CLEAR_DATA": {
 		"message": "Gegevens verwijderen voor het importeren"
 	},
@@ -416,12 +386,6 @@
 	"HZ_FZONPRESS_LONG": {
 		"message": "ingedrukt houden"
 	},
-	"HZ_SC_SAVE": {
-		"message": "sla pop-up content op"
-	},
-	"HZ_SC_COPY": {
-		"message": "URL kopiëren (tweemaal drukken om de bijschrifttekst te kopiëren)"
-	},
 	"SIV_CACHERES": {
 		"message": "Cache opgeloste content"
 	},
@@ -457,6 +421,15 @@
 	},
 	"HZ_MEDIAVOLUME": {
 		"message": "Standaard mediavolume (%)"
+	},
+	"HZ_MEDIAVOLORIENT": {
+		"message": "Oriëntatie van de volumeregeling"
+	},
+	"HZ_MEDIAVOLORIENT_VERTICAL": {
+		"message": "Verticaal"
+	},
+	"HZ_MEDIAVOLORIENT_HORIZONTAL": {
+		"message": "Horizontaal"
 	},
 	"HZ_SCROLLDELAY": {
 		"message": "Scrollvertraging (ms)"
@@ -494,9 +467,6 @@
 	"IMPR_HINT": {
 		"message": "Esc: sluiten | Ctrl + Enter: importeren uit tekst | Alt + R: gegevens vervangen | Alt + C: duidelijke gegevens"
 	},
-	"CLEAR": {
-		"message": "Wissen"
-	},
 	"HZ_FZDEFAULT": {
 		"message": "Bekijk altijd in volledige zoommodus"
 	},
@@ -511,12 +481,6 @@
 	},
 	"HZ_FZTOOLBAR": {
 		"message": "Werkbalk tonen"
-	},
-	"HZ_SC_GALLERY": {
-		"message": "schakel de galerijmodus in"
-	},
-	"SC_HIRES": {
-		"message": "hoge resolutie afbeelding schakelen"
 	},
 	"TOOLBAR_IMG": {
 		"message": "wanneer u de afbeelding beweegt"
@@ -582,7 +546,7 @@
 		"message": "Nooit een lus maken"
 	},
 	"HZ_TOOLBAR_BTNS_TIP": {
-		"message": "Mogelijke knoppen:\n<b>X</b> - werkbalk verbergen\n<b>S</b> - opslaan (downloaden)\n<b>O</b> - openen in nieuw tabblad/venster\n<b>C</b> - URL (of album) kopiëren\n<b>T</b> - bijschrifttekst kopiëren\n<b>I</b> - afbeelding of videoframe kopiëren\n<b>G</b> - galerijmodus\n<b>#</b> - ga naar / zoeken\n<b>R</b> - roteren\n<b>P</b> - voorkeuren openen\n\nStandaard: XSOCTIG#RP"
+		"message": "Mogelijke knoppen:\n<b>X</b> - werkbalk verbergen\n<b>S</b> - opslaan (downloaden)\n<b>D</b> - save whole album\n<b>O</b> - openen in nieuw tabblad/venster\n<b>C</b> - URL (of album) kopiëren\n<b>T</b> - bijschrifttekst kopiëren\n<b>I</b> - afbeelding of videoframe kopiëren\n<b>G</b> - galerijmodus\n<b>#</b> - ga naar / zoeken\n<b>R</b> - roteren\n<b>F</b> - volledig scherm in-/uitschakelen\n<b>P</b> - voorkeuren openen\n\nStandaard: XSDOCFTIG#RP"
 	},
 	"IGNORE_ELEMENT": {
 		"message": "Element negeren..."
@@ -638,17 +602,11 @@
 	"SC_MFITBOTH": {
 		"message": "Aan beide aanpassen"
 	},
-	"HZ_SC_FRAMESTEP": {
-		"message": "Eén frame achteruit/vooruit"
-	},
 	"HZ_INVERTWHEEL": {
 		"message": "Richting van het muiswiel omkeren (volume en tijdlijn)"
 	},
 	"HZ_HIDECONTROLS_TIP": {
 		"message": "<b>-1</b> - altijd verborgen\n<b>0</b> - altijd zichtbaar\n<b>&gt;0</b> - verbergen na de opgegeven tijd (ms)\n\nOok zichtbaar tijdens pauzeren en wanneer de spatiebalk wordt ingedrukt gehouden. Kan worden in- of uitgeschakeld met Shift+Spatie."
-	},
-	"HZ_SC_CLEAR": {
-		"message": "om een ​​gerichte sneltoets op deze pagina te wissen"
 	},
 	"HZ_SAVEDIR": {
 		"message": "Map in Downloads om op te slaan"
@@ -662,11 +620,563 @@
 	"HZ_SCALEUP_TIP": {
 		"message": "Kan ook worden geschakeld met een sneltoets."
 	},
-	"SC_TOGGSCALEUP": {
-		"message": "schakel kleine afbeeldingen op om in het venster te passen"
+	"COPY_URL": {
+		"message": "URL kopiëren\nDubbelklik: heel album kopiëren"
 	},
-	"HZ_SC_MASS_DOWNLOAD": {
-		"message": "mass-download from the current page"
+	"CLEAR": {
+		"message": "Wissen"
+	},
+	"COPY_CAPTION": {
+		"message": "Bijschrifttekst kopiëren"
+	},
+	"SEARCH_TIP": {
+		"message": "Reguliere expressies kunnen worden gebruikt.\nEindig met één spatie om ook in notities te zoeken.\nEindig met twee spaties om in alle velden te zoeken.\nVoer een nummer in om een regel op index te vinden.\nBegin met <b>!</b> om de zoekopdracht om te keren."
+	},
+	"ALLRULES": {
+		"message": "Alle regels"
+	},
+	"COPY_CAPTION_DONE": {
+		"message": "Onderschrifttekst gekopieerd"
+	},
+	"COPY_IMG": {
+		"message": "Kopieer afbeelding"
+	},
+	"COPY_IMG_DONE": {
+		"message": "Afbeelding gekopieerd"
+	},
+	"COPY_IMG_FAIL": {
+		"message": "Kopiëren van afbeelding mislukt"
+	},
+	"COPY_IMG_START": {
+		"message": "Afbeelding kopiëren..."
+	},
+	"COPY_URLS_DONE": {
+		"message": "Alle URL's gekopieerd"
+	},
+	"COPY_URL_DONE": {
+		"message": "URL gekopieerd"
+	},
+	"DOWNLOAD_DONE": {
+		"message": "Downloaden voltooid"
+	},
+	"DOWNLOAD_START": {
+		"message": "Downloaden..."
+	},
+	"ASYNC_RULES": {
+		"message": "Forceer asynchrone verzoeken"
+	},
+	"FULLSCREEN": {
+		"message": "Volledig scherm"
+	},
+	"HZ_CURSORHINTS": {
+		"message": "Pictogrammen voor muiswielacties naast de cursor weergeven"
+	},
+	"HZ_DISPLAYMESSAGES": {
+		"message": "Informatieberichten weergeven"
+	},
+	"HZ_USEANIMATIONS": {
+		"message": "Gebruik vloeiende overgangen"
+	},
+	"SC_FULLSCREEN": {
+		"message": "schakel volledig scherm in"
+	},
+	"TOOLBAR_EXPANDED": {
+		"message": "altijd uitgeklapt"
+	},
+	"SC_ACTION_POPUP_CANCEL": {
+		"message": "Een pop-up annuleren die nog niet is verschenen"
+	},
+	"SC_ACTION_MEDIA_PLAY_PAUSE": {
+		"message": "Afspelen of pauzeren (vasthouden voor dubbele snelheid)"
+	},
+	"SC_ACTION_GENERAL_PRELOAD": {
+		"message": "Afbeeldingen van deze pagina vooraf laden"
+	},
+	"SC_ACTION_GENERAL_TOGGLE_SITE": {
+		"message": "Imagus voor deze website in- of uitschakelen"
+	},
+	"SC_ACTION_SAVE_SAVE": {
+		"message": "Opslaan"
+	},
+	"SC_ACTION_SAVE_COPY_IMAGE": {
+		"message": "Afbeelding of videobeeld kopiëren"
+	},
+	"SC_ACTION_SAVE_COPY_URL": {
+		"message": "URL kopiëren (twee keer drukken voor het onderschrift)"
+	},
+	"SC_ACTION_VIEW_ZOOM_IN": {
+		"message": "Inzoomen"
+	},
+	"SC_ACTION_VIEW_ZOOM_OUT": {
+		"message": "Uitzoomen"
+	},
+	"SC_ACTION_ALBUM_GRID": {
+		"message": "Albumraster tonen of verbergen"
+	},
+	"SC_ACTION_VIEW_HI_RES": {
+		"message": "Tussen hoge en lage resolutie schakelen"
+	},
+	"SC_ACTION_VIEW_HI_RES_DEFAULT": {
+		"message": "Resolutie wijzigen en standaardwaarde omkeren tot de pagina opnieuw wordt geladen"
+	},
+	"SC_ACTION_POPUP_HIDE": {
+		"message": "Pop-up verbergen en laden stoppen"
+	},
+	"SC_ACTION_VIEW_FULL_ZOOM": {
+		"message": "Volledige zoom openen of verlaten"
+	},
+	"SC_ACTION_VIEW_FULL_ZOOM_OTHER_MODE": {
+		"message": "Volledige zoom openen in de andere verplaatsmodus of van modus wisselen"
+	},
+	"SC_ACTION_MEDIA_CONTROLS": {
+		"message": "Spelerknoppen tonen of verbergen"
+	},
+	"SC_ACTION_MEDIA_FORWARD": {
+		"message": "5 seconden vooruit"
+	},
+	"SC_ACTION_MEDIA_BACK": {
+		"message": "5 seconden terug"
+	},
+	"SC_ACTION_MEDIA_FORWARD_LONG": {
+		"message": "15 seconden vooruit"
+	},
+	"SC_ACTION_MEDIA_BACK_LONG": {
+		"message": "15 seconden terug"
+	},
+	"SC_ACTION_MEDIA_VOLUME_UP": {
+		"message": "Volume verhogen"
+	},
+	"SC_ACTION_MEDIA_VOLUME_DOWN": {
+		"message": "Volume verlagen"
+	},
+	"SC_ACTION_MEDIA_FASTER": {
+		"message": "Sneller"
+	},
+	"SC_ACTION_MEDIA_SLOWER": {
+		"message": "Langzamer"
+	},
+	"SC_ACTION_ALBUM_NEXT": {
+		"message": "Volgend item"
+	},
+	"SC_ACTION_ALBUM_PREVIOUS": {
+		"message": "Vorige item"
+	},
+	"SC_ACTION_ALBUM_FORWARD5": {
+		"message": "5 items vooruit"
+	},
+	"SC_ACTION_ALBUM_BACK5": {
+		"message": "5 items terug"
+	},
+	"SC_ACTION_ALBUM_FIRST": {
+		"message": "Eerste item"
+	},
+	"SC_ACTION_ALBUM_LAST": {
+		"message": "Laatste item"
+	},
+	"SC_ACTION_ALBUM_JUMP": {
+		"message": "Naar een itemnummer gaan of in de onderschriften zoeken"
+	},
+	"SC_ACTION_MEDIA_NEXT_FRAME": {
+		"message": "Volgend beeld (audio: 4 seconden vooruit)"
+	},
+	"SC_ACTION_MEDIA_PREVIOUS_FRAME": {
+		"message": "Vorige beeld (audio: 4 seconden terug)"
+	},
+	"SC_ACTION_VIEW_SCALE_UP": {
+		"message": "Vergroten van kleine afbeeldingen in- of uitschakelen"
+	},
+	"SC_ACTION_VIEW_FULL_SPACE": {
+		"message": "Gebruik van alle beschikbare ruimte in- of uitschakelen"
+	},
+	"SC_ACTION_CAPTION_WRAP": {
+		"message": "Onderschrift laten omlopen of niet"
+	},
+	"SC_ACTION_CAPTION_CYCLE": {
+		"message": "Wijzigen wat het onderschrift toont"
+	},
+	"SC_ACTION_GENERAL_HISTORY": {
+		"message": "Aan of uit geschiedenis toevoegen"
+	},
+	"SC_ACTION_GENERAL_AUTO_HISTORY": {
+		"message": "Automatische geschiedenis in- of uitschakelen tot de pagina opnieuw wordt geladen"
+	},
+	"SC_ACTION_OPEN_SEND_TO": {
+		"message": "Afbeelding naar gemarkeerde sites verzenden"
+	},
+	"SC_ACTION_OPEN_SEND_TO_BACKGROUND": {
+		"message": "Afbeelding naar gemarkeerde sites verzenden in achtergrondtabbladen"
+	},
+	"SC_ACTION_OPEN_TAB": {
+		"message": "In nieuw tabblad openen"
+	},
+	"SC_ACTION_OPEN_BACKGROUND_TAB": {
+		"message": "In achtergrondtabblad openen"
+	},
+	"SC_ACTION_OPEN_WINDOW": {
+		"message": "In pop-upvenster openen"
+	},
+	"SC_ACTION_MEDIA_MUTE": {
+		"message": "Dempen of dempen opheffen"
+	},
+	"SC_ACTION_MEDIA_JUMP_TO_START": {
+		"message": "Naar het begin springen"
+	},
+	"SC_ACTION_MEDIA_JUMP_TO_PERCENT": {
+		"message": "Naar $1% springen"
+	},
+	"SC_GROUP_POPUP": {
+		"message": "Pop-up"
+	},
+	"SC_GROUP_VIEW": {
+		"message": "Weergave en volledige zoom"
+	},
+	"SC_GROUP_ALBUM": {
+		"message": "Album"
+	},
+	"SC_GROUP_MEDIA": {
+		"message": "Video en audio"
+	},
+	"SC_GROUP_CAPTION": {
+		"message": "Onderschrift"
+	},
+	"SC_GROUP_SAVE": {
+		"message": "Opslaan en kopiëren"
+	},
+	"SC_GROUP_OPEN": {
+		"message": "Openen en verzenden"
+	},
+	"SC_GROUP_GENERAL": {
+		"message": "Algemeen"
+	},
+	"SC_NOTE_SEEK_IN_ALBUMS": {
+		"message": "in albums, alleen wanneer „Enkele toets Rechts/Links gebruiken om in albumvideo’s te zoeken” aan staat"
+	},
+	"SC_KEY_MIDDLE_BUTTON": {
+		"message": "Middelste klik"
+	},
+	"SC_KEY_BACK_BUTTON": {
+		"message": "Knop Terug"
+	},
+	"SC_KEY_FORWARD_BUTTON": {
+		"message": "Knop Vooruit"
+	},
+	"SC_KEY_BACKSPACE": {
+		"message": "Backspace"
+	},
+	"SC_KEY_TAB": {
+		"message": "Tab"
+	},
+	"SC_KEY_ESC": {
+		"message": "Esc"
+	},
+	"SC_KEY_SPACE": {
+		"message": "Spatie"
+	},
+	"SC_KEY_ENTER": {
+		"message": "Enter"
+	},
+	"SC_KEY_INSERT": {
+		"message": "Insert"
+	},
+	"SC_KEY_DELETE": {
+		"message": "Delete"
+	},
+	"SC_KEY_HOME": {
+		"message": "Home"
+	},
+	"SC_KEY_END": {
+		"message": "End"
+	},
+	"SC_KEY_PAGE_UP": {
+		"message": "Page Up"
+	},
+	"SC_KEY_PAGE_DOWN": {
+		"message": "Page Down"
+	},
+	"SC_KEY_LEFT": {
+		"message": "Links"
+	},
+	"SC_KEY_UP": {
+		"message": "Omhoog"
+	},
+	"SC_KEY_RIGHT": {
+		"message": "Rechts"
+	},
+	"SC_KEY_DOWN": {
+		"message": "Omlaag"
+	},
+	"SC_KEY_CTRL": {
+		"message": "Ctrl"
+	},
+	"SC_KEY_SHIFT": {
+		"message": "Shift"
+	},
+	"SC_KEY_ALT": {
+		"message": "Alt"
+	},
+	"SC_KEY_META": {
+		"message": "Meta"
+	},
+	"SC_KEY_OPTION": {
+		"message": "Option"
+	},
+	"SC_KEY_COMMAND": {
+		"message": "Cmd"
+	},
+	"SC_KEY_TAP": {
+		"message": "$1 (tik)"
+	},
+	"SC_CONTEXT_PENDING": {
+		"message": "Wachtende pop-up"
+	},
+	"SC_CONTEXT_POPUP": {
+		"message": "Pop-up"
+	},
+	"SC_CONTEXT_VISIBLE": {
+		"message": "Zichtbare pop-up"
+	},
+	"SC_CONTEXT_FULL_ZOOM": {
+		"message": "Volledige zoom"
+	},
+	"SC_CONTEXT_ALBUM": {
+		"message": "Album"
+	},
+	"SC_CONTEXT_VIDEO": {
+		"message": "Video/audio"
+	},
+	"SC_CONTEXT_IMAGE": {
+		"message": "Afbeelding"
+	},
+	"SC_CONTEXT_SINGLE_ARROW_SEEK": {
+		"message": "Zoeken met één pijltoets"
+	},
+	"SC_CONTEXT_NOT": {
+		"message": "niet $1"
+	},
+	"SC_CONTEXT_OR": {
+		"message": "of"
+	},
+	"SC_NOTE_ONLY_WHEN": {
+		"message": "alleen wanneer: $1"
+	},
+	"SC_EDITOR_STOP_LISTENING": {
+		"message": "Stoppen met luisteren"
+	},
+	"SC_EDITOR_LISTENING_PROMPT": {
+		"message": "Druk op een toets of muisknop…"
+	},
+	"SC_EDITOR_SEARCH_PLACEHOLDER": {
+		"message": "Acties of toetsen zoeken"
+	},
+	"SC_EDITOR_CLEAR_SEARCH": {
+		"message": "Zoekopdracht wissen"
+	},
+	"SC_EDITOR_KEY_SEARCH_TITLE": {
+		"message": "Klik en druk op een toets of muisknop om de daaraan gekoppelde acties te vinden"
+	},
+	"SC_EDITOR_ACTION_FILTER_TITLE": {
+		"message": "Acties tonen op basis van gewijzigde sneltoetsen"
+	},
+	"SC_EDITOR_STATUS_FILTER_TITLE": {
+		"message": "Acties tonen op basis van de status van hun sneltoetsen"
+	},
+	"SC_EDITOR_CLEAR_FILTERS": {
+		"message": "Filters wissen"
+	},
+	"SC_EDITOR_CLEAR_FILTERS_TITLE": {
+		"message": "Alle acties tonen: beide menu’s herstellen en zoekopdracht wissen"
+	},
+	"SC_EDITOR_RESET_HEADING": {
+		"message": "Sneltoetsen herstellen"
+	},
+	"SC_EDITOR_RESET_DESCRIPTION": {
+		"message": "Alle acties herstellen naar hun standaardsneltoetsen en alle wijzigingen verwijderen."
+	},
+	"SC_EDITOR_RESET_ALL": {
+		"message": "↺ Alle sneltoetsen herstellen…"
+	},
+	"SC_EDITOR_RESET_ALL_CONFIRM": {
+		"message": "Weet u zeker dat u alle acties naar hun standaardsneltoetsen wilt herstellen?"
+	},
+	"SC_EDITOR_FILTER_ALL": {
+		"message": "Alle"
+	},
+	"SC_EDITOR_FILTER_MODIFIED": {
+		"message": "Gewijzigd"
+	},
+	"SC_EDITOR_FILTER_DEFAULT": {
+		"message": "Standaard"
+	},
+	"SC_EDITOR_FILTER_ANY_STATUS": {
+		"message": "Elke status"
+	},
+	"SC_EDITOR_FILTER_NOT_SET": {
+		"message": "Niet ingesteld"
+	},
+	"SC_EDITOR_FILTER_SET": {
+		"message": "Ingesteld"
+	},
+	"SC_EDITOR_FILTER_UNIQUE": {
+		"message": "Uniek"
+	},
+	"SC_EDITOR_FILTER_CONFLICTING": {
+		"message": "Conflicterend"
+	},
+	"SC_EDITOR_FILTER_SHARED": {
+		"message": "Gedeeld"
+	},
+	"SC_EDITOR_FILTER_REUSED": {
+		"message": "Conflicterend / Gedeeld"
+	},
+	"SC_EDITOR_SHOW_CONFLICTING": {
+		"message": "Acties met conflicterende sneltoetsen tonen"
+	},
+	"SC_EDITOR_SHOW_SHARED": {
+		"message": "Acties met gedeelde sneltoetsen tonen"
+	},
+	"SC_EDITOR_CONFLICTING_SHORTCUT": {
+		"message": "⚠ $1 conflicterende sneltoets"
+	},
+	"SC_EDITOR_CONFLICTING_SHORTCUTS": {
+		"message": "⚠ $1 conflicterende sneltoetsen"
+	},
+	"SC_EDITOR_SHARED_SHORTCUT": {
+		"message": "$1 gedeelde sneltoets"
+	},
+	"SC_EDITOR_SHARED_SHORTCUTS": {
+		"message": "$1 gedeelde sneltoetsen"
+	},
+	"SC_EDITOR_KEY_SEARCH_LABEL": {
+		"message": "Acties vinden die aan een toets zijn gekoppeld"
+	},
+	"SC_EDITOR_NO_MATCHES": {
+		"message": "Geen acties gevonden."
+	},
+	"SC_EDITOR_RESET_ACTION": {
+		"message": "Gewijzigd: klik om de standaardsneltoetsen van deze actie te herstellen"
+	},
+	"SC_EDITOR_BINDING_NOTE": {
+		"message": "$1: $2."
+	},
+	"SC_EDITOR_ADD": {
+		"message": "Toevoegen"
+	},
+	"SC_EDITOR_ADD_TITLE": {
+		"message": "Sneltoets toevoegen: klik en druk erop"
+	},
+	"SC_EDITOR_NEW_SHORTCUT_FOR": {
+		"message": "Nieuwe sneltoets voor $1: druk op een toets of muisknop"
+	},
+	"SC_EDITOR_QUOTED": {
+		"message": "„$1”"
+	},
+	"SC_EDITOR_LIST_AND": {
+		"message": "$1 en $2"
+	},
+	"SC_EDITOR_ACTIVATION_KEY_CONFLICT": {
+		"message": "$1 voert deze actie nooit uit: door deze toets ingedrukt te houden worden pop-ups geactiveerd, dus tikken erop kan geen sneltoets zijn."
+	},
+	"SC_EDITOR_CONFLICT_ONE": {
+		"message": "$1 voert deze actie nooit uit: $2 heeft voorrang waar deze geldt."
+	},
+	"SC_EDITOR_CONFLICT_MANY": {
+		"message": "$1 voert deze actie nooit uit: $2 hebben voorrang waar ze gelden."
+	},
+	"SC_EDITOR_SHARED_ONE": {
+		"message": "$1 wordt gedeeld met $2, dat voorrang heeft waar het ook geldt."
+	},
+	"SC_EDITOR_SHARED_MANY": {
+		"message": "$1 wordt gedeeld met $2, die voorrang hebben waar ze ook gelden."
+	},
+	"SC_EDITOR_REMOVE_HERE": {
+		"message": "$1 hier verwijderen"
+	},
+	"SC_EDITOR_REMOVE_FROM": {
+		"message": "Uit $1 verwijderen"
+	},
+	"SC_EDITOR_TAKES_PRIORITY": {
+		"message": "Heeft voorrang op $1"
+	},
+	"SC_EDITOR_REMOVE": {
+		"message": "Verwijderen"
+	},
+	"SC_SINGLE_ARROW_SEEK": {
+		"message": "Enkele <b>Rechts/Links</b>-toetsen gebruiken om in albumvideo’s te zoeken"
+	},
+	"SC_EDITOR_HEADING": {
+		"message": "Sneltoetsen voor toetsenbord en muis"
+	},
+	"SC_EDITOR_ISSUES": {
+		"message": "Problemen: $1"
+	},
+	"SC_EDITOR_ISSUES_CONFLICTS": {
+		"message": "⚠ Conflicten ($1)"
+	},
+	"SC_EDITOR_ISSUES_SHARED": {
+		"message": "Gedeeld ($1)"
+	},
+	"HZ_ENABLED_PAGE_RELOAD": {
+		"message": "Aan tot het opnieuw laden van de pagina"
+	},
+	"SIV_FULL_RULE": {
+		"message": "Regel uitbreiden/inklappen naar volledig venster"
+	},
+	"SIV_TEST_REGEX": {
+		"message": "Reguliere expressie testen"
+	},
+	"SIV_REGEX": {
+		"message": "Reguliere expressie"
+	},
+	"SIV_TEST_STRING": {
+		"message": "Testteksten (één per regel)"
+	},
+	"SIV_TEST": {
+		"message": "Testen"
+	},
+	"SIV_CLOSE": {
+		"message": "Sluiten"
+	},
+	"SIV_APPLY": {
+		"message": "Toepassen"
+	},
+	"SIV_CANCEL": {
+		"message": "Annuleren"
+	},
+	"SIV_INVALID_REGEX": {
+		"message": "Ongeldige reguliere expressie"
+	},
+	"SIV_MATCH": {
+		"message": "Overeenkomst"
+	},
+	"SIV_NO_MATCH": {
+		"message": "Geen overeenkomst"
+	},
+	"SIV_MATCHED_TEXT": {
+		"message": "Overeenkomende tekst"
+	},
+	"SIV_MATCHED_EMPTY": {
+		"message": "Overeenkomende lege tekenreeks"
+	},
+	"SIV_GROUP": {
+		"message": "Groep"
+	},
+	"SIV_UNDEFINED": {
+		"message": "ongedefinieerd"
+	},
+	"EDIT_SITE_RULE": {
+		"message": "Site-regel bewerken..."
+	},
+	"HZ_CURSORHINTSONHOVERED": {
+		"message": "Cursortips tonen in plaats van de cursor te wijzigen"
+	},
+	"SC_ACTION_EDIT_SITE_RULE": {
+		"message": "Huidige website-regel bewerken"
+	},
+	"SIV_ERR_EMPTYRULE": {
+		"message": "Opslaan mislukt — in de regel ontbreekt: Naam, Link of Afbeelding."
+	},
+	"SIV_ERR_MISSINGFIELDS": {
+		"message": "Opslaan mislukt — in de regel ontbreekt: Link of Afbeelding."
 	},
 	"DA_MASS_DOWNLOAD": {
 		"message": "Mass Download"
@@ -710,61 +1220,73 @@
 	"DA_MAX_PROGRESS_RECORDS": {
 		"message": "Max Progress Records"
 	},
-	"COPY_URL": {
-		"message": "URL kopiëren\nDubbelklik: heel album kopiëren"
+	"PREF_EXPORT_SIEVE": {
+		"message": "Include sieve rules"
 	},
-	"COPY_CAPTION": {
-		"message": "Bijschrifttekst kopiëren"
+	"PREF_EXPORT_SIEVE_HINT": {
+		"message": "Include the sieve rules (with your local _ rules) in the backup file"
 	},
-	"ALLRULES": {
-		"message": "Alle regels"
+	"SIV_REPO": {
+		"message": "Sieve repository URL (GitHub raw or jsDelivr mirror)"
 	},
-	"SEARCH_TIP": {
-		"message": "Reguliere expressies kunnen worden gebruikt.\nEindig met één spatie om ook in notities te zoeken.\nEindig met twee spaties om in alle velden te zoeken.\nVoer een nummer in om een regel op index te vinden.\nBegin met <b>!</b> om de zoekopdracht om te keren."
+	"SIEVE_CONFLICT": {
+		"message": "Sieve was updated in another window. Overwrite it with the editor content?"
 	},
-	"HZ_MEDIAVOLORIENT": {
-		"message": "Oriëntatie van de volumeregeling"
+	"DA_ALBUM_CONFIRM_MIN": {
+		"message": "Warn before downloading held album images above N (0 = never)"
 	},
-	"HZ_MEDIAVOLORIENT_VERTICAL": {
-		"message": "Verticaal"
+	"DA_ALBUM_MODE": {
+		"message": "Album handling"
 	},
-	"HZ_MEDIAVOLORIENT_HORIZONTAL": {
-		"message": "Horizontaal"
+	"DA_ALBUM_MODE_SHORT": {
+		"message": "Albums"
 	},
-	"COPY_CAPTION_DONE": {
-		"message": "Onderschrifttekst gekopieerd"
+	"DA_ALBUM_MODE_VISIBLE": {
+		"message": "Visible only"
 	},
-	"COPY_IMG": {
-		"message": "Kopieer afbeelding"
+	"DA_ALBUM_MODE_VISIBLE_HINT": {
+		"message": "Only the items visible on this page. Albums are not expanded."
 	},
-	"COPY_IMG_DONE": {
-		"message": "Afbeelding gekopieerd"
+	"DA_ALBUM_MODE_CURRENT": {
+		"message": "Visible + this gallery"
 	},
-	"COPY_IMG_FAIL": {
-		"message": "Kopiëren van afbeelding mislukt"
+	"DA_ALBUM_MODE_CURRENT_HINT": {
+		"message": "The same, plus the pages of the gallery you are in — as far as its site rule can follow them (not every site has one). Galleries linked from the page are not touched."
 	},
-	"COPY_IMG_START": {
-		"message": "Afbeelding kopiëren..."
+	"DA_ALBUM_MODE_ALL": {
+		"message": "All galleries on the page"
 	},
-	"COPY_URLS_DONE": {
-		"message": "Alle URL's gekopieerd"
+	"DA_ALBUM_MODE_ALL_HINT": {
+		"message": "Every gallery reachable from the page, the open one included, expanded as far as the site rules allow. Only what is already loaded in the page is scanned — scroll it first to load more. The most expensive mode; the scan can be stopped."
 	},
-	"COPY_URL_DONE": {
-		"message": "URL gekopieerd"
+	"DA_ALBUM_MODE_NOTE": {
+		"message": "Hover albums and Gallery Save always use the full album; this setting affects the mass scan and cross-site gallery detection."
 	},
-	"DOWNLOAD_DONE": {
-		"message": "Downloaden voltooid"
+	"DA_ALBUM_MODE_NEXT_SCAN": {
+		"message": "Applies to the next scan while one is running."
 	},
-	"DOWNLOAD_START": {
-		"message": "Downloaden..."
+	"DA_GENERIC_ALBUMS": {
+		"message": "Gallery detection (experimental)"
 	},
-	"SC_COPY_IMG": {
-		"message": "kopieer afbeelding of videoframe naar klembord"
+	"DA_GENERIC_ALBUMS_HINT": {
+		"message": "When a sieve rule produced no album, follow the thumbnail's page (same site only) and open its media as an album. Site rules always win. Hover follows one page per hover; the mass scan is limited below."
 	},
-	"ASYNC_RULES": {
-		"message": "Forceer asynchrone verzoeken"
+	"DA_GENERIC_SCAN_CAP": {
+		"message": "Max gallery pages per scan"
 	},
-	"HZ_CURSORHINTS": {
-		"message": "Muiswielactiehints weergeven"
+	"DA_GENERIC_SCAN_CAP_HINT": {
+		"message": "How many linked pages the scan may open to look for a gallery. 0 = no limit. Only new fetches count; albums already found by a hover are reused."
+	},
+	"SC_ACTION_SAVE_SAVE_ALBUM": {
+		"message": "Save whole album"
+	},
+	"SC_ACTION_GENERAL_MASS_DOWNLOAD": {
+		"message": "Mass-download from the current page"
+	},
+	"SAVE_ALBUM": {
+		"message": "Save whole album"
+	},
+	"ALBUM_SAVE_START": {
+		"message": "Saving album…"
 	}
 }
