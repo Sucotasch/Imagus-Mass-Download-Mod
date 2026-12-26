@@ -1909,7 +1909,7 @@
             return;
         }
         if (e.type === "mouseup") {
-            const target = e.composedPath?.()[0];
+            const target = eventTarget(e);
             if ([1, 3, 4].includes(e.button)) {
                 if (e.button === 1 && PVI.TBAR?.contains(target)) {
                     // middle click on the toolbar
@@ -1932,7 +1932,7 @@
         if (!cfg || !e.isTrusted || PVI.state < 0) return;
         const root = doc.compatMode && doc.compatMode[0] === "B" ? doc.body : doc.documentElement;
         if (e.clientX >= root.clientWidth || e.clientY >= root.clientHeight) return;
-        const target = e.composedPath?.()[0];
+        const target = eventTarget(e);
 
         const isRightButton = e.button === 2;
         let shouldFreeze = isRightButton && PVI.freeze && PVI.SRC !== undefined && !isDisabled();
@@ -2062,7 +2062,7 @@
             return;
         }
 
-        if (PVI.DIV.contains(e.target) || e.target === PVI.ROOT) {
+        if (PVI.DIV.contains(eventTarget(e)) || e.target === PVI.ROOT) {
             pdsp(e, false);
         } else if (e.ctrlKey && !elapsed && !e.shiftKey && !e.altKey && cfg.tls.opzoom && PVI.state < 2) {
             const tags = ['IMG', 'VIDEO', 'SVG', 'CANVAS', 'EMBED', 'OBJECT', 'AREA'];
@@ -2080,6 +2080,18 @@
             }
         }
     };
+
+    // Closed shadow roots hide their inner nodes from composedPath() outside the root;
+    // resolve mouse events that targeted the host through PVI.ROOT_SHADOW instead.
+    function eventTarget(e) {
+        if (!e) return undefined;
+        const first = e.composedPath?.()[0];
+        if (first && first !== PVI.ROOT) return first;
+        if (e.target === PVI.ROOT && typeof e.clientX === "number" && typeof e.clientY === "number" && PVI.ROOT_SHADOW?.elementFromPoint) {
+            return PVI.ROOT_SHADOW.elementFromPoint(e.clientX, e.clientY) || e.target;
+        }
+        return first || e.target;
+    }
 
     function getElementFromPoint(x, y) {
         return PVI.ROOT_SHADOW?.elementFromPoint(x, y) || doc.elementFromPoint(x, y);
@@ -5146,7 +5158,7 @@
             if (e?.type) PVI.lastEvent = e;
 
             // get the real target element if clicked inside shadow DOM
-            const target = e.composedPath()[0];
+            const target = eventTarget(e);
 
             if (mdownstart === false) {
                 mdownstart = null;

@@ -434,8 +434,11 @@ content/image-load домен; модовый `_candidates` — download дом�
    назначает `Shift+Q` на `mass.downloadAll` сам через редактор.
 
 Overlay-контракт после re-base: `PVI.ROOT_SHADOW` (closed shadow root, F-03) вместо
-upstream `PVI.ROOT.shadowRoot`; `da_*` настройки — во вкладке Options **Mass Download**
-(`#mass` / `#mass_sec`). Подробности — `Docs/PLAN_REBASE_UPSTREAM_2026_12_25.md`.
+upstream `PVI.ROOT.shadowRoot`; глобальные mouse-обработчики (`releaseFreeze`, `onMouseDown`,
+`onContextMenu`, `fzClickAct`) получают внутреннюю цель через `eventTarget()` /
+`ROOT_SHADOW.elementFromPoint` (closed shadow скрывает узлы из `composedPath()` снаружи);
+`da_*` настройки — во вкладке Options **Mass Download** (`#mass` / `#mass_sec`). Подробности —
+`Docs/PLAN_REBASE_UPSTREAM_2026_12_25.md`.
 
 ### 9.4 Referer для downloads (v2026.8.20.7+)
 

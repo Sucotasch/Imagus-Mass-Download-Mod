@@ -4342,6 +4342,12 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
     assert.ok(!/attachShadow\(\{ mode: "open" \}\)/.test(content), `F-03: ${tree} — the toolbar shadow root must be closed`);
     assert.ok(!/ROOT\.shadowRoot/.test(content), `F-03: ${tree} — no code may read host.shadowRoot`);
     assert.ok(/if \(!e\.isTrusted\) return;/.test(content), `F-03: ${tree} — toolbar clicks must be trusted`);
+    assert.ok(/function eventTarget\(e\) \{[\s\S]{0,500}PVI\.ROOT_SHADOW\.elementFromPoint/.test(content),
+        `F-03: ${tree} - closed-shadow mouse events resolve their inner target via ROOT_SHADOW`);
+    assert.ok(/releaseFreeze = function \(e\) \{[\s\S]{0,400}const target = eventTarget\(e\);/.test(content)
+        && /onMouseDown = function \(e\) \{[\s\S]{0,900}const target = eventTarget\(e\);/.test(content)
+        && /fzClickAct: function \(e\) \{[\s\S]{0,500}const target = eventTarget\(e\);/.test(content),
+        `F-03: ${tree} - global mouse handlers must use eventTarget() (toolbar clicks in closed shadow)`);
     assert.ok(/if \(!event\.isTrusted\) return;/.test(app), `F-03: ${tree} — keyboard input must be trusted`);
     // F-02 was reverted: a manual Update applies immediately (no trust/hash gate),
     // and the sieve keeps updating automatically. Only the invisible transport
