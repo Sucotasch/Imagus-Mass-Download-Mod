@@ -495,11 +495,18 @@ lab-сценарии выше пройдены, FF-дельта соответс
 
 ## 6. Исправления по замечаниям приёмки (2026-12-26)
 
-Статус: **запланировано, не реализовано**. Все пункты относятся к обоим деревьям
+Статус: **реализовано (2026-12-26)**. Все пункты относятся к обоим деревьям
 (`src-mv3-overlay/`, `src-mv3-overlay-firefox/`), кроме 3 канонических FF-дельт; после
 правок обязательны `md-marker-check`, `md-ff-delta`, `verify-ui-config`, `md-unit-smoke`
 и CFT-проверка. Незакоммиченные хотфиксы основной копии сохранены в `mv3-version`
 коммитом `5262c20` и перенесены в эту ветку (`beb486a`).
+Проверки реализации: 24/24 статических гейта (включая `md-unit-smoke`, `md-marker-check`,
+`md-ff-delta`, `verify-ui-config`) и `keybindings-smoke` зелёные; CFT Chrome `--lang=ru-RU`:
+27/27 подписей `#mass_sec` совпадают с `messages.json`, баннер ошибки компактный (59.5px,
+antiquewhite), исчезает после регистрации скриптов и не возвращается после остановки опроса,
+курсор range — `default`, resize-handle — `ns-resize`, SHA-256 иконок и logo/favicon — наши;
+CFT beforeunload: без user activation диалога/предупреждения нет, после клика диалог есть;
+FF свежий профиль (BiDi smoke) — без JS-ошибок.
 
 ### 6.1. Иконки расширения из нашего мода (приоритет: высокий)
 
@@ -577,7 +584,30 @@ lab-сценарии выше пройдены, FF-дельта соответс
   в `verify-ui-config`/`md-unit-smoke` на отсутствие `ns-resize` в правиле
   `input[type="range"]`.
 
-### 6.5. Порядок работ и приёмка
+### 6.5. `beforeunload` в Options (приоритет: средний)
+
+- **Проблема:** upstream 12.25 добавил в `options/options.js` безусловный
+  `window.addEventListener("beforeunload", ...)` с `preventDefault()` при
+  `hasUnsavedChanges()`. Chrome блокирует диалог, если у страницы не было user activation,
+  и пишет в консоль `Blocked attempt to show a 'beforeunload' confirmation panel...`.
+- **Решение (проверено в CFT):** не удалять обработчик, а гейтить его по User Activation:
+  ```js
+  window.addEventListener("beforeunload", function (e) {
+      if (hasUnsavedChanges() && navigator.userActivation?.hasBeenActive) {
+          e.preventDefault();
+          e.returnValue = "";
+      }
+  });
+  ```
+  `hasUnsavedChanges()` остаётся источником «есть несохранённые правки»; `?.` даёт
+  безопасный fallback (если API нет — просто не показываем диалог, без ошибки и warning).
+- **Проверка:** CFT Chrome: программное изменение поля без user activation + reload →
+  без диалога и без warning; реальный клик + изменение поля + reload → штатный
+  `beforeunload`-диалог открывается и после подтверждения reload проходит без ошибок.
+  Добавить статический лок в `md-unit-smoke`/`verify-ui-config` на наличие
+  `userActivation?.hasBeenActive` в условии.
+
+### 6.6. Порядок работ и приёмка
 
 1. Внести 6.2–6.4 одним изменением Options-файлов (Chrome/FF зеркала), 6.1 — заменой
    PNG-ассетов в обоих деревьях.

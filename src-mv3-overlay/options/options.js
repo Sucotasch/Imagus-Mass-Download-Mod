@@ -75,7 +75,10 @@ var processLNG = function (nodes) {
             if (attrs) {
                 if (/^(title|placeholder)$/.test(attrs)) els[l][attrs] = string;
                 els[l].removeAttribute("data-lngattr");
-            } else insertHTML(els[l], string);
+            } else {
+                els[l].textContent = "";
+                insertHTML(els[l], string);
+            }
             els[l].removeAttribute("data-lng");
             if (els[l].dataset["lngargs"] === void 0) continue;
             args = els[l].dataset["lngargs"].split(" ");
@@ -1028,7 +1031,7 @@ document.addEventListener("keydown", function (e) {
 }, true);
 
 window.addEventListener("beforeunload", function (e) {
-    if (hasUnsavedChanges()) {
+    if (hasUnsavedChanges() && navigator.userActivation?.hasBeenActive) {
         e.preventDefault();
         e.returnValue = "";
     }
@@ -1038,9 +1041,7 @@ async function checkUserScripts() {
     try {
         const scripts = await chrome.userScripts.getScripts();
         if (scripts?.length > 0) {
-            const msg = $("allow_scripts_message");
-            msg.innerHTML = _("APP_READY").replace('"Imagus"', app.name);
-            msg.style.backgroundColor = "#dcfad7";
+            $("allow_scripts_message").style.display = "none";
             return;
         } else {
             chrome.runtime.sendMessage({ cmd: "loadScripts" });

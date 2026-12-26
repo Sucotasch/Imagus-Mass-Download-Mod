@@ -11,6 +11,7 @@
 
 import assert from 'assert';
 import { existsSync, readFileSync } from 'fs';
+import { createHash } from 'crypto';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import vm from 'node:vm';
@@ -3098,6 +3099,22 @@ return _mdTabSafeToClose;`)();
             `OPTIONS: ${tree} - custom CSS option read must tolerate an unloaded cfg`);
         assert.ok(/const shosts = \(Array\.isArray\(prefs\[pref\[0\]\]\) \? prefs\[pref\[0\]\] : \[\]\)\.map/.test(opt),
             `OPTIONS: ${tree} - grants textarea must tolerate a missing/non-array grants pref (fresh Firefox profile)`);
+        assert.ok(/els\[l\]\.textContent = "";[\s\S]{0,80}insertHTML\(els\[l\], string\);/.test(opt),
+            `OPTIONS: ${tree} - processLNG must clear fallback text before inserting a translation (no mixed en/ru labels)`);
+        assert.ok(/if \(scripts\?\.length > 0\) \{\s*\n\s*\$[^\n]*\.style\.display = "none";\s*\n\s*return;/.test(opt),
+            `OPTIONS: ${tree} - the userScripts readiness banner must hide on success`);
+        assert.ok(/hasUnsavedChanges\(\) && navigator\.userActivation\?\.hasBeenActive/.test(opt),
+            `OPTIONS: ${tree} - beforeunload must be gated on user activation`);
+        const optCss = readNorm(tree, 'options/options.css');
+        assert.ok(/section\.warning \{\s*[^}]*background: antiquewhite;[^}]*min-height: 0;/.test(optCss),
+            `OPTIONS: ${tree} - the userScripts warning must keep the compact antiquewhite style`);
+        assert.ok(/input\[type="range"\] \{\s*height: 24px;\s*vertical-align: middle;\s*\}/.test(optCss)
+            && /#sieve_container \.resize-handle \{[^}]*cursor: ns-resize;/.test(optCss),
+            `OPTIONS: ${tree} - horizontal range sliders must not use ns-resize; toolbar/resize handle keeps it`);
+        for (const [icon, sha] of [['icon.png', '479bcb782930531e821361ff164720cb75bbf59deaee0ff2977faa2286fe658a'], ['icon-18.png', 'f4a6f7a05cc00dc6e34f933c891f65ee04b7d5aafab5f703e570d8e107f2dccc']]) {
+            const got = createHash('sha256').update(readFileSync(join(repoRoot, tree, 'common/img', icon))).digest('hex');
+            assert.strictEqual(got, sha, `OPTIONS: ${tree} - ${icon} must be the mod icon from mv3-version`);
+        }
     }
     console.log('md-unit-smoke: the options page tolerates an unloaded cfg (both trees)');
 }
