@@ -3052,6 +3052,9 @@ return _mdTabSafeToClose;`)();
         const missingApi = await runReg([], true);
         assert.strictEqual(missingApi.warns, 1, `US: ${tree} — missing API still goes through the visible warning`);
         assert.strictEqual(missingApi.calls.get, 0, `US: ${tree} — missing API must not call getScripts`);
+        const suoi = readNorm(tree, 'options/SieveUI.js');
+        assert.ok(/checkUpdate: async function \(\) \{\s*\n\s*try \{[\s\S]*?\} catch \(_\) \{/.test(suoi),
+            `US: ${tree} — the sieve update check must swallow fetch/offline failures without an unhandled rejection`);
     }
     console.log('md-unit-smoke: sieve mirror + userScripts visibility locks hold in both trees');
 }
@@ -5402,6 +5405,20 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
     assert.ok(combined.link && combined.res.includes('IMAGUS_YT_MSE_COMBINED_V1')
         && combined.res.includes('videojs-ytmse') && combined.res.includes("YouTube's made MP4 video with audio difficult to access"),
         'YT-RULE: README combined _YOUTUBE rule keeps the rich YouTube album + MSE item');
+    assert.ok(combined.res.includes("if (ps && ['ERROR', 'LOGIN_REQUIRED'].indexOf(ps.status) != -1)")
+        && combined.res.includes('if (!ps) return fallback(')
+        && combined.res.includes('if (!o || !o.videoDetails || !mfr || !mfr.playerMicroformatRenderer) return fallback(')
+        && combined.res.includes('ps = o && o.playabilityStatus')
+        && combined.res.includes('return !!ps && ps.status === \'OK\''),
+        'YT-RULE: README combined _YOUTUBE guards missing playabilityStatus before ps.status');
+    assert.ok(combined.res.includes("if (ps.status !== 'OK') return fallback('Failed to get thumbnail and video. Error: [' + ps.status + ', ' + ps.reason + ']. Using embed player as backup')")
+        && !combined.res.includes("if (ps.status !== 'OK') return prepResult([[thumbnail, '']]")
+        && combined.res.includes("else if (typeof thumbnail === 'string' && thumbnail) {\n    items.push([thumbnail, typeof title === 'string' ? title : '']);\n  }"),
+        'YT-RULE: README combined _YOUTUBE non-OK player status keeps the MSE item and thumbnail instead of discarding them');
+    assert.ok(combined.res.includes('__ytMseThumb')
+        && combined.res.includes('items.push(__ytMseItem)')
+        && /fallback = \(error\) => \{[\s\S]{0,300}items\.push\(__ytMseItem\)/.test(combined.res),
+        'YT-RULE: README combined _YOUTUBE fallback keeps the MSE item when the rich path is unavailable');
     assert.ok(!combined.res.includes('@@YOUTUBE_') && !minimal.res.includes('@@YOUTUBE_'),
         'YT-RULE: README rule blocks contain no unreplaced template markers');
     new (Object.getPrototypeOf(async function () {}).constructor)('$', combined.res.replace(/^:\n?/, ''));
@@ -6102,6 +6119,13 @@ console.log('md-unit-smoke: safe upstream backports (album CAP, hover mark, sync
         ctxBase.TRG = null;
         assert.strictEqual(ctx.TRG, ctxEl, `RULE-CTX: ${tree} - clearing live TRG cannot null the rule target`);
         assert.strictEqual(ruleCtx(ctxBase, null), ctxBase, `RULE-CTX: ${tree} - no target falls back to PVI`);
+        assert.ok(/var savedTrg = PVI\.TRG;\s*if \(trg\) PVI\.TRG = trg;\s*try \{\s*d\.m = PVI\.find\(\{ href: d\.m, IMGS_TRG: trg \}\);\s*\} finally \{\s*PVI\.TRG = savedTrg;\s*\}/.test(content),
+            `RULE-CTX: ${tree} - nested loop lookup pins the target while [Extension] reads PVI.TRG`);
+        assert.ok(/var savedTrg = PVI\.TRG;\s*if \(trg\) PVI\.TRG = trg;\s*try \{\s*d\.m = rule\.res\.call\(PVI, d\.params\);\s*\} finally \{\s*PVI\.TRG = savedTrg;\s*\}/.test(content)
+            && !/rule\.res\.call\(mdRuleContext\(PVI, trg\)/.test(content),
+            `RULE-CTX: ${tree} - sync background rules get the captured target without a persistent Proxy`);
+        assert.ok(/else if \(d\.m === false\) \{\s*if \(!d\.return_url && trg === PVI\.TRG\) PVI\.show\("R_res"\);\s*return d\.m;\s*\}/.test(content),
+            `RULE-CTX: ${tree} - no R_res show after the hover target is gone`);
         assert.ok(/oldValue &&\s*\(!bgImage \|\| oldValue\.indexOf/.test(content)
             && /e\.prevValue &&\s*\(!bgImg \|\| e\.prevValue\.indexOf/.test(content)
             && /if \(m\.oldValue && m\.oldValue\.indexOf\(bgImg\) !== -1\) continue;/.test(content),

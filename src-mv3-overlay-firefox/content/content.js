@@ -6049,10 +6049,19 @@
                     typeof d.m === "string" &&
                     (d.loop || (rule.loop && rule.loop & (d.params.rule.loop_param === "img" ? 2 : 1)))
                 ) {
-                    d.m = PVI.find({ href: d.m, IMGS_TRG: trg });
+                    // A nested lookup can run after an async rule's await, when
+                    // live PVI.TRG is null or another hover; url functions such
+                    // as [Extension] still need markers on the target element.
+                    var savedTrg = PVI.TRG;
+                    if (trg) PVI.TRG = trg;
+                    try {
+                        d.m = PVI.find({ href: d.m, IMGS_TRG: trg });
+                    } finally {
+                        PVI.TRG = savedTrg;
+                    }
                     if (d.m === null || d.m === 1) return d.m;
                     else if (d.m === false) {
-                        if (!d.return_url) PVI.show("R_res");
+                        if (!d.return_url && trg === PVI.TRG) PVI.show("R_res");
                         return d.m;
                     }
                 }
@@ -6231,7 +6240,17 @@
                         if (!trg) return 1;
                         PVI.node = trg;
                         PVI.res_chain_trg = trg;
-                        d.m = rule.res.call(PVI, d.params);
+                        // A sync rule (e.g. [Extension]) can run after the hover
+                        // ended; keep the captured target during this call, then
+                        // restore the live value (no persistent Proxy: that rule
+                        // stores `this` in its override closures).
+                        var savedTrg = PVI.TRG;
+                        if (trg) PVI.TRG = trg;
+                        try {
+                            d.m = rule.res.call(PVI, d.params);
+                        } finally {
+                            PVI.TRG = savedTrg;
+                        }
                         if (PVI.CNT && PVI.CNT.filename && trg) {
                             trg.IMGS_filename = PVI.CNT.filename;
                         }
