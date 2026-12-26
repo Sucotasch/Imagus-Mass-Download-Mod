@@ -1,1262 +1,1361 @@
 {
-  "APP_DESCRIPTION": {
-    "message": "Enlarge thumbnails, and show images/videos from links with a mouse hover."
-  },
-  "NAV_SIEVE": {
-    "message": "Sieve"
-  },
-  "NAV_GRANTS": {
-    "message": "Grants"
-  },
-  "NAV_INFO": {
-    "message": "Info"
-  },
-  "SHORTCUTS": {
-    "message": "Shortcuts"
-  },
-  "PH_CLICKFORSAMPLE": {
-    "message": "click for examples..."
-  },
-  "DISABLED": {
-    "message": "disabled"
-  },
-  "LOADING": {
-    "message": "Loading..."
-  },
-  "DETAILS": {
-    "message": "Details"
-  },
-  "AREYOUSURE": {
-    "message": "Are you sure?"
-  },
-  "DELITEMS": {
-    "message": "Remove these rules?"
-  },
-  "ALLRULES": {
-    "message": "All rules"
-  },
-  "EMPTY": {
-    "message": "Empty..."
-  },
-  "NOMATCH": {
-    "message": "No match..."
-  },
-  "SEARCH": {
-    "message": "search..."
-  },
-  "SEARCH_TIP": {
-    "message": "Regular expressions can be used.\nEnd with one space to search also in notes.\nEnd with two spaces to search in all fields.\nEnter a number to match rule by index.\nStart with <b>!</b> to invert the search."
-  },
-  "INVALIDFORMAT": {
-    "message": "Invalid format!"
-  },
-  "BUTTON_RESET": {
-    "message": "Reset all"
-  },
-  "BUTTON_SAVE": {
-    "message": "Save"
-  },
-  "HZ_ENABLED": {
-    "message": "Enabled"
-  },
-  "HZ_DISABLED": {
-    "message": "Disabled"
-  },
-  "HZ_ENABLED_PAGE_RELOAD": {
-    "message": "Enabled until page reload"
-  },
-  "HZ_ENDIS_WHEN": {
-    "message": "when pressed"
-  },
-  "HZ_ENDIS_NONE": {
-    "message": "nothing"
-  },
-  "HZ_ENDIS_TIP": {
-    "message": "<b>Disabled</b> when pressed <b>nothing</b> - always enabled.\n<b>Disabled</b> when pressed (<b>key/button</b>) - disabled only when selected key/button is held, otherwise enabled.\n<b>Enabled</b> when pressed <b>nothing</b> - always disabled.\n<b>Enabled</b> when pressed (<b>key/button</b>) - enabled only when the modifier key/button is held, otherwise disabled.\n<b>Enabled until page reload</b> - works like \"<b>Enabled</b>\" and switches to \"<b>Disabled</b> when pressed (<b>key/button</b>)\" until the page is reloaded."
-  },
-  "HZ_DELAY": {
-    "message": "Display delay (ms)"
-  },
-  "HZ_ZOOMRESIZED": {
-    "message": "Minimum size-difference to zoom"
-  },
-  "HZ_ZOOMRESIZED_TIP": {
-    "message": "This option tells that by how many percent should the original image be larger than its thumbnail version in order to show the pop-up."
-  },
-  "HZ_HIRES": {
-    "message": "Prefer images with higher resolution"
-  },
-  "HZ_HIRES_TIP": {
-    "message": "Many hosts provide different sizes for the same image. The filters are able to create URLs for these images, and mark them as high (usually the original image) and low (mid-sized images, around 800-1024px) resolution.\nIf this option is un-checked, then by default the low resolution will be shown, but switching between resolutions is possible at any time with the Tab key (or only in full-zoom by clicking on the dimensions in the caption).\nIf showing image dimensions on caption is enabled, then the color of the dimensions (depending on the style of the caption) will be cyan or red for low resolution, indicating that (maybe) there is a larger image."
-  },
-  "HZ_HIRESONFZ": {
-    "message": "Load higher resolution when entering full-zoom"
-  },
-  "HZ_HIRESONFZ_TIP": {
-    "message": "Tries to load the higher resolution of the image when entering full-zoom, if the ratio of the image dimensions (always the longer side divided by the shorter) is greater than or equal to the specified value."
-  },
-  "HZ_PLACEMENT": {
-    "message": "Pop-up placement"
-  },
-  "HZ_FULLSPACE": {
-    "message": "Use all available space"
-  },
-  "HZ_SCALEUP_TIP": {
-    "message": "Can also be toggled with a hotkey."
-  },
-  "HZ_SCALEUP": {
-    "message": "Scale up small images to fit window"
-  },
-  "HZ_PLACEMENT_CURCOR": {
-    "message": "cursor at pop-up corner"
-  },
-  "HZ_PLACEMENT_CURSIDE": {
-    "message": "cursor at pop-up side"
-  },
-  "HZ_PLACEMENT_CENTER": {
-    "message": "center"
-  },
-  "HZ_PRELOAD": {
-    "message": "Preload images"
-  },
-  "HZ_PRELOAD_NO": {
-    "message": "no preload"
-  },
-  "HZ_PRELOAD_MOUSEOVER": {
-    "message": "on mouse over"
-  },
-  "HZ_PRELOAD_PAGELOAD": {
-    "message": "on page-load"
-  },
-  "HZ_FULLZOOM": {
-    "message": "Full-zoom"
-  },
-  "HZ_MARKONHOVER": {
-    "message": "Mark zoom-able elements"
-  },
-  "HZ_MARKONHOVER_O_SOLID": {
-    "message": "solid outline"
-  },
-  "HZ_MARKONHOVER_O_DASHED": {
-    "message": "dashed outline"
-  },
-  "HZ_MARKONHOVER_O_DOTTED": {
-    "message": "dotted outline"
-  },
-  "HZ_HOVER_CSS": {
-    "message": "Style of zoom-able elements (CSS)"
-  },
-  "HZ_THUMBASBG": {
-    "message": "Use the thumbnail as the background of the pop-up"
-  },
-  "HZ_THUMBASBGMASK": {
-    "message": "Mask color and opacity"
-  },
-  "HZ_MEDIA": {
-    "message": "Media"
-  },
-  "HZ_CAPTION": {
-    "message": "Caption"
-  },
-  "HZ_CAP_POS": {
-    "message": "Caption placement"
-  },
-  "HZ_CAP_TOP": {
-    "message": "top"
-  },
-  "HZ_CAP_BOTTOM": {
-    "message": "bottom"
-  },
-  "HZ_CAP_WRAP": {
-    "message": "Wrap caption by default"
-  },
-  "HZ_CAP_OVER": {
-    "message": "Display caption over the image"
-  },
-  "HZ_CAP_NOSBAR": {
-    "message": "Prevent tooltips (useful with hidden statusbar)"
-  },
-  "HZ_CAP_WH": {
-    "message": "Show image/video dimensions"
-  },
-  "HZ_APPEARANCE": {
-    "message": "Appearance"
-  },
-  "HZ_FOLLOW": {
-    "message": "Follow the cursor while hiding"
-  },
-  "HZ_MOVE": {
-    "message": "Move pop-up with the cursor"
-  },
-  "HZ_WAITHIDE": {
-    "message": "Wait before start another zoom"
-  },
-  "SC_PREFS": {
-    "message": "Preferences"
-  },
-  "SC_MENU": {
-    "message": "Show menu"
-  },
-  "SC_FLIPH": {
-    "message": "Flip horizontal"
-  },
-  "SC_FLIPV": {
-    "message": "Flip vertical"
-  },
-  "SC_ROTL": {
-    "message": "Rotate left"
-  },
-  "SC_ROTR": {
-    "message": "Rotate right"
-  },
-  "SC_MORIG": {
-    "message": "Natural size"
-  },
-  "SC_MFIT": {
-    "message": "Auto fit"
-  },
-  "SC_MFITBOTH": {
-    "message": "Fit both"
-  },
-  "SC_MFITW": {
-    "message": "Fit to width"
-  },
-  "SC_MFITH": {
-    "message": "Fit to height"
-  },
-  "SC_MZOOMLOCK": {
-    "message": "Zoom lock"
-  },
-  "SC_SCRLVIDWITHKEY": {
-    "message": "Ctrl must be held to scroll video"
-  },
-  "OP_ZOOM": {
-    "message": "Ctrl + Right click on an image puts it into a pop-up"
-  },
-  "TLS_SENDIMGTO": {
-    "message": "Send image to..."
-  },
-  "SIV_BUTT_NEW": {
-    "message": "New rule"
-  },
-  "SIV_BUTT_DEL": {
-    "message": "Remove all or selected"
-  },
-  "SIV_BUTT_TOGGLE": {
-    "message": "Disable/enable all or selected"
-  },
-  "SIV_BUTT_IMP": {
-    "message": "Import"
-  },
-  "SIV_BUTT_EXP": {
-    "message": "Export all or selected.\nCtrl: Export to new tab."
-  },
-  "SIV_BUTT_COPY": {
-    "message": "Copy all or selected rules to clipboard."
-  },
-  "SIV_BUTT_UPD": {
-    "message": "Update Sieve"
-  },
-  "SIV_REN_RULE": {
-    "message": "Rename rule"
-  },
-  "SIV_TOG_RULE": {
-    "message": "Disable/enable rule"
-  },
-  "SIV_DEL_RULE": {
-    "message": "Remove rule"
-  },
-  "SIV_EXP_RULE": {
-    "message": "Export rule.\nCtrl: Export to new tab."
-  },
-  "SIV_COPY_RULE": {
-    "message": "Copy rule to clipboard."
-  },
-  "SIV_FORMAT_JS": {
-    "message": "Format JavaScript code"
-  },
-  "SIV_FULL_RULE": {
-    "message": "Expand/collapse rule to full viewport"
-  },
-  "SIV_TEST_REGEX": {
-    "message": "Test regular expression"
-  },
-  "SIV_REGEX": {
-    "message": "Regular expression"
-  },
-  "SIV_TEST_STRING": {
-    "message": "Test strings (one per line)"
-  },
-  "SIV_TEST": {
-    "message": "Test"
-  },
-  "SIV_CLOSE": {
-    "message": "Close"
-  },
-  "SIV_APPLY": {
-    "message": "Apply"
-  },
-  "SIV_CANCEL": {
-    "message": "Cancel"
-  },
-  "SIV_INVALID_REGEX": {
-    "message": "Invalid regular expression"
-  },
-  "SIV_MATCH": {
-    "message": "Match"
-  },
-  "SIV_NO_MATCH": {
-    "message": "No match"
-  },
-  "SIV_MATCHED_TEXT": {
-    "message": "Matched text"
-  },
-  "SIV_MATCHED_EMPTY": {
-    "message": "Matched empty string"
-  },
-  "SIV_GROUP": {
-    "message": "Group"
-  },
-  "SIV_UNDEFINED": {
-    "message": "undefined"
-  },
-  "SIV_CI": {
-    "message": "Case-insensitive"
-  },
-  "SIV_DC": {
-    "message": "Decode the result URL matched by this parameter"
-  },
-  "SIV_LOOP": {
-    "message": "Loop again the Sieve with the result URL"
-  },
-  "SIV_USEIMG": {
-    "message": "Prioritize \"img\" over \"link\""
-  },
-  "SAVE_ALERT": {
-    "message": "You have to save changes or refresh the page"
-  },
-  "SIV_UPDALERT": {
-    "message": "• Actual rules will be added and updated.\n• Rules started with \"_\" will be preserved as is.\n• Other rules will be removed.\n\nContinue?"
-  },
-  "SIV_LOCALALERT": {
-    "message": "Load the default Sieve?"
-  },
-  "SIV_ERR_EMPTYRULE": {
-    "message": "Save failed — rule is missing: Name, Link or Img."
-  },
-  "SIV_ERR_MISSINGFIELDS": {
-    "message": "Save failed — rule is missing: Link or Img."
-  },
-  "SIV_ERR_EMPTYNAME": {
-    "message": "Rule name cannot be empty!"
-  },
-  "SIV_ERR_DUPENAME": {
-    "message": "Every rule must have a unique name!"
-  },
-  "SIV_DETAILS": {
-    "message": "Drag with <b>Mouse Left</b> button to reorder<br><b>Ctrl + Mouse Left</b>: select (multiple select with <b>Shift</b>)<br><b>Esc</b>: cancel selection<br><b>Mouse Right</b>: rename (<b>Esc</b>/<b>Enter</b> quits)<br><b>Del</b>, <b>Ctrl + Mouse Right</b>: delete<br><b>Ctrl + Space</b>, <b>Shift + Mouse Right</b>: disable/enable<br><b>Ctrl + I</b>, <b>Ins</b>: import<br><b>Ctrl + E</b>, <b>Alt + Mouse Right</b>: export<br><b>Ctrl + S</b>: save"
-  },
-  "GRNT_RULEPERLINE": {
-    "message": "Rule per line. For more information click the Details button above."
-  },
-  "PREF_IMPORT": {
-    "message": "Import settings"
-  },
-  "PREF_EXPORT": {
-    "message": "Export settings"
-  },
-  "HZ_PRELOAD_MINIMAL": {
-    "message": "minimal"
-  },
-  "HZ_PRELOAD_TIP": {
-    "message": "<b>no preload</b> - only one image can load at a time\n<b>minimal</b> - multiple images can load at once, if an image started its loading, it will finish that, even if the mouse cursor leaves the target\n<b>on mouse over</b> - the image starts to load on mouse over immediately\n<b>on page-load</b> - all images start to load after the page opened"
-  },
-  "HZ_CAP_TEXT": {
-    "message": "Show caption text"
-  },
-  "HZ_FZTOOLBAR": {
-    "message": "Show toolbar"
-  },
-  "HZ_TOOLBAR_BTNS_TIP": {
-    "message": "Possible buttons:\n<b>X</b> - hide toolbar\n<b>S</b> - save(download)\n<b>O</b> - open in new tab/window\n<b>C</b> - copy URL (or album)\n<b>T</b> - copy caption text\n<b>I</b> - copy image or video frame\n<b>G</b> - gallery mode\n<b>#</b> - goto/search\n<b>R</b> - rotate\n<b>F</b> - toggle fullscreen\n<b>P</b> - open preferences\n\nDefault: XSOCTIG#RFP"
-  },
-  "HZ_FZTOOLBAR_BTNS": {
-    "message": "Toolbar buttons"
-  },
-  "TOOLBAR_IMG": {
-    "message": "when hovering the image"
-  },
-  "TOOLBAR_CORNER": {
-    "message": "when hovering the top right corner"
-  },
-  "TOOLBAR_ALWAYS": {
-    "message": "always"
-  },
-  "TOOLBAR_EXPANDED": {
-    "message": "always expanded"
-  },
-  "TOOLBAR_NEVER": {
-    "message": "never"
-  },
-  "HIDE_TOOLBAR": {
-    "message": "Hide toolbar"
-  },
-  "SAVE": {
-    "message": "Save"
-  },
-  "OPEN_IN_NEW_TAB": {
-    "message": "Open in new tab\n+Ctrl/Middle mouse click: background\n+Shift: popup window"
-  },
-  "COPY_URL": {
-    "message": "Copy URL\nDouble click: copy whole album"
-  },
-  "COPY_URL_DONE": {
-    "message": "URL copied"
-  },
-  "COPY_URLS_DONE": {
-    "message": "All URLs copied"
-  },
-  "COPY_IMG": {
-    "message": "Copy image"
-  },
-  "COPY_IMG_START": {
-    "message": "Image copying..."
-  },
-  "COPY_IMG_DONE": {
-    "message": "Image copied"
-  },
-  "COPY_IMG_FAIL": {
-    "message": "Image copy failed"
-  },
-  "COPY_CAPTION": {
-    "message": "Copy caption text"
-  },
-  "COPY_CAPTION_DONE": {
-    "message": "Caption text copied"
-  },
-  "GALLERY": {
-    "message": "Gallery"
-  },
-  "FULLSCREEN": {
-    "message": "Fullscreen"
-  },
-  "SC_FULLSCREEN": {
-    "message": "Toggle fullscreen"
-  },
-  "GOTO_SEARCH": {
-    "message": "Goto / Search"
-  },
-  "ROTATE_RIGHT": {
-    "message": "Rotate clockwise"
-  },
-  "PREFERENCES": {
-    "message": "Preferences"
-  },
-  "HZ_FZDEFAULT": {
-    "message": "Always view in Full-zoom mode"
-  },
-  "HZ_FZMODE": {
-    "message": "Move mode"
-  },
-  "HZ_FZMODE_FOLLOW": {
-    "message": "move by the mouse cursor"
-  },
-  "HZ_FZMODE_DRAG": {
-    "message": "move by dragging"
-  },
-  "HZ_FZMODE_TIP": {
-    "message": "The first mode will always center the image if it's smaller than the screen, otherwise it will proportionally zoom to the part of the image where the cursor is on the screen. Also its position will change as the mouse cursor moves.\nIn the second mode the position of the image is static, but it can be changed by dragging."
-  },
-  "HZ_RESIZEMODE": {
-    "message": "Resize mode"
-  },
-  "HZ_RESIZEMODE_MEMORY": {
-    "message": "Remember last used"
-  },
-  "HZ_CAP_STYLE": {
-    "message": "Caption style"
-  },
-  "HZ_CAP_STYLE_DARK": {
-    "message": "dark"
-  },
-  "HZ_CAP_STYLE_LIGHT": {
-    "message": "light"
-  },
-  "HZ_MARKONHOVER_TIP": {
-    "message": "When the mouse cursor is moved over a link or thumbnail and there is something to zoom:\n• the outline of <span style=\"padding: 1px; translate: -1px -1px; outline: rgb(255, 120, 120) dashed 2px; box-shadow: white 0px 0px 0px 2px; border-radius: 2px;\">the target</span> can be changed (can be customized in advanced mode)\n• or/and <b class=\"cur_zmin\">the cursor can be changed</b>"
-  },
-  "HZ_FULLSPACE_TIP": {
-    "message": "This option allows the pop-up to be expanded under the mouse cursor, if it doesn't have enough space between the cursor and the side of the page.\nIf the placement is set to center (previous option), then enabling this has no effect, because in that case the pop-up will always use all the available space."
-  },
-  "HZ_PILEWHEEL": {
-    "message": "Scroll through an album with mouse wheel"
-  },
-  "HZ_PILEWHEEL_TIP": {
-    "message": "Mouse wheel can be used to step between entries of an album, in addition to shortcuts.\nIf it's enabled, then it will prevent the page from scrolling while the pop-up is visible.\nIn full-zoom it works in two modes:\n• Zooming while over the image\n• Image switching while scrolling outside of the image or near the window borders (100px)."
-  },
-  "HZ_FZONPRESS": {
-    "message": "Activation with right mouse button"
-  },
-  "HZ_HISTORY": {
-    "message": "Add hovered links to the browser history"
-  },
-  "HZ_HISTORY_TIP": {
-    "message": "Automatically marks the hovered link as visited when the pop-up becomes visible.\nIn case of albums, at least the first two items must be viewed.\nIt's possible to mark links manually by using the shortcut (see below). If the link is already in the history, then it will be removed.\n<b>Shift + shortcut key</b> will enable/disable this option on demand."
-  },
-  "IMPR_CLEAR_DATA": {
-    "message": "Clear data before importing"
-  },
-  "IMPR_FROM_FILE": {
-    "message": "From file"
-  },
-  "IMPR_FROM_TEXT": {
-    "message": "From text"
-  },
-  "IMPR_IMPORT": {
-    "message": "Import"
-  },
-  "IMPR_OVERWRITE": {
-    "message": "Replace existing data"
-  },
-  "IMPR_HINT": {
-    "message": "Esc: close | Ctrl + Enter: import from text | Alt + R: replace data | Alt + C: clear data"
-  },
-  "LANGUAGE": {
-    "message": "Language"
-  },
-  "TRANSLATIONS": {
-    "message": "Translations"
-  },
-  "TRANSLATIONS_TIP": {
-    "message": "If you want to become a translator, then send an e-mail to <a data-mail>this address</a> mentioning your spoken languages."
-  },
-  "TRANSLATORS": {
-    "message": "Translators"
-  },
-  "HZ_ENDIS_RIGHT_BUTTON": {
-    "message": "right button"
-  },
-  "SIV_AUTOUPDATE": {
-    "message": "Automatically update Sieve"
-  },
-  "ADVANCED": {
-    "message": "Advanced"
-  },
-  "HZ_SCOFFININPUT": {
-    "message": "Disable shortcuts while editing text"
-  },
-  "HZ_CSS": {
-    "message": "Custom style (CSS)"
-  },
-  "HZ_CSS_OPTIONS": {
-    "message": "Custom style for options page (CSS)"
-  },
-  "HZ_MARKONHOVER_CR": {
-    "message": "change cursor"
-  },
-  "HZ_MARKONHOVER_STYLED": {
-    "message": "outline (custom style)"
-  },
-  "HZ_MARKONHOVER_BOTH": {
-    "message": "both"
-  },
-  "HZ_HIDEIDLECURSOR": {
-    "message": "Hide idle cursor over the pop-up"
-  },
-  "HZ_PLACEMENT_NOCOVER": {
-    "message": "no cover"
-  },
-  "HZ_MINPOPUPDISTANCE": {
-    "message": "Minimum distance between the pop-up and the cursor"
-  },
-  "HZ_HIDEIDLECURSOR_TIP": {
-    "message": "<b>-1</b> - always visible\n<b>0-49</b> - always hidden\n<b>&gt;=50</b> - hide after the specified time (ms)"
-  },
-  "HZ_FZONPRESS_CLICK": {
-    "message": "click"
-  },
-  "HZ_FZONPRESS_LONG": {
-    "message": "long-press"
-  },
-  "SIV_CACHERES": {
-    "message": "Cache resolved content"
-  },
-  "HZ_PLACEMENT_CURCENTER": {
-    "message": "cursor at pop-up center"
-  },
-  "HZ_PILECYCLE": {
-    "message": "Cyclical scrolling in albums"
-  },
-  "APP_INSTALLED": {
-    "message": "The extension has been installed!"
-  },
-  "APP_UPDATED": {
-    "message": "The extension just got updated to a new version!"
-  },
-  "GRNT_HELP": {
-    "message": "Basic syntax: <b>operator:URL</b>\nOperators: <b>!</b> (block), <b>~</b> (allow).\nStart a line with a <b>;</b> (semicolon) to make it inactive.\nUse regular expression in URL by duplicating the operator.\n* (asterisk) any URL.\n\nAllow only on imgur\n<code>!:*\n~:https://imgur.com/</code>\n<br>\nBlock a few sites\n<code>!:flickr.com/\n!:youtube.com/\n!!:^https?://www\\.ebay\\.\n!!:^ftp://</code>\n\nOn reddit, allow only /r/pics and /r/funny\n<code>!:https://www.reddit.com/\n~~:^https://www\\.reddit\\.com/r/(?:pics|funny)/</code>"
-  },
-  "GRNT_WEBSITE": {
-    "message": "Website rules:"
-  },
-  "GRNT_ELEMENT": {
-    "message": "Image/Link (ignore element) rules:"
-  },
-  "IGNORE_ELEMENT": {
-    "message": "Ignore element..."
-  },
-  "CANNOT_FIND_URL": {
-    "message": "Cannot find URL for this element"
-  },
-  "ADD_TO_IGNORE_LIST": {
-    "message": "Add this item to the elements ignore list?"
-  },
-  "DOWNLOAD_FAILED": {
-    "message": "Download failed"
-  },
-  "DOWNLOAD_START": {
-    "message": "Downloading..."
-  },
-  "DOWNLOAD_DONE": {
-    "message": "Download complete"
-  },
-  "INVALID_URL": {
-    "message": "Invalid URL"
-  },
-  "APP_VERSIONINFO": {
-    "message": "Check out the <a data-hl>highlights</a> of this release, and/or see the full <a data-cl>changelog</a>!"
-  },
-  "HZ_DELAYONIDLE": {
-    "message": "Reset delay on mouse-move"
-  },
-  "HZ_PILEWHEEL_ON": {
-    "message": "enabled"
-  },
-  "HZ_PILEWHEEL_HORIZ_ONLY": {
-    "message": "on horizontal scroll only"
-  },
-  "HZ_CAP_LINKTEXT": {
-    "message": "Consider link-text as caption"
-  },
-  "HZ_AUTOPLAY": {
-    "message": "Autoplay"
-  },
-  "HZ_MEDIAVOLUME": {
-    "message": "Default media volume (%)"
-  },
-  "HZ_MEDIAVOLORIENT": {
-    "message": "Volume control orientation"
-  },
-  "HZ_MEDIAVOLORIENT_VERTICAL": {
-    "message": "Vertical"
-  },
-  "HZ_MEDIAVOLORIENT_HORIZONTAL": {
-    "message": "Horizontal"
-  },
-  "HZ_HIDECONTROLSDELAY": {
-    "message": "Controls hide after"
-  },
-  "HZ_HIDECONTROLS_TIP": {
-    "message": "<b>-1</b> - always hidden\n<b>0</b> - always visible\n<b>&gt;0</b> - hide after the specified time (ms)\n\nAlso visible on pause and when Space is held. Can be toggled with Shift+Space."
-  },
-  "HZ_MEDIALOOP": {
-    "message": "Media looping behavior"
-  },
-  "HZ_MEDIALOOP_DEFAULT": {
-    "message": "Default (short media only)"
-  },
-  "HZ_MEDIALOOP_ALWAYS": {
-    "message": "Always loop"
-  },
-  "HZ_MEDIALOOP_NEVER": {
-    "message": "Never loop"
-  },
-  "HZ_INVERTWHEEL": {
-    "message": "Invert mouse wheel direction (volume and timeline)"
-  },
-  "HZ_SMOOTHSCROLL": {
-    "message": "Smooth scroll support (trackpad / smooth-scroll mouse)"
-  },
-  "HZ_SCROLLDELAY": {
-    "message": "Scroll delay (ms)"
-  },
-  "ALLOW_USER_SCRIPTS": {
-    "message": "To continue you have to allow User Scripts in <a href=\"#\">the extension details</a>. Then get back here."
-  },
-  "ALLOW_DEV_MODE": {
-    "message": "To continue you have to enable Developer Mode on <a href=\"#\">Extensions page</a>. Then get back here."
-  },
-  "APP_READY": {
-    "message": "Great! \"Imagus\" is ready now."
-  },
-  "ALLOW_USER_SCRIPTS_FF": {
-    "message": "To continue you have to <a href=\"#\">allow User Scripts</a>."
-  },
-  "DEBUG_RULES": {
-    "message": "Enable rules debugging"
-  },
-  "OPTIONS": {
-    "message": "Options"
-  },
-  "EDIT_SITE_RULE": {
-    "message": "Edit site rule..."
-  },
-  "HZ_GENERAL": {
-    "message": "General"
-  },
-  "RESET_CONFIRM": {
-    "message": "Reset all settings and sieve to default?"
-  },
-  "HZ_ACTIVATION": {
-    "message": "Activation"
-  },
-  "HZ_ACTIONS": {
-    "message": "Actions"
-  },
-  "GET_HELP": {
-    "message": "Get help"
-  },
-  "SIV_RULES_CNT": {
-    "message": "Total rules count (count of active)"
-  },
-  "HZ_SAVEDIR": {
-    "message": "Folder in Downloads to save to"
-  },
-  "HZ_SAVEDIR_TIP": {
-    "message": "Subfolder inside the browser's Downloads folder. Leave empty to save directly to Downloads.\nYou can use these placeholders:\n• <b>{page_domain}</b> - the domain of the page you are saving from\n• <b>{link_domain}</b> - the domain of URL you are hovering\n• <b>{file_domain}</b> - the domain of URL you are downloading\n• <b>{y}</b> - the current year\n• <b>{m}</b> - the current month (01-12)\n• <b>{d}</b> - the current day (01-31)\n• <b>.</b> or <b>/</b> - save directly to Downloads, but still try to override other extensions\n\nExample: <b>Imagus/{page_domain}/{y}_{m}_{d}</b>"
-  },
-  "CLEAR": {
-    "message": "Clear"
-  },
-  "ASYNC_RULES": {
-    "message": "Force asynchronous requests"
-  },
-  "HZ_DISPLAYMESSAGES": {
-    "message": "Display info messages"
-  },
-  "HZ_USEANIMATIONS": {
-    "message": "Use smooth transitions"
-  },
-  "HZ_CURSORHINTS": {
-    "message": "Show wheel action icons near the cursor"
-  },
-  "HZ_CURSORHINTSONHOVERED": {
-    "message": "Show cursor hints instead of changing the cursor"
-  },
-  "SC_ACTION_POPUP_CANCEL": {
-    "message": "Cancel a pop-up that hasn't appeared yet"
-  },
-  "SC_ACTION_MEDIA_PLAY_PAUSE": {
-    "message": "Play or pause (hold for double speed)"
-  },
-  "SC_ACTION_GENERAL_PRELOAD": {
-    "message": "Preload this page's images"
-  },
-  "SC_ACTION_GENERAL_TOGGLE_SITE": {
-    "message": "Turn Imagus on or off for this site"
-  },
-  "SC_ACTION_EDIT_SITE_RULE": {
-    "message": "Edit current website rule"
-  },
-  "SC_ACTION_SAVE_SAVE": {
-    "message": "Save"
-  },
-  "SC_ACTION_SAVE_COPY_IMAGE": {
-    "message": "Copy the image or video frame"
-  },
-  "SC_ACTION_SAVE_COPY_URL": {
-    "message": "Copy the URL (press twice for the caption)"
-  },
-  "SC_ACTION_VIEW_ZOOM_IN": {
-    "message": "Zoom in"
-  },
-  "SC_ACTION_VIEW_ZOOM_OUT": {
-    "message": "Zoom out"
-  },
-  "SC_ACTION_ALBUM_GRID": {
-    "message": "Show or hide the album grid"
-  },
-  "SC_ACTION_VIEW_HI_RES": {
-    "message": "Switch between high and low resolution"
-  },
-  "SC_ACTION_VIEW_HI_RES_DEFAULT": {
-    "message": "Switch resolution, and flip the default until the page reloads"
-  },
-  "SC_ACTION_POPUP_HIDE": {
-    "message": "Hide the pop-up and stop loading"
-  },
-  "SC_ACTION_VIEW_FULL_ZOOM": {
-    "message": "Enter or leave full-zoom"
-  },
-  "SC_ACTION_VIEW_FULL_ZOOM_OTHER_MODE": {
-    "message": "Enter full-zoom in the other move mode, or switch modes"
-  },
-  "SC_ACTION_MEDIA_CONTROLS": {
-    "message": "Show or hide the player controls"
-  },
-  "SC_ACTION_MEDIA_FORWARD": {
-    "message": "Forward 5 seconds"
-  },
-  "SC_ACTION_MEDIA_BACK": {
-    "message": "Back 5 seconds"
-  },
-  "SC_ACTION_MEDIA_FORWARD_LONG": {
-    "message": "Forward 15 seconds"
-  },
-  "SC_ACTION_MEDIA_BACK_LONG": {
-    "message": "Back 15 seconds"
-  },
-  "SC_ACTION_MEDIA_VOLUME_UP": {
-    "message": "Volume up"
-  },
-  "SC_ACTION_MEDIA_VOLUME_DOWN": {
-    "message": "Volume down"
-  },
-  "SC_ACTION_MEDIA_FASTER": {
-    "message": "Faster"
-  },
-  "SC_ACTION_MEDIA_SLOWER": {
-    "message": "Slower"
-  },
-  "SC_ACTION_ALBUM_NEXT": {
-    "message": "Next item"
-  },
-  "SC_ACTION_ALBUM_PREVIOUS": {
-    "message": "Previous item"
-  },
-  "SC_ACTION_ALBUM_FORWARD5": {
-    "message": "Forward 5 items"
-  },
-  "SC_ACTION_ALBUM_BACK5": {
-    "message": "Back 5 items"
-  },
-  "SC_ACTION_ALBUM_FIRST": {
-    "message": "First item"
-  },
-  "SC_ACTION_ALBUM_LAST": {
-    "message": "Last item"
-  },
-  "SC_ACTION_ALBUM_JUMP": {
-    "message": "Go to an item number, or search the captions"
-  },
-  "SC_ACTION_MEDIA_NEXT_FRAME": {
-    "message": "Next frame (audio: forward 4 seconds)"
-  },
-  "SC_ACTION_MEDIA_PREVIOUS_FRAME": {
-    "message": "Previous frame (audio: back 4 seconds)"
-  },
-  "SC_ACTION_VIEW_SCALE_UP": {
-    "message": "Turn scaling up small images on or off"
-  },
-  "SC_ACTION_VIEW_FULL_SPACE": {
-    "message": "Turn using all available space on or off"
-  },
-  "SC_ACTION_CAPTION_WRAP": {
-    "message": "Wrap or unwrap the caption"
-  },
-  "SC_ACTION_CAPTION_CYCLE": {
-    "message": "Cycle what the caption shows"
-  },
-  "SC_ACTION_GENERAL_HISTORY": {
-    "message": "Add to or remove from history"
-  },
-  "SC_ACTION_GENERAL_AUTO_HISTORY": {
-    "message": "Turn automatic history on or off until the page reloads"
-  },
-  "SC_ACTION_OPEN_SEND_TO": {
-    "message": "Send the image to the marked sites"
-  },
-  "SC_ACTION_OPEN_SEND_TO_BACKGROUND": {
-    "message": "Send the image to the marked sites, in background tabs"
-  },
-  "SC_ACTION_OPEN_TAB": {
-    "message": "Open in a new tab"
-  },
-  "SC_ACTION_OPEN_BACKGROUND_TAB": {
-    "message": "Open in a background tab"
-  },
-  "SC_ACTION_OPEN_WINDOW": {
-    "message": "Open in a popup window"
-  },
-  "SC_ACTION_MEDIA_MUTE": {
-    "message": "Mute or unmute"
-  },
-  "SC_ACTION_MEDIA_JUMP_TO_START": {
-    "message": "Jump to the start"
-  },
-  "SC_ACTION_MEDIA_JUMP_TO_PERCENT": {
-    "message": "Jump to $1%",
-    "description": "$1 is a percentage of the video's length: 10, 20, … 90."
-  },
-  "SC_GROUP_POPUP": {
-    "message": "Pop-up",
-    "description": "A heading for a group of actions in the shortcut editor."
-  },
-  "SC_GROUP_VIEW": {
-    "message": "View and Full-Zoom",
-    "description": "A heading for a group of actions in the shortcut editor."
-  },
-  "SC_GROUP_ALBUM": {
-    "message": "Album",
-    "description": "A heading for a group of actions in the shortcut editor."
-  },
-  "SC_GROUP_MEDIA": {
-    "message": "Video and Audio",
-    "description": "A heading for a group of actions in the shortcut editor."
-  },
-  "SC_GROUP_CAPTION": {
-    "message": "Caption",
-    "description": "A heading for a group of actions in the shortcut editor."
-  },
-  "SC_GROUP_SAVE": {
-    "message": "Save and Copy",
-    "description": "A heading for a group of actions in the shortcut editor."
-  },
-  "SC_GROUP_OPEN": {
-    "message": "Open and Send",
-    "description": "A heading for a group of actions in the shortcut editor."
-  },
-  "SC_GROUP_GENERAL": {
-    "message": "General",
-    "description": "A heading for a group of actions in the shortcut editor."
-  },
-  "SC_NOTE_SEEK_IN_ALBUMS": {
-    "message": "in albums, only when “Use single Right/\u2060Left keys to seek videos in albums” is on",
-    "description": "Explains when Right/Left (and Shift+Right/Left) seek a video in an album; shown as \"Right: …\".  Quotes the option SC_SINGLE_ARROW_SEEK, so keep the two in step.  The invisible word joiner after the slash keeps \"Right/Left\" on one line."
-  },
-  "SC_KEY_MIDDLE_BUTTON": {
-    "message": "Middle click",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_BACK_BUTTON": {
-    "message": "Back button",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_FORWARD_BUTTON": {
-    "message": "Forward button",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_BACKSPACE": {
-    "message": "Backspace",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_TAB": {
-    "message": "Tab",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_ESC": {
-    "message": "Esc",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_SPACE": {
-    "message": "Space",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_ENTER": {
-    "message": "Enter",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_INSERT": {
-    "message": "Insert",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_DELETE": {
-    "message": "Delete",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_HOME": {
-    "message": "Home",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_END": {
-    "message": "End",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_PAGE_UP": {
-    "message": "Page Up",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_PAGE_DOWN": {
-    "message": "Page Down",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_LEFT": {
-    "message": "Left",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_UP": {
-    "message": "Up",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_RIGHT": {
-    "message": "Right",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_DOWN": {
-    "message": "Down",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_CTRL": {
-    "message": "Ctrl",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_SHIFT": {
-    "message": "Shift",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_ALT": {
-    "message": "Alt",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_META": {
-    "message": "Meta",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_OPTION": {
-    "message": "Option",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_COMMAND": {
-    "message": "Cmd",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_TAP": {
-    "message": "$1 (tap)",
-    "description": "A shortcut made by tapping a modifier key by itself.  $1 is the key, such as \"Shift\"."
-  },
-  "SC_CONTEXT_PENDING": {
-    "message": "Pending pop-up",
-    "description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
-  },
-  "SC_CONTEXT_POPUP": {
-    "message": "Pop-up",
-    "description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
-  },
-  "SC_CONTEXT_VISIBLE": {
-    "message": "Shown pop-up",
-    "description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
-  },
-  "SC_CONTEXT_FULL_ZOOM": {
-    "message": "Full-zoom",
-    "description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
-  },
-  "SC_CONTEXT_ALBUM": {
-    "message": "Album",
-    "description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
-  },
-  "SC_CONTEXT_VIDEO": {
-    "message": "Video/audio",
-    "description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
-  },
-  "SC_CONTEXT_IMAGE": {
-    "message": "Image",
-    "description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
-  },
-  "SC_CONTEXT_SINGLE_ARROW_SEEK": {
-    "message": "Single-arrow seeking",
-    "description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
-  },
-  "SC_CONTEXT_NOT": {
-    "message": "not $1",
-    "description": "Negates a context, e.g., \"not Full-zoom\"."
-  },
-  "SC_CONTEXT_OR": {
-    "message": "or",
-    "description": "Joins two contexts, e.g., \"not Album, or Single-arrow seeking\"."
-  },
-  "SC_NOTE_ONLY_WHEN": {
-    "message": "only when: $1",
-    "description": "Explains a shortcut that only works in some contexts; $1 lists them.  Shown as \"Right: only when: …\"."
-  },
-  "SC_EDITOR_STOP_LISTENING": {
-    "message": "Stop listening"
-  },
-  "SC_EDITOR_LISTENING_PROMPT": {
-    "message": "Press a key or mouse button…",
-    "description": "Shown in a field that's waiting for a key or mouse button."
-  },
-  "SC_EDITOR_SEARCH_PLACEHOLDER": {
-    "message": "Search actions or keys"
-  },
-  "SC_EDITOR_CLEAR_SEARCH": {
-    "message": "Clear the search"
-  },
-  "SC_EDITOR_KEY_SEARCH_TITLE": {
-    "message": "Click, then press a key or mouse button to find the actions bound to it"
-  },
-  "SC_EDITOR_ACTION_FILTER_TITLE": {
-    "message": "Show actions by whether their shortcuts are modified"
-  },
-  "SC_EDITOR_STATUS_FILTER_TITLE": {
-    "message": "Show actions by the status of their shortcuts"
-  },
-  "SC_EDITOR_CLEAR_FILTERS": {
-    "message": "Clear Filters"
-  },
-  "SC_EDITOR_CLEAR_FILTERS_TITLE": {
-    "message": "Show every action: reset both menus and clear the search"
-  },
-  "SC_EDITOR_RESET_HEADING": {
-    "message": "Reset Shortcuts"
-  },
-  "SC_EDITOR_RESET_DESCRIPTION": {
-    "message": "Restore every action to its default shortcuts, removing all of your modifications."
-  },
-  "SC_EDITOR_RESET_ALL": {
-    "message": "↺ Reset All Shortcuts…",
-    "description": "A button; the ellipsis means it asks for confirmation."
-  },
-  "SC_EDITOR_RESET_ALL_CONFIRM": {
-    "message": "Are you sure you want to restore all actions to their default shortcuts?"
-  },
-  "SC_EDITOR_FILTER_ALL": {
-    "message": "All",
-    "description": "An option in the menu that filters actions by whether their shortcuts are modified."
-  },
-  "SC_EDITOR_FILTER_MODIFIED": {
-    "message": "Modified",
-    "description": "An option in the menu that filters actions by whether their shortcuts are modified."
-  },
-  "SC_EDITOR_FILTER_DEFAULT": {
-    "message": "Default",
-    "description": "An option in the menu that filters actions by whether their shortcuts are modified."
-  },
-  "SC_EDITOR_FILTER_ANY_STATUS": {
-    "message": "Any Status",
-    "description": "An option in the menu that filters actions by the status of their shortcuts."
-  },
-  "SC_EDITOR_FILTER_NOT_SET": {
-    "message": "Not Set",
-    "description": "An option in the menu that filters actions by the status of their shortcuts."
-  },
-  "SC_EDITOR_FILTER_SET": {
-    "message": "Set",
-    "description": "An option in the menu that filters actions by the status of their shortcuts."
-  },
-  "SC_EDITOR_FILTER_UNIQUE": {
-    "message": "Unique",
-    "description": "An option in the menu that filters actions by the status of their shortcuts."
-  },
-  "SC_EDITOR_FILTER_CONFLICTING": {
-    "message": "Conflicting",
-    "description": "An option in the menu that filters actions by the status of their shortcuts."
-  },
-  "SC_EDITOR_FILTER_SHARED": {
-    "message": "Shared",
-    "description": "An option in the menu that filters actions by the status of their shortcuts."
-  },
-  "SC_EDITOR_FILTER_REUSED": {
-    "message": "Conflicting / Shared",
-    "description": "An option in the menu that filters actions by the status of their shortcuts."
-  },
-  "SC_EDITOR_SHOW_CONFLICTING": {
-    "message": "Show the actions with conflicting shortcuts"
-  },
-  "SC_EDITOR_SHOW_SHARED": {
-    "message": "Show the actions with shared shortcuts"
-  },
-  "SC_EDITOR_CONFLICTING_SHORTCUT": {
-    "message": "⚠ $1 Conflicting Shortcut",
-    "description": "Part of the line counting the shortcuts that never run.  $1 is 1."
-  },
-  "SC_EDITOR_CONFLICTING_SHORTCUTS": {
-    "message": "⚠ $1 Conflicting Shortcuts",
-    "description": "Part of the line counting the shortcuts that never run.  $1 is a number greater than 1."
-  },
-  "SC_EDITOR_SHARED_SHORTCUT": {
-    "message": "$1 Shared Shortcut",
-    "description": "Part of the line counting the shortcuts that run different actions in different contexts.  $1 is 1."
-  },
-  "SC_EDITOR_SHARED_SHORTCUTS": {
-    "message": "$1 Shared Shortcuts",
-    "description": "Part of the line counting the shortcuts that run different actions in different contexts.  $1 is a number greater than 1."
-  },
-  "SC_EDITOR_KEY_SEARCH_LABEL": {
-    "message": "Find the actions bound to a key",
-    "description": "The key-search button's name for screen readers."
-  },
-  "SC_EDITOR_NO_MATCHES": {
-    "message": "No actions match."
-  },
-  "SC_EDITOR_RESET_ACTION": {
-    "message": "Modified: click to restore this action's default shortcuts"
-  },
-  "SC_EDITOR_BINDING_NOTE": {
-    "message": "$1: $2.",
-    "description": "A tooltip on a shortcut chip's note icon.  $1 is a shortcut, such as \"Right\"; $2 explains when it works."
-  },
-  "SC_EDITOR_ADD": {
-    "message": "Add",
-    "description": "A button that records a new shortcut for an action."
-  },
-  "SC_EDITOR_ADD_TITLE": {
-    "message": "Add a shortcut: click, then press it"
-  },
-  "SC_EDITOR_NEW_SHORTCUT_FOR": {
-    "message": "New shortcut for $1: press a key or mouse button",
-    "description": "For screen readers.  $1 is a quoted action name."
-  },
-  "SC_EDITOR_QUOTED": {
-    "message": "“$1”",
-    "description": "Quotes an action name; use your language's quotation marks."
-  },
-  "SC_EDITOR_LIST_AND": {
-    "message": "$1 and $2",
-    "description": "Joins action names, e.g., “Next item” and “Play or pause”."
-  },
-  "SC_EDITOR_ACTIVATION_KEY_CONFLICT": {
-    "message": "$1 never runs this action: holding that key activates pop-ups, so tapping it can't be a shortcut.",
-    "description": "$1 is a modifier tap, such as \"Shift (tap)\"."
-  },
-  "SC_EDITOR_CONFLICT_ONE": {
-    "message": "$1 never runs this action: $2 has priority wherever it applies.",
-    "description": "$1 is a shortcut; $2 is a quoted action name."
-  },
-  "SC_EDITOR_CONFLICT_MANY": {
-    "message": "$1 never runs this action: $2 have priority wherever they apply.",
-    "description": "$1 is a shortcut; $2 is a list of quoted action names."
-  },
-  "SC_EDITOR_SHARED_ONE": {
-    "message": "$1 is shared with $2, which takes priority where it also applies.",
-    "description": "$1 is a shortcut; $2 is a quoted action name."
-  },
-  "SC_EDITOR_SHARED_MANY": {
-    "message": "$1 is shared with $2, which take priority where they also apply.",
-    "description": "$1 is a shortcut; $2 is a list of quoted action names."
-  },
-  "SC_EDITOR_REMOVE_HERE": {
-    "message": "Remove $1 here",
-    "description": "A button.  $1 is a shortcut, such as \"Ctrl+Z\"."
-  },
-  "SC_EDITOR_REMOVE_FROM": {
-    "message": "Remove it from $1",
-    "description": "A button.  $1 is a quoted action name."
-  },
-  "SC_EDITOR_TAKES_PRIORITY": {
-    "message": "Takes priority over $1",
-    "description": "A tooltip on a shortcut.  $1 is one or more quoted action names."
-  },
-  "SC_EDITOR_REMOVE": {
-    "message": "Remove",
-    "description": "The tooltip of the × on a shortcut."
-  },
-  "SC_SINGLE_ARROW_SEEK": {
-    "message": "Use single <b>Right/Left</b> keys to seek videos in albums",
-    "description": "An option.  SC_NOTE_SEEK_IN_ALBUMS quotes it, so keep the two in step."
-  },
-  "SC_EDITOR_HEADING": {
-    "message": "Keyboard and Mouse Shortcuts"
-  },
-  "SC_EDITOR_ISSUES": {
-    "message": "Issues: $1",
-    "description": "The heading of an action's collapsible list of conflicting and shared shortcuts.  $1 is the counts, e.g., \"⚠ Conflicts (2) ⋅ Shared (1)\"."
-  },
-  "SC_EDITOR_ISSUES_CONFLICTS": {
-    "message": "⚠ Conflicts ($1)",
-    "description": "Part of the Issues heading.  $1 is how many of the action's shortcuts conflict."
-  },
-  "SC_EDITOR_ISSUES_SHARED": {
-    "message": "Shared ($1)",
-    "description": "Part of the Issues heading.  $1 is how many of the action's shortcuts are shared with other actions."
-  }
+	"APP_DESCRIPTION": {
+		"message": "Enlarge thumbnails, and show images/videos from links with a mouse hover."
+	},
+	"NAV_SIEVE": {
+		"message": "Sieve"
+	},
+	"NAV_GRANTS": {
+		"message": "Grants"
+	},
+	"NAV_INFO": {
+		"message": "Info"
+	},
+	"SHORTCUTS": {
+		"message": "Shortcuts"
+	},
+	"PH_CLICKFORSAMPLE": {
+		"message": "click for examples..."
+	},
+	"DISABLED": {
+		"message": "disabled"
+	},
+	"LOADING": {
+		"message": "Loading..."
+	},
+	"DETAILS": {
+		"message": "Details"
+	},
+	"AREYOUSURE": {
+		"message": "Are you sure?"
+	},
+	"DELITEMS": {
+		"message": "Remove these rules?"
+	},
+	"ALLRULES": {
+		"message": "All rules"
+	},
+	"EMPTY": {
+		"message": "Empty..."
+	},
+	"NOMATCH": {
+		"message": "No match..."
+	},
+	"SEARCH": {
+		"message": "search..."
+	},
+	"SEARCH_TIP": {
+		"message": "Regular expressions can be used.\nEnd with one space to search also in notes.\nEnd with two spaces to search in all fields.\nEnter a number to match rule by index.\nStart with <b>!</b> to invert the search."
+	},
+	"INVALIDFORMAT": {
+		"message": "Invalid format!"
+	},
+	"BUTTON_RESET": {
+		"message": "Reset all"
+	},
+	"BUTTON_SAVE": {
+		"message": "Save"
+	},
+	"HZ_ENABLED": {
+		"message": "Enabled"
+	},
+	"HZ_DISABLED": {
+		"message": "Disabled"
+	},
+	"HZ_ENABLED_PAGE_RELOAD": {
+		"message": "Enabled until page reload"
+	},
+	"HZ_ENDIS_WHEN": {
+		"message": "when pressed"
+	},
+	"HZ_ENDIS_NONE": {
+		"message": "nothing"
+	},
+	"HZ_ENDIS_TIP": {
+		"message": "<b>Disabled</b> when pressed <b>nothing</b> - always enabled.\n<b>Disabled</b> when pressed (<b>key/button</b>) - disabled only when selected key/button is held, otherwise enabled.\n<b>Enabled</b> when pressed <b>nothing</b> - always disabled.\n<b>Enabled</b> when pressed (<b>key/button</b>) - enabled only when the modifier key/button is held, otherwise disabled.\n<b>Enabled until page reload</b> - works like \"<b>Enabled</b>\" and switches to \"<b>Disabled</b> when pressed (<b>key/button</b>)\" until the page is reloaded."
+	},
+	"HZ_DELAY": {
+		"message": "Display delay (ms)"
+	},
+	"HZ_ZOOMRESIZED": {
+		"message": "Minimum size-difference to zoom"
+	},
+	"HZ_ZOOMRESIZED_TIP": {
+		"message": "This option tells that by how many percent should the original image be larger than its thumbnail version in order to show the pop-up."
+	},
+	"HZ_HIRES": {
+		"message": "Prefer images with higher resolution"
+	},
+	"HZ_HIRES_TIP": {
+		"message": "Many hosts provide different sizes for the same image. The filters are able to create URLs for these images, and mark them as high (usually the original image) and low (mid-sized images, around 800-1024px) resolution.\nIf this option is un-checked, then by default the low resolution will be shown, but switching between resolutions is possible at any time with the Tab key (or only in full-zoom by clicking on the dimensions in the caption).\nIf showing image dimensions on caption is enabled, then the color of the dimensions (depending on the style of the caption) will be cyan or red for low resolution, indicating that (maybe) there is a larger image."
+	},
+	"HZ_HIRESONFZ": {
+		"message": "Load higher resolution when entering full-zoom"
+	},
+	"HZ_HIRESONFZ_TIP": {
+		"message": "Tries to load the higher resolution of the image when entering full-zoom, if the ratio of the image dimensions (always the longer side divided by the shorter) is greater than or equal to the specified value."
+	},
+	"HZ_PLACEMENT": {
+		"message": "Pop-up placement"
+	},
+	"HZ_FULLSPACE": {
+		"message": "Use all available space"
+	},
+	"HZ_SCALEUP_TIP": {
+		"message": "Can also be toggled with a hotkey."
+	},
+	"HZ_SCALEUP": {
+		"message": "Scale up small images to fit window"
+	},
+	"HZ_PLACEMENT_CURCOR": {
+		"message": "cursor at pop-up corner"
+	},
+	"HZ_PLACEMENT_CURSIDE": {
+		"message": "cursor at pop-up side"
+	},
+	"HZ_PLACEMENT_CENTER": {
+		"message": "center"
+	},
+	"HZ_PRELOAD": {
+		"message": "Preload images"
+	},
+	"HZ_PRELOAD_NO": {
+		"message": "no preload"
+	},
+	"HZ_PRELOAD_MOUSEOVER": {
+		"message": "on mouse over"
+	},
+	"HZ_PRELOAD_PAGELOAD": {
+		"message": "on page-load"
+	},
+	"HZ_FULLZOOM": {
+		"message": "Full-zoom"
+	},
+	"HZ_MARKONHOVER": {
+		"message": "Mark zoom-able elements"
+	},
+	"HZ_MARKONHOVER_O_SOLID": {
+		"message": "solid outline"
+	},
+	"HZ_MARKONHOVER_O_DASHED": {
+		"message": "dashed outline"
+	},
+	"HZ_MARKONHOVER_O_DOTTED": {
+		"message": "dotted outline"
+	},
+	"HZ_HOVER_CSS": {
+		"message": "Style of zoom-able elements (CSS)"
+	},
+	"HZ_THUMBASBG": {
+		"message": "Use the thumbnail as the background of the pop-up"
+	},
+	"HZ_THUMBASBGMASK": {
+		"message": "Mask color and opacity"
+	},
+	"HZ_MEDIA": {
+		"message": "Media"
+	},
+	"HZ_CAPTION": {
+		"message": "Caption"
+	},
+	"HZ_CAP_POS": {
+		"message": "Caption placement"
+	},
+	"HZ_CAP_TOP": {
+		"message": "top"
+	},
+	"HZ_CAP_BOTTOM": {
+		"message": "bottom"
+	},
+	"HZ_CAP_WRAP": {
+		"message": "Wrap caption by default"
+	},
+	"HZ_CAP_OVER": {
+		"message": "Display caption over the image"
+	},
+	"HZ_CAP_NOSBAR": {
+		"message": "Prevent tooltips (useful with hidden statusbar)"
+	},
+	"HZ_CAP_WH": {
+		"message": "Show image/video dimensions"
+	},
+	"HZ_APPEARANCE": {
+		"message": "Appearance"
+	},
+	"HZ_FOLLOW": {
+		"message": "Follow the cursor while hiding"
+	},
+	"HZ_MOVE": {
+		"message": "Move pop-up with the cursor"
+	},
+	"HZ_WAITHIDE": {
+		"message": "Wait before start another zoom"
+	},
+	"SC_PREFS": {
+		"message": "Preferences"
+	},
+	"SC_MENU": {
+		"message": "Show menu"
+	},
+	"SC_FLIPH": {
+		"message": "Flip horizontal"
+	},
+	"SC_FLIPV": {
+		"message": "Flip vertical"
+	},
+	"SC_ROTL": {
+		"message": "Rotate left"
+	},
+	"SC_ROTR": {
+		"message": "Rotate right"
+	},
+	"SC_MORIG": {
+		"message": "Natural size"
+	},
+	"SC_MFIT": {
+		"message": "Auto fit"
+	},
+	"SC_MFITBOTH": {
+		"message": "Fit both"
+	},
+	"SC_MFITW": {
+		"message": "Fit to width"
+	},
+	"SC_MFITH": {
+		"message": "Fit to height"
+	},
+	"SC_MZOOMLOCK": {
+		"message": "Zoom lock"
+	},
+	"SC_SCRLVIDWITHKEY": {
+		"message": "Ctrl must be held to scroll video"
+	},
+	"OP_ZOOM": {
+		"message": "Ctrl + Right click on an image puts it into a pop-up"
+	},
+	"TLS_SENDIMGTO": {
+		"message": "Send image to..."
+	},
+	"SIV_BUTT_NEW": {
+		"message": "New rule"
+	},
+	"SIV_BUTT_DEL": {
+		"message": "Remove all or selected"
+	},
+	"SIV_BUTT_TOGGLE": {
+		"message": "Disable/enable all or selected"
+	},
+	"SIV_BUTT_IMP": {
+		"message": "Import"
+	},
+	"SIV_BUTT_EXP": {
+		"message": "Export all or selected.\nCtrl: Export to new tab."
+	},
+	"SIV_BUTT_COPY": {
+		"message": "Copy all or selected rules to clipboard."
+	},
+	"SIV_BUTT_UPD": {
+		"message": "Update Sieve"
+	},
+	"SIV_REN_RULE": {
+		"message": "Rename rule"
+	},
+	"SIV_TOG_RULE": {
+		"message": "Disable/enable rule"
+	},
+	"SIV_DEL_RULE": {
+		"message": "Remove rule"
+	},
+	"SIV_EXP_RULE": {
+		"message": "Export rule.\nCtrl: Export to new tab."
+	},
+	"SIV_COPY_RULE": {
+		"message": "Copy rule to clipboard."
+	},
+	"SIV_FORMAT_JS": {
+		"message": "Format JavaScript code"
+	},
+	"SIV_FULL_RULE": {
+		"message": "Expand/collapse rule to full viewport"
+	},
+	"SIV_TEST_REGEX": {
+		"message": "Test regular expression"
+	},
+	"SIV_REGEX": {
+		"message": "Regular expression"
+	},
+	"SIV_TEST_STRING": {
+		"message": "Test strings (one per line)"
+	},
+	"SIV_TEST": {
+		"message": "Test"
+	},
+	"SIV_CLOSE": {
+		"message": "Close"
+	},
+	"SIV_APPLY": {
+		"message": "Apply"
+	},
+	"SIV_CANCEL": {
+		"message": "Cancel"
+	},
+	"SIV_INVALID_REGEX": {
+		"message": "Invalid regular expression"
+	},
+	"SIV_MATCH": {
+		"message": "Match"
+	},
+	"SIV_NO_MATCH": {
+		"message": "No match"
+	},
+	"SIV_MATCHED_TEXT": {
+		"message": "Matched text"
+	},
+	"SIV_MATCHED_EMPTY": {
+		"message": "Matched empty string"
+	},
+	"SIV_GROUP": {
+		"message": "Group"
+	},
+	"SIV_UNDEFINED": {
+		"message": "undefined"
+	},
+	"SIV_CI": {
+		"message": "Case-insensitive"
+	},
+	"SIV_DC": {
+		"message": "Decode the result URL matched by this parameter"
+	},
+	"SIV_LOOP": {
+		"message": "Loop again the Sieve with the result URL"
+	},
+	"SIV_USEIMG": {
+		"message": "Prioritize \"img\" over \"link\""
+	},
+	"SAVE_ALERT": {
+		"message": "You have to save changes or refresh the page"
+	},
+	"SIV_UPDALERT": {
+		"message": "• Actual rules will be added and updated.\n• Rules started with \"_\" will be preserved as is.\n• Other rules will be removed.\n\nContinue?"
+	},
+	"SIV_LOCALALERT": {
+		"message": "Load the default Sieve?"
+	},
+	"SIV_ERR_EMPTYRULE": {
+		"message": "Save failed — rule is missing: Name, Link or Img."
+	},
+	"SIV_ERR_MISSINGFIELDS": {
+		"message": "Save failed — rule is missing: Link or Img."
+	},
+	"SIV_ERR_EMPTYNAME": {
+		"message": "Rule name cannot be empty!"
+	},
+	"SIV_ERR_DUPENAME": {
+		"message": "Every rule must have a unique name!"
+	},
+	"SIV_DETAILS": {
+		"message": "Drag with <b>Mouse Left</b> button to reorder<br><b>Ctrl + Mouse Left</b>: select (multiple select with <b>Shift</b>)<br><b>Esc</b>: cancel selection<br><b>Mouse Right</b>: rename (<b>Esc</b>/<b>Enter</b> quits)<br><b>Del</b>, <b>Ctrl + Mouse Right</b>: delete<br><b>Ctrl + Space</b>, <b>Shift + Mouse Right</b>: disable/enable<br><b>Ctrl + I</b>, <b>Ins</b>: import<br><b>Ctrl + E</b>, <b>Alt + Mouse Right</b>: export<br><b>Ctrl + S</b>: save"
+	},
+	"GRNT_RULEPERLINE": {
+		"message": "Rule per line. For more information click the Details button above."
+	},
+	"PREF_IMPORT": {
+		"message": "Import settings"
+	},
+	"PREF_EXPORT": {
+		"message": "Export settings"
+	},
+	"HZ_PRELOAD_MINIMAL": {
+		"message": "minimal"
+	},
+	"HZ_PRELOAD_TIP": {
+		"message": "<b>no preload</b> - only one image can load at a time\n<b>minimal</b> - multiple images can load at once, if an image started its loading, it will finish that, even if the mouse cursor leaves the target\n<b>on mouse over</b> - the image starts to load on mouse over immediately\n<b>on page-load</b> - all images start to load after the page opened"
+	},
+	"HZ_CAP_TEXT": {
+		"message": "Show caption text"
+	},
+	"HZ_FZTOOLBAR": {
+		"message": "Show toolbar"
+	},
+	"HZ_TOOLBAR_BTNS_TIP": {
+		"message": "Possible buttons:\n<b>X</b> - hide toolbar\n<b>S</b> - save(download)\n<b>O</b> - open in new tab/window\n<b>C</b> - copy URL (or album)\n<b>T</b> - copy caption text\n<b>I</b> - copy image or video frame\n<b>G</b> - gallery mode\n<b>#</b> - goto/search\n<b>R</b> - rotate\n<b>F</b> - toggle fullscreen\n<b>P</b> - open preferences\n\nDefault: XSOCTIG#RFP"
+	},
+	"HZ_FZTOOLBAR_BTNS": {
+		"message": "Toolbar buttons"
+	},
+	"TOOLBAR_IMG": {
+		"message": "when hovering the image"
+	},
+	"TOOLBAR_CORNER": {
+		"message": "when hovering the top right corner"
+	},
+	"TOOLBAR_ALWAYS": {
+		"message": "always"
+	},
+	"TOOLBAR_EXPANDED": {
+		"message": "always expanded"
+	},
+	"TOOLBAR_NEVER": {
+		"message": "never"
+	},
+	"HIDE_TOOLBAR": {
+		"message": "Hide toolbar"
+	},
+	"SAVE": {
+		"message": "Save"
+	},
+	"OPEN_IN_NEW_TAB": {
+		"message": "Open in new tab\n+Ctrl/Middle mouse click: background\n+Shift: popup window"
+	},
+	"COPY_URL": {
+		"message": "Copy URL\nDouble click: copy whole album"
+	},
+	"COPY_URL_DONE": {
+		"message": "URL copied"
+	},
+	"COPY_URLS_DONE": {
+		"message": "All URLs copied"
+	},
+	"COPY_IMG": {
+		"message": "Copy image"
+	},
+	"COPY_IMG_START": {
+		"message": "Image copying..."
+	},
+	"COPY_IMG_DONE": {
+		"message": "Image copied"
+	},
+	"COPY_IMG_FAIL": {
+		"message": "Image copy failed"
+	},
+	"COPY_CAPTION": {
+		"message": "Copy caption text"
+	},
+	"COPY_CAPTION_DONE": {
+		"message": "Caption text copied"
+	},
+	"GALLERY": {
+		"message": "Gallery"
+	},
+	"FULLSCREEN": {
+		"message": "Fullscreen"
+	},
+	"SC_FULLSCREEN": {
+		"message": "Toggle fullscreen"
+	},
+	"GOTO_SEARCH": {
+		"message": "Goto / Search"
+	},
+	"ROTATE_RIGHT": {
+		"message": "Rotate clockwise"
+	},
+	"PREFERENCES": {
+		"message": "Preferences"
+	},
+	"HZ_FZDEFAULT": {
+		"message": "Always view in Full-zoom mode"
+	},
+	"HZ_FZMODE": {
+		"message": "Move mode"
+	},
+	"HZ_FZMODE_FOLLOW": {
+		"message": "move by the mouse cursor"
+	},
+	"HZ_FZMODE_DRAG": {
+		"message": "move by dragging"
+	},
+	"HZ_FZMODE_TIP": {
+		"message": "The first mode will always center the image if it's smaller than the screen, otherwise it will proportionally zoom to the part of the image where the cursor is on the screen. Also its position will change as the mouse cursor moves.\nIn the second mode the position of the image is static, but it can be changed by dragging."
+	},
+	"HZ_RESIZEMODE": {
+		"message": "Resize mode"
+	},
+	"HZ_RESIZEMODE_MEMORY": {
+		"message": "Remember last used"
+	},
+	"HZ_CAP_STYLE": {
+		"message": "Caption style"
+	},
+	"HZ_CAP_STYLE_DARK": {
+		"message": "dark"
+	},
+	"HZ_CAP_STYLE_LIGHT": {
+		"message": "light"
+	},
+	"HZ_MARKONHOVER_TIP": {
+		"message": "When the mouse cursor is moved over a link or thumbnail and there is something to zoom:\n• the outline of <span style=\"padding: 1px; translate: -1px -1px; outline: rgb(255, 120, 120) dashed 2px; box-shadow: white 0px 0px 0px 2px; border-radius: 2px;\">the target</span> can be changed (can be customized in advanced mode)\n• or/and <b class=\"cur_zmin\">the cursor can be changed</b>"
+	},
+	"HZ_FULLSPACE_TIP": {
+		"message": "This option allows the pop-up to be expanded under the mouse cursor, if it doesn't have enough space between the cursor and the side of the page.\nIf the placement is set to center (previous option), then enabling this has no effect, because in that case the pop-up will always use all the available space."
+	},
+	"HZ_PILEWHEEL": {
+		"message": "Scroll through an album with mouse wheel"
+	},
+	"HZ_PILEWHEEL_TIP": {
+		"message": "Mouse wheel can be used to step between entries of an album, in addition to shortcuts.\nIf it's enabled, then it will prevent the page from scrolling while the pop-up is visible.\nIn full-zoom it works in two modes:\n• Zooming while over the image\n• Image switching while scrolling outside of the image or near the window borders (100px)."
+	},
+	"HZ_FZONPRESS": {
+		"message": "Activation with right mouse button"
+	},
+	"HZ_HISTORY": {
+		"message": "Add hovered links to the browser history"
+	},
+	"HZ_HISTORY_TIP": {
+		"message": "Automatically marks the hovered link as visited when the pop-up becomes visible.\nIn case of albums, at least the first two items must be viewed.\nIt's possible to mark links manually by using the shortcut (see below). If the link is already in the history, then it will be removed.\n<b>Shift + shortcut key</b> will enable/disable this option on demand."
+	},
+	"IMPR_CLEAR_DATA": {
+		"message": "Clear data before importing"
+	},
+	"IMPR_FROM_FILE": {
+		"message": "From file"
+	},
+	"IMPR_FROM_TEXT": {
+		"message": "From text"
+	},
+	"IMPR_IMPORT": {
+		"message": "Import"
+	},
+	"IMPR_OVERWRITE": {
+		"message": "Replace existing data"
+	},
+	"IMPR_HINT": {
+		"message": "Esc: close | Ctrl + Enter: import from text | Alt + R: replace data | Alt + C: clear data"
+	},
+	"LANGUAGE": {
+		"message": "Language"
+	},
+	"TRANSLATIONS": {
+		"message": "Translations"
+	},
+	"TRANSLATIONS_TIP": {
+		"message": "If you want to become a translator, then send an e-mail to <a data-mail>this address</a> mentioning your spoken languages."
+	},
+	"TRANSLATORS": {
+		"message": "Translators"
+	},
+	"HZ_ENDIS_RIGHT_BUTTON": {
+		"message": "right button"
+	},
+	"SIV_AUTOUPDATE": {
+		"message": "Automatically update Sieve"
+	},
+	"ADVANCED": {
+		"message": "Advanced"
+	},
+	"HZ_SCOFFININPUT": {
+		"message": "Disable shortcuts while editing text"
+	},
+	"HZ_CSS": {
+		"message": "Custom style (CSS)"
+	},
+	"HZ_CSS_OPTIONS": {
+		"message": "Custom style for options page (CSS)"
+	},
+	"HZ_MARKONHOVER_CR": {
+		"message": "change cursor"
+	},
+	"HZ_MARKONHOVER_STYLED": {
+		"message": "outline (custom style)"
+	},
+	"HZ_MARKONHOVER_BOTH": {
+		"message": "both"
+	},
+	"HZ_HIDEIDLECURSOR": {
+		"message": "Hide idle cursor over the pop-up"
+	},
+	"HZ_PLACEMENT_NOCOVER": {
+		"message": "no cover"
+	},
+	"HZ_MINPOPUPDISTANCE": {
+		"message": "Minimum distance between the pop-up and the cursor"
+	},
+	"HZ_HIDEIDLECURSOR_TIP": {
+		"message": "<b>-1</b> - always visible\n<b>0-49</b> - always hidden\n<b>&gt;=50</b> - hide after the specified time (ms)"
+	},
+	"HZ_FZONPRESS_CLICK": {
+		"message": "click"
+	},
+	"HZ_FZONPRESS_LONG": {
+		"message": "long-press"
+	},
+	"SIV_CACHERES": {
+		"message": "Cache resolved content"
+	},
+	"HZ_PLACEMENT_CURCENTER": {
+		"message": "cursor at pop-up center"
+	},
+	"HZ_PILECYCLE": {
+		"message": "Cyclical scrolling in albums"
+	},
+	"APP_INSTALLED": {
+		"message": "The extension has been installed!"
+	},
+	"APP_UPDATED": {
+		"message": "The extension just got updated to a new version!"
+	},
+	"GRNT_HELP": {
+		"message": "Basic syntax: <b>operator:URL</b>\nOperators: <b>!</b> (block), <b>~</b> (allow).\nStart a line with a <b>;</b> (semicolon) to make it inactive.\nUse regular expression in URL by duplicating the operator.\n* (asterisk) any URL.\n\nAllow only on imgur\n<code>!:*\n~:https://imgur.com/</code>\n<br>\nBlock a few sites\n<code>!:flickr.com/\n!:youtube.com/\n!!:^https?://www\\.ebay\\.\n!!:^ftp://</code>\n\nOn reddit, allow only /r/pics and /r/funny\n<code>!:https://www.reddit.com/\n~~:^https://www\\.reddit\\.com/r/(?:pics|funny)/</code>"
+	},
+	"GRNT_WEBSITE": {
+		"message": "Website rules:"
+	},
+	"GRNT_ELEMENT": {
+		"message": "Image/Link (ignore element) rules:"
+	},
+	"IGNORE_ELEMENT": {
+		"message": "Ignore element..."
+	},
+	"CANNOT_FIND_URL": {
+		"message": "Cannot find URL for this element"
+	},
+	"ADD_TO_IGNORE_LIST": {
+		"message": "Add this item to the elements ignore list?"
+	},
+	"DOWNLOAD_FAILED": {
+		"message": "Download failed"
+	},
+	"DOWNLOAD_START": {
+		"message": "Downloading..."
+	},
+	"DOWNLOAD_DONE": {
+		"message": "Download complete"
+	},
+	"INVALID_URL": {
+		"message": "Invalid URL"
+	},
+	"APP_VERSIONINFO": {
+		"message": "Check out the <a data-hl>highlights</a> of this release, and/or see the full <a data-cl>changelog</a>!"
+	},
+	"HZ_DELAYONIDLE": {
+		"message": "Reset delay on mouse-move"
+	},
+	"HZ_PILEWHEEL_ON": {
+		"message": "enabled"
+	},
+	"HZ_PILEWHEEL_HORIZ_ONLY": {
+		"message": "on horizontal scroll only"
+	},
+	"HZ_CAP_LINKTEXT": {
+		"message": "Consider link-text as caption"
+	},
+	"HZ_AUTOPLAY": {
+		"message": "Autoplay"
+	},
+	"HZ_MEDIAVOLUME": {
+		"message": "Default media volume (%)"
+	},
+	"HZ_MEDIAVOLORIENT": {
+		"message": "Volume control orientation"
+	},
+	"HZ_MEDIAVOLORIENT_VERTICAL": {
+		"message": "Vertical"
+	},
+	"HZ_MEDIAVOLORIENT_HORIZONTAL": {
+		"message": "Horizontal"
+	},
+	"HZ_HIDECONTROLSDELAY": {
+		"message": "Controls hide after"
+	},
+	"HZ_HIDECONTROLS_TIP": {
+		"message": "<b>-1</b> - always hidden\n<b>0</b> - always visible\n<b>&gt;0</b> - hide after the specified time (ms)\n\nAlso visible on pause and when Space is held. Can be toggled with Shift+Space."
+	},
+	"HZ_MEDIALOOP": {
+		"message": "Media looping behavior"
+	},
+	"HZ_MEDIALOOP_DEFAULT": {
+		"message": "Default (short media only)"
+	},
+	"HZ_MEDIALOOP_ALWAYS": {
+		"message": "Always loop"
+	},
+	"HZ_MEDIALOOP_NEVER": {
+		"message": "Never loop"
+	},
+	"HZ_INVERTWHEEL": {
+		"message": "Invert mouse wheel direction (volume and timeline)"
+	},
+	"HZ_SMOOTHSCROLL": {
+		"message": "Smooth scroll support (trackpad / smooth-scroll mouse)"
+	},
+	"HZ_SCROLLDELAY": {
+		"message": "Scroll delay (ms)"
+	},
+	"ALLOW_USER_SCRIPTS": {
+		"message": "To continue you have to allow User Scripts in <a href=\"#\">the extension details</a>. Then get back here."
+	},
+	"ALLOW_DEV_MODE": {
+		"message": "To continue you have to enable Developer Mode on <a href=\"#\">Extensions page</a>. Then get back here."
+	},
+	"APP_READY": {
+		"message": "Great! \"Imagus\" is ready now."
+	},
+	"ALLOW_USER_SCRIPTS_FF": {
+		"message": "To continue you have to <a href=\"#\">allow User Scripts</a>."
+	},
+	"DEBUG_RULES": {
+		"message": "Enable rules debugging"
+	},
+	"OPTIONS": {
+		"message": "Options"
+	},
+	"EDIT_SITE_RULE": {
+		"message": "Edit site rule..."
+	},
+	"HZ_GENERAL": {
+		"message": "General"
+	},
+	"RESET_CONFIRM": {
+		"message": "Reset all settings and sieve to default?"
+	},
+	"HZ_ACTIVATION": {
+		"message": "Activation"
+	},
+	"HZ_ACTIONS": {
+		"message": "Actions"
+	},
+	"GET_HELP": {
+		"message": "Get help"
+	},
+	"SIV_RULES_CNT": {
+		"message": "Total rules count (count of active)"
+	},
+	"HZ_SAVEDIR": {
+		"message": "Folder in Downloads to save to"
+	},
+	"HZ_SAVEDIR_TIP": {
+		"message": "Subfolder inside the browser's Downloads folder. Leave empty to save directly to Downloads.\nYou can use these placeholders:\n• <b>{page_domain}</b> - the domain of the page you are saving from\n• <b>{link_domain}</b> - the domain of URL you are hovering\n• <b>{file_domain}</b> - the domain of URL you are downloading\n• <b>{y}</b> - the current year\n• <b>{m}</b> - the current month (01-12)\n• <b>{d}</b> - the current day (01-31)\n• <b>.</b> or <b>/</b> - save directly to Downloads, but still try to override other extensions\n\nExample: <b>Imagus/{page_domain}/{y}_{m}_{d}</b>"
+	},
+	"CLEAR": {
+		"message": "Clear"
+	},
+	"ASYNC_RULES": {
+		"message": "Force asynchronous requests"
+	},
+	"HZ_DISPLAYMESSAGES": {
+		"message": "Display info messages"
+	},
+	"HZ_USEANIMATIONS": {
+		"message": "Use smooth transitions"
+	},
+	"HZ_CURSORHINTS": {
+		"message": "Show wheel action icons near the cursor"
+	},
+	"HZ_CURSORHINTSONHOVERED": {
+		"message": "Show cursor hints instead of changing the cursor"
+	},
+	"SC_ACTION_POPUP_CANCEL": {
+		"message": "Cancel a pop-up that hasn't appeared yet"
+	},
+	"SC_ACTION_MEDIA_PLAY_PAUSE": {
+		"message": "Play or pause (hold for double speed)"
+	},
+	"SC_ACTION_GENERAL_PRELOAD": {
+		"message": "Preload this page's images"
+	},
+	"SC_ACTION_GENERAL_TOGGLE_SITE": {
+		"message": "Turn Imagus on or off for this site"
+	},
+	"SC_ACTION_EDIT_SITE_RULE": {
+		"message": "Edit current website rule"
+	},
+	"SC_ACTION_SAVE_SAVE": {
+		"message": "Save"
+	},
+	"SC_ACTION_SAVE_COPY_IMAGE": {
+		"message": "Copy the image or video frame"
+	},
+	"SC_ACTION_SAVE_COPY_URL": {
+		"message": "Copy the URL (press twice for the caption)"
+	},
+	"SC_ACTION_VIEW_ZOOM_IN": {
+		"message": "Zoom in"
+	},
+	"SC_ACTION_VIEW_ZOOM_OUT": {
+		"message": "Zoom out"
+	},
+	"SC_ACTION_ALBUM_GRID": {
+		"message": "Show or hide the album grid"
+	},
+	"SC_ACTION_VIEW_HI_RES": {
+		"message": "Switch between high and low resolution"
+	},
+	"SC_ACTION_VIEW_HI_RES_DEFAULT": {
+		"message": "Switch resolution, and flip the default until the page reloads"
+	},
+	"SC_ACTION_POPUP_HIDE": {
+		"message": "Hide the pop-up and stop loading"
+	},
+	"SC_ACTION_VIEW_FULL_ZOOM": {
+		"message": "Enter or leave full-zoom"
+	},
+	"SC_ACTION_VIEW_FULL_ZOOM_OTHER_MODE": {
+		"message": "Enter full-zoom in the other move mode, or switch modes"
+	},
+	"SC_ACTION_MEDIA_CONTROLS": {
+		"message": "Show or hide the player controls"
+	},
+	"SC_ACTION_MEDIA_FORWARD": {
+		"message": "Forward 5 seconds"
+	},
+	"SC_ACTION_MEDIA_BACK": {
+		"message": "Back 5 seconds"
+	},
+	"SC_ACTION_MEDIA_FORWARD_LONG": {
+		"message": "Forward 15 seconds"
+	},
+	"SC_ACTION_MEDIA_BACK_LONG": {
+		"message": "Back 15 seconds"
+	},
+	"SC_ACTION_MEDIA_VOLUME_UP": {
+		"message": "Volume up"
+	},
+	"SC_ACTION_MEDIA_VOLUME_DOWN": {
+		"message": "Volume down"
+	},
+	"SC_ACTION_MEDIA_FASTER": {
+		"message": "Faster"
+	},
+	"SC_ACTION_MEDIA_SLOWER": {
+		"message": "Slower"
+	},
+	"SC_ACTION_ALBUM_NEXT": {
+		"message": "Next item"
+	},
+	"SC_ACTION_ALBUM_PREVIOUS": {
+		"message": "Previous item"
+	},
+	"SC_ACTION_ALBUM_FORWARD5": {
+		"message": "Forward 5 items"
+	},
+	"SC_ACTION_ALBUM_BACK5": {
+		"message": "Back 5 items"
+	},
+	"SC_ACTION_ALBUM_FIRST": {
+		"message": "First item"
+	},
+	"SC_ACTION_ALBUM_LAST": {
+		"message": "Last item"
+	},
+	"SC_ACTION_ALBUM_JUMP": {
+		"message": "Go to an item number, or search the captions"
+	},
+	"SC_ACTION_MEDIA_NEXT_FRAME": {
+		"message": "Next frame (audio: forward 4 seconds)"
+	},
+	"SC_ACTION_MEDIA_PREVIOUS_FRAME": {
+		"message": "Previous frame (audio: back 4 seconds)"
+	},
+	"SC_ACTION_VIEW_SCALE_UP": {
+		"message": "Turn scaling up small images on or off"
+	},
+	"SC_ACTION_VIEW_FULL_SPACE": {
+		"message": "Turn using all available space on or off"
+	},
+	"SC_ACTION_CAPTION_WRAP": {
+		"message": "Wrap or unwrap the caption"
+	},
+	"SC_ACTION_CAPTION_CYCLE": {
+		"message": "Cycle what the caption shows"
+	},
+	"SC_ACTION_GENERAL_HISTORY": {
+		"message": "Add to or remove from history"
+	},
+	"SC_ACTION_GENERAL_AUTO_HISTORY": {
+		"message": "Turn automatic history on or off until the page reloads"
+	},
+	"SC_ACTION_OPEN_SEND_TO": {
+		"message": "Send the image to the marked sites"
+	},
+	"SC_ACTION_OPEN_SEND_TO_BACKGROUND": {
+		"message": "Send the image to the marked sites, in background tabs"
+	},
+	"SC_ACTION_OPEN_TAB": {
+		"message": "Open in a new tab"
+	},
+	"SC_ACTION_OPEN_BACKGROUND_TAB": {
+		"message": "Open in a background tab"
+	},
+	"SC_ACTION_OPEN_WINDOW": {
+		"message": "Open in a popup window"
+	},
+	"SC_ACTION_MEDIA_MUTE": {
+		"message": "Mute or unmute"
+	},
+	"SC_ACTION_MEDIA_JUMP_TO_START": {
+		"message": "Jump to the start"
+	},
+	"SC_ACTION_MEDIA_JUMP_TO_PERCENT": {
+		"message": "Jump to $1%",
+		"description": "$1 is a percentage of the video's length: 10, 20, … 90."
+	},
+	"SC_GROUP_POPUP": {
+		"message": "Pop-up",
+		"description": "A heading for a group of actions in the shortcut editor."
+	},
+	"SC_GROUP_VIEW": {
+		"message": "View and Full-Zoom",
+		"description": "A heading for a group of actions in the shortcut editor."
+	},
+	"SC_GROUP_ALBUM": {
+		"message": "Album",
+		"description": "A heading for a group of actions in the shortcut editor."
+	},
+	"SC_GROUP_MEDIA": {
+		"message": "Video and Audio",
+		"description": "A heading for a group of actions in the shortcut editor."
+	},
+	"SC_GROUP_CAPTION": {
+		"message": "Caption",
+		"description": "A heading for a group of actions in the shortcut editor."
+	},
+	"SC_GROUP_SAVE": {
+		"message": "Save and Copy",
+		"description": "A heading for a group of actions in the shortcut editor."
+	},
+	"SC_GROUP_OPEN": {
+		"message": "Open and Send",
+		"description": "A heading for a group of actions in the shortcut editor."
+	},
+	"SC_GROUP_GENERAL": {
+		"message": "General",
+		"description": "A heading for a group of actions in the shortcut editor."
+	},
+	"SC_NOTE_SEEK_IN_ALBUMS": {
+		"message": "in albums, only when “Use single Right/⁠Left keys to seek videos in albums” is on",
+		"description": "Explains when Right/Left (and Shift+Right/Left) seek a video in an album; shown as \"Right: …\".  Quotes the option SC_SINGLE_ARROW_SEEK, so keep the two in step.  The invisible word joiner after the slash keeps \"Right/Left\" on one line."
+	},
+	"SC_KEY_MIDDLE_BUTTON": {
+		"message": "Middle click",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_BACK_BUTTON": {
+		"message": "Back button",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_FORWARD_BUTTON": {
+		"message": "Forward button",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_BACKSPACE": {
+		"message": "Backspace",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_TAB": {
+		"message": "Tab",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_ESC": {
+		"message": "Esc",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_SPACE": {
+		"message": "Space",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_ENTER": {
+		"message": "Enter",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_INSERT": {
+		"message": "Insert",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_DELETE": {
+		"message": "Delete",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_HOME": {
+		"message": "Home",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_END": {
+		"message": "End",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_PAGE_UP": {
+		"message": "Page Up",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_PAGE_DOWN": {
+		"message": "Page Down",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_LEFT": {
+		"message": "Left",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_UP": {
+		"message": "Up",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_RIGHT": {
+		"message": "Right",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_DOWN": {
+		"message": "Down",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_CTRL": {
+		"message": "Ctrl",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_SHIFT": {
+		"message": "Shift",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_ALT": {
+		"message": "Alt",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_META": {
+		"message": "Meta",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_OPTION": {
+		"message": "Option",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_COMMAND": {
+		"message": "Cmd",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_TAP": {
+		"message": "$1 (tap)",
+		"description": "A shortcut made by tapping a modifier key by itself.  $1 is the key, such as \"Shift\"."
+	},
+	"SC_CONTEXT_PENDING": {
+		"message": "Pending pop-up",
+		"description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
+	},
+	"SC_CONTEXT_POPUP": {
+		"message": "Pop-up",
+		"description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
+	},
+	"SC_CONTEXT_VISIBLE": {
+		"message": "Shown pop-up",
+		"description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
+	},
+	"SC_CONTEXT_FULL_ZOOM": {
+		"message": "Full-zoom",
+		"description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
+	},
+	"SC_CONTEXT_ALBUM": {
+		"message": "Album",
+		"description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
+	},
+	"SC_CONTEXT_VIDEO": {
+		"message": "Video/audio",
+		"description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
+	},
+	"SC_CONTEXT_IMAGE": {
+		"message": "Image",
+		"description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
+	},
+	"SC_CONTEXT_SINGLE_ARROW_SEEK": {
+		"message": "Single-arrow seeking",
+		"description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
+	},
+	"SC_CONTEXT_NOT": {
+		"message": "not $1",
+		"description": "Negates a context, e.g., \"not Full-zoom\"."
+	},
+	"SC_CONTEXT_OR": {
+		"message": "or",
+		"description": "Joins two contexts, e.g., \"not Album, or Single-arrow seeking\"."
+	},
+	"SC_NOTE_ONLY_WHEN": {
+		"message": "only when: $1",
+		"description": "Explains a shortcut that only works in some contexts; $1 lists them.  Shown as \"Right: only when: …\"."
+	},
+	"SC_EDITOR_STOP_LISTENING": {
+		"message": "Stop listening"
+	},
+	"SC_EDITOR_LISTENING_PROMPT": {
+		"message": "Press a key or mouse button…",
+		"description": "Shown in a field that's waiting for a key or mouse button."
+	},
+	"SC_EDITOR_SEARCH_PLACEHOLDER": {
+		"message": "Search actions or keys"
+	},
+	"SC_EDITOR_CLEAR_SEARCH": {
+		"message": "Clear the search"
+	},
+	"SC_EDITOR_KEY_SEARCH_TITLE": {
+		"message": "Click, then press a key or mouse button to find the actions bound to it"
+	},
+	"SC_EDITOR_ACTION_FILTER_TITLE": {
+		"message": "Show actions by whether their shortcuts are modified"
+	},
+	"SC_EDITOR_STATUS_FILTER_TITLE": {
+		"message": "Show actions by the status of their shortcuts"
+	},
+	"SC_EDITOR_CLEAR_FILTERS": {
+		"message": "Clear Filters"
+	},
+	"SC_EDITOR_CLEAR_FILTERS_TITLE": {
+		"message": "Show every action: reset both menus and clear the search"
+	},
+	"SC_EDITOR_RESET_HEADING": {
+		"message": "Reset Shortcuts"
+	},
+	"SC_EDITOR_RESET_DESCRIPTION": {
+		"message": "Restore every action to its default shortcuts, removing all of your modifications."
+	},
+	"SC_EDITOR_RESET_ALL": {
+		"message": "↺ Reset All Shortcuts…",
+		"description": "A button; the ellipsis means it asks for confirmation."
+	},
+	"SC_EDITOR_RESET_ALL_CONFIRM": {
+		"message": "Are you sure you want to restore all actions to their default shortcuts?"
+	},
+	"SC_EDITOR_FILTER_ALL": {
+		"message": "All",
+		"description": "An option in the menu that filters actions by whether their shortcuts are modified."
+	},
+	"SC_EDITOR_FILTER_MODIFIED": {
+		"message": "Modified",
+		"description": "An option in the menu that filters actions by whether their shortcuts are modified."
+	},
+	"SC_EDITOR_FILTER_DEFAULT": {
+		"message": "Default",
+		"description": "An option in the menu that filters actions by whether their shortcuts are modified."
+	},
+	"SC_EDITOR_FILTER_ANY_STATUS": {
+		"message": "Any Status",
+		"description": "An option in the menu that filters actions by the status of their shortcuts."
+	},
+	"SC_EDITOR_FILTER_NOT_SET": {
+		"message": "Not Set",
+		"description": "An option in the menu that filters actions by the status of their shortcuts."
+	},
+	"SC_EDITOR_FILTER_SET": {
+		"message": "Set",
+		"description": "An option in the menu that filters actions by the status of their shortcuts."
+	},
+	"SC_EDITOR_FILTER_UNIQUE": {
+		"message": "Unique",
+		"description": "An option in the menu that filters actions by the status of their shortcuts."
+	},
+	"SC_EDITOR_FILTER_CONFLICTING": {
+		"message": "Conflicting",
+		"description": "An option in the menu that filters actions by the status of their shortcuts."
+	},
+	"SC_EDITOR_FILTER_SHARED": {
+		"message": "Shared",
+		"description": "An option in the menu that filters actions by the status of their shortcuts."
+	},
+	"SC_EDITOR_FILTER_REUSED": {
+		"message": "Conflicting / Shared",
+		"description": "An option in the menu that filters actions by the status of their shortcuts."
+	},
+	"SC_EDITOR_SHOW_CONFLICTING": {
+		"message": "Show the actions with conflicting shortcuts"
+	},
+	"SC_EDITOR_SHOW_SHARED": {
+		"message": "Show the actions with shared shortcuts"
+	},
+	"SC_EDITOR_CONFLICTING_SHORTCUT": {
+		"message": "⚠ $1 Conflicting Shortcut",
+		"description": "Part of the line counting the shortcuts that never run.  $1 is 1."
+	},
+	"SC_EDITOR_CONFLICTING_SHORTCUTS": {
+		"message": "⚠ $1 Conflicting Shortcuts",
+		"description": "Part of the line counting the shortcuts that never run.  $1 is a number greater than 1."
+	},
+	"SC_EDITOR_SHARED_SHORTCUT": {
+		"message": "$1 Shared Shortcut",
+		"description": "Part of the line counting the shortcuts that run different actions in different contexts.  $1 is 1."
+	},
+	"SC_EDITOR_SHARED_SHORTCUTS": {
+		"message": "$1 Shared Shortcuts",
+		"description": "Part of the line counting the shortcuts that run different actions in different contexts.  $1 is a number greater than 1."
+	},
+	"SC_EDITOR_KEY_SEARCH_LABEL": {
+		"message": "Find the actions bound to a key",
+		"description": "The key-search button's name for screen readers."
+	},
+	"SC_EDITOR_NO_MATCHES": {
+		"message": "No actions match."
+	},
+	"SC_EDITOR_RESET_ACTION": {
+		"message": "Modified: click to restore this action's default shortcuts"
+	},
+	"SC_EDITOR_BINDING_NOTE": {
+		"message": "$1: $2.",
+		"description": "A tooltip on a shortcut chip's note icon.  $1 is a shortcut, such as \"Right\"; $2 explains when it works."
+	},
+	"SC_EDITOR_ADD": {
+		"message": "Add",
+		"description": "A button that records a new shortcut for an action."
+	},
+	"SC_EDITOR_ADD_TITLE": {
+		"message": "Add a shortcut: click, then press it"
+	},
+	"SC_EDITOR_NEW_SHORTCUT_FOR": {
+		"message": "New shortcut for $1: press a key or mouse button",
+		"description": "For screen readers.  $1 is a quoted action name."
+	},
+	"SC_EDITOR_QUOTED": {
+		"message": "“$1”",
+		"description": "Quotes an action name; use your language's quotation marks."
+	},
+	"SC_EDITOR_LIST_AND": {
+		"message": "$1 and $2",
+		"description": "Joins action names, e.g., “Next item” and “Play or pause”."
+	},
+	"SC_EDITOR_ACTIVATION_KEY_CONFLICT": {
+		"message": "$1 never runs this action: holding that key activates pop-ups, so tapping it can't be a shortcut.",
+		"description": "$1 is a modifier tap, such as \"Shift (tap)\"."
+	},
+	"SC_EDITOR_CONFLICT_ONE": {
+		"message": "$1 never runs this action: $2 has priority wherever it applies.",
+		"description": "$1 is a shortcut; $2 is a quoted action name."
+	},
+	"SC_EDITOR_CONFLICT_MANY": {
+		"message": "$1 never runs this action: $2 have priority wherever they apply.",
+		"description": "$1 is a shortcut; $2 is a list of quoted action names."
+	},
+	"SC_EDITOR_SHARED_ONE": {
+		"message": "$1 is shared with $2, which takes priority where it also applies.",
+		"description": "$1 is a shortcut; $2 is a quoted action name."
+	},
+	"SC_EDITOR_SHARED_MANY": {
+		"message": "$1 is shared with $2, which take priority where they also apply.",
+		"description": "$1 is a shortcut; $2 is a list of quoted action names."
+	},
+	"SC_EDITOR_REMOVE_HERE": {
+		"message": "Remove $1 here",
+		"description": "A button.  $1 is a shortcut, such as \"Ctrl+Z\"."
+	},
+	"SC_EDITOR_REMOVE_FROM": {
+		"message": "Remove it from $1",
+		"description": "A button.  $1 is a quoted action name."
+	},
+	"SC_EDITOR_TAKES_PRIORITY": {
+		"message": "Takes priority over $1",
+		"description": "A tooltip on a shortcut.  $1 is one or more quoted action names."
+	},
+	"SC_EDITOR_REMOVE": {
+		"message": "Remove",
+		"description": "The tooltip of the × on a shortcut."
+	},
+	"SC_SINGLE_ARROW_SEEK": {
+		"message": "Use single <b>Right/Left</b> keys to seek videos in albums",
+		"description": "An option.  SC_NOTE_SEEK_IN_ALBUMS quotes it, so keep the two in step."
+	},
+	"SC_EDITOR_HEADING": {
+		"message": "Keyboard and Mouse Shortcuts"
+	},
+	"SC_EDITOR_ISSUES": {
+		"message": "Issues: $1",
+		"description": "The heading of an action's collapsible list of conflicting and shared shortcuts.  $1 is the counts, e.g., \"⚠ Conflicts (2) ⋅ Shared (1)\"."
+	},
+	"SC_EDITOR_ISSUES_CONFLICTS": {
+		"message": "⚠ Conflicts ($1)",
+		"description": "Part of the Issues heading.  $1 is how many of the action's shortcuts conflict."
+	},
+	"SC_EDITOR_ISSUES_SHARED": {
+		"message": "Shared ($1)",
+		"description": "Part of the Issues heading.  $1 is how many of the action's shortcuts are shared with other actions."
+	},
+	"PREF_EXPORT_SIEVE": {
+		"message": "Include sieve rules"
+	},
+	"PREF_EXPORT_SIEVE_HINT": {
+		"message": "Include the sieve rules (with your local _ rules) in the backup file"
+	},
+	"SIV_REPO": {
+		"message": "Sieve repository URL (GitHub raw or jsDelivr mirror)"
+	},
+	"SIEVE_CONFLICT": {
+		"message": "Sieve was updated in another window. Overwrite it with the editor content?"
+	},
+	"DA_MASS_DOWNLOAD": {
+		"message": "Mass Download"
+	},
+	"DA_MAX_FILTERS": {
+		"message": "Max Concurrent Filters"
+	},
+	"DA_MAX_FILTERS_HINT": {
+		"message": "How many links are validated at the same time. More is faster, but busy sites answer 403/429 more often."
+	},
+	"DA_MAX_DOWNLOADS": {
+		"message": "Max Concurrent Downloads"
+	},
+	"DA_MAX_DOWNLOADS_HINT": {
+		"message": "How many files are saved at the same time. Set 1 to save in page order — important for albums and comics."
+	},
+	"DA_MIN_IMAGE_SIZE": {
+		"message": "Min Image Size (KB)"
+	},
+	"DA_MIN_VIDEO_SIZE": {
+		"message": "Min Video Size (MB)"
+	},
+	"DA_EXCL_EXT": {
+		"message": "Excluded Extensions"
+	},
+	"DA_EXCL_KEYWORDS": {
+		"message": "Excluded Keywords (CSS/Text)"
+	},
+	"DA_UNKNOWN": {
+		"message": "Download Unknown Types"
+	},
+	"DA_TIMEOUT": {
+		"message": "Resolution Timeout (s)"
+	},
+	"DA_TIMEOUT_HINT": {
+		"message": "How many seconds a site rule may take to resolve a preview before it is skipped (minimum 3)."
+	},
+	"DA_SHOW_PROGRESS_TAB": {
+		"message": "Show Progress Tab"
+	},
+	"DA_MAX_PROGRESS_RECORDS": {
+		"message": "Max Progress Records"
+	},
+	"DA_ALBUM_CONFIRM_MIN": {
+		"message": "Warn before downloading held album images above N (0 = never)"
+	},
+	"DA_ALBUM_MODE": {
+		"message": "Album handling"
+	},
+	"DA_ALBUM_MODE_SHORT": {
+		"message": "Albums"
+	},
+	"DA_ALBUM_MODE_VISIBLE": {
+		"message": "Visible only"
+	},
+	"DA_ALBUM_MODE_VISIBLE_HINT": {
+		"message": "Only the items visible on this page. Albums are not expanded."
+	},
+	"DA_ALBUM_MODE_CURRENT": {
+		"message": "Visible + this gallery"
+	},
+	"DA_ALBUM_MODE_CURRENT_HINT": {
+		"message": "The same, plus the pages of the gallery you are in — as far as its site rule can follow them (not every site has one). Galleries linked from the page are not touched."
+	},
+	"DA_ALBUM_MODE_ALL": {
+		"message": "All galleries on the page"
+	},
+	"DA_ALBUM_MODE_ALL_HINT": {
+		"message": "Every gallery reachable from the page, the open one included, expanded as far as the site rules allow. Only what is already loaded in the page is scanned — scroll it first to load more. The most expensive mode; the scan can be stopped."
+	},
+	"DA_ALBUM_MODE_NOTE": {
+		"message": "Hover albums and Gallery Save always use the full album; this setting affects the mass scan and cross-site gallery detection."
+	},
+	"DA_ALBUM_MODE_NEXT_SCAN": {
+		"message": "Applies to the next scan while one is running."
+	},
+	"DA_GENERIC_ALBUMS": {
+		"message": "Gallery detection (experimental)"
+	},
+	"DA_GENERIC_ALBUMS_HINT": {
+		"message": "When a sieve rule produced no album, follow the thumbnail's page (same site only) and open its media as an album. Site rules always win. Hover follows one page per hover; the mass scan is limited below."
+	},
+	"DA_GENERIC_SCAN_CAP": {
+		"message": "Max gallery pages per scan"
+	},
+	"DA_GENERIC_SCAN_CAP_HINT": {
+		"message": "How many linked pages the scan may open to look for a gallery. 0 = no limit. Only new fetches count; albums already found by a hover are reused."
+	}
 }

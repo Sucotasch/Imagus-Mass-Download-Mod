@@ -1,1181 +1,1280 @@
 {
-  "APP_DESCRIPTION": {
-    "message": "Élargissez les vignettes et faites apparaitre images et vidéos en survolant les liens."
-  },
-  "NAV_SIEVE": {
-    "message": "Filtre"
-  },
-  "NAV_GRANTS": {
-    "message": "Permissions"
-  },
-  "NAV_INFO": {
-    "message": "Infos"
-  },
-  "SHORTCUTS": {
-    "message": "Raccourcis"
-  },
-  "PH_CLICKFORSAMPLE": {
-    "message": "cliquez pour avoir un exemple..."
-  },
-  "DISABLED": {
-    "message": "désactivé"
-  },
-  "LOADING": {
-    "message": "Chargement..."
-  },
-  "DETAILS": {
-    "message": "Détails"
-  },
-  "AREYOUSURE": {
-    "message": "Êtes-vous sûr ?"
-  },
-  "DELITEMS": {
-    "message": "Supprimer ces règles ?"
-  },
-  "EMPTY": {
-    "message": "Vide..."
-  },
-  "NOMATCH": {
-    "message": "Aucune concordance trouvée..."
-  },
-  "SEARCH": {
-    "message": "rechercher..."
-  },
-  "INVALIDFORMAT": {
-    "message": "Format invalide !"
-  },
-  "BUTTON_RESET": {
-    "message": "Tout réinitialiser"
-  },
-  "BUTTON_SAVE": {
-    "message": "Sauvegarder"
-  },
-  "HZ_ENABLED": {
-    "message": "Activer"
-  },
-  "HZ_DISABLED": {
-    "message": "Désactiver"
-  },
-  "HZ_ENDIS_WHEN": {
-    "message": "lorsque j’appuie sur"
-  },
-  "HZ_ENDIS_NONE": {
-    "message": "rien"
-  },
-  "HZ_ENDIS_TIP": {
-    "message": "<b>Désactiver</b> lorsque j’appuie sur <b>rien</b> - toujours activé.\n<b>Désactiver</b> lorsque j’appuie sur (<b>touche/bouton</b>) - désactiver uniquement lorsque la touche ou le bouton sélectionné est maintenu, sinon activer.\n<b>Activer</b> lorsque j’appuie sur <b>rien</b> - toujours désactivé.\n<b>Activer</b> lorsque j’appuie sur (<b>touche/bouton</b>) - activer uniquement lorsque la touche ou le bouton modificateur est maintenu, sinon désactiver.\n<b>Activer jusqu’au rechargement de la page</b> - fonctionne comme <b>Activer</b> et passe à <b>Désactiver</b> lorsque j’appuie sur (<b>touche/bouton</b>) jusqu’au rechargement de la page."
-  },
-  "HZ_DELAY": {
-    "message": "Délai d'affichage (ms)"
-  },
-  "HZ_ZOOMRESIZED": {
-    "message": "Différence de taille minimum pour le zoom"
-  },
-  "HZ_ZOOMRESIZED_TIP": {
-    "message": "Cette option détermine de combien de pour cent l'image initiale doit être plus grande que sa vignette afin de montrer l'aperçu flottant."
-  },
-  "HZ_HIRES": {
-    "message": "Favoriser les images avec une plus grande résolution"
-  },
-  "HZ_HIRES_TIP": {
-    "message": "La plupart des hébergeurs proposent plusieurs tailles pour la même image. Les filtres peuvent créer des URL pour ces images, et les classer comme ayant une grande (généralement l'image de base) ou petite (images moyennes, autour de 800-1024px) résolution.\nSi cette option est décochée, l'image la plus petite sera affichée par défaut. Passer d'une résolution à l'autre est toujours possible en appuyant sur Tab (ou, lors du zoom maximum, en cliquant sur les dimensions de l'image dans la légende).\nSi l'affichage des dimensions de l'image dans la légende est activée, la couleur de ces dimensions (en fonction du style de la légende) sera cyan ou rouge pour une basse résolution, indiquant qu'il existe (peut-être) une plus grande image."
-  },
-  "HZ_HIRESONFZ": {
-    "message": "Charger l'image dans une plus haute résolution lors de l'utilisation du zoom maximum"
-  },
-  "HZ_HIRESONFZ_TIP": {
-    "message": "Lors de l'utilisation du zoom maximum, une image de plus haute résolution pourra être chargée, si le ratio des dimensions de l'image (le plus grand côté divisé par le plus petit) est supérieur ou égal à la valeur spécifiée."
-  },
-  "HZ_PLACEMENT": {
-    "message": "Position de l'aperçu"
-  },
-  "HZ_FULLSPACE": {
-    "message": "Utiliser tout l'espace disponible"
-  },
-  "HZ_PLACEMENT_CURCOR": {
-    "message": "Placer le curseur au coin de l'aperçu"
-  },
-  "HZ_PLACEMENT_CURSIDE": {
-    "message": "Placer le curseur sur le côté de l'aperçu"
-  },
-  "HZ_PLACEMENT_CENTER": {
-    "message": "centre"
-  },
-  "HZ_PRELOAD": {
-    "message": "Précharger les images"
-  },
-  "HZ_PRELOAD_NO": {
-    "message": "pas de préchargement"
-  },
-  "HZ_PRELOAD_MOUSEOVER": {
-    "message": "lors du passage de la souris"
-  },
-  "HZ_PRELOAD_PAGELOAD": {
-    "message": "lors du chargement de la page"
-  },
-  "HZ_FULLZOOM": {
-    "message": "Zoom maximum"
-  },
-  "HZ_MARKONHOVER": {
-    "message": "Indiquer les éléments sur lesquels le zoom est possible"
-  },
-  "HZ_MARKONHOVER_O_SOLID": {
-    "message": "contour uni"
-  },
-  "HZ_MARKONHOVER_O_DASHED": {
-    "message": "contour en trait discontinu"
-  },
-  "HZ_MARKONHOVER_O_DOTTED": {
-    "message": "contour en pointillés"
-  },
-  "HZ_THUMBASBG": {
-    "message": "Utiliser la vignette comme arrière-plan de l'aperçu"
-  },
-  "HZ_THUMBASBGMASK": {
-    "message": "Couleur du masque et opacité"
-  },
-  "HZ_CAPTION": {
-    "message": "Légende"
-  },
-  "HZ_CAP_POS": {
-    "message": "Position de la légende"
-  },
-  "HZ_CAP_TOP": {
-    "message": "Au-dessus"
-  },
-  "HZ_CAP_BOTTOM": {
-    "message": "En-dessous"
-  },
-  "HZ_CAP_NOSBAR": {
-    "message": "Désactiver l'aide (utile lorsque la barre d'état est masquée)"
-  },
-  "HZ_CAP_WH": {
-    "message": "Afficher les dimensions de l'image/la vidéo"
-  },
-  "HZ_APPEARANCE": {
-    "message": "Apparence"
-  },
-  "HZ_FOLLOW": {
-    "message": "Suivre le curseur lorsque l'image s'estompe"
-  },
-  "HZ_MOVE": {
-    "message": "Déplacer l'aperçu avec le curseur"
-  },
-  "HZ_WAITHIDE": {
-    "message": "Attendre avant d'afficher un nouvel aperçu"
-  },
-  "SC_PREFS": {
-    "message": "Préférences"
-  },
-  "SC_MENU": {
-    "message": "Afficher le menu"
-  },
-  "SC_FLIPH": {
-    "message": "Inverser horizontalement"
-  },
-  "SC_FLIPV": {
-    "message": "Inverser verticalement"
-  },
-  "SC_ROTL": {
-    "message": "Rotation vers la gauche"
-  },
-  "SC_ROTR": {
-    "message": "Rotation vers la droite"
-  },
-  "SC_MORIG": {
-    "message": "Taille initiale"
-  },
-  "SC_MFIT": {
-    "message": "Redimensionnement automatique"
-  },
-  "SC_MFITW": {
-    "message": "Adapter à la largeur"
-  },
-  "SC_MFITH": {
-    "message": "Adapter à la hauteur"
-  },
-  "OP_ZOOM": {
-    "message": "Maj + Clic droit sur une image la place dans une pop-up"
-  },
-  "TLS_SENDIMGTO": {
-    "message": "Envoyer l'image vers..."
-  },
-  "SIV_BUTT_NEW": {
-    "message": "Nouvelle règle"
-  },
-  "SIV_BUTT_DEL": {
-    "message": "Tout retirer ou retirer seulement les éléments sélectionnés"
-  },
-  "SIV_BUTT_TOGGLE": {
-    "message": "Activer/Désactiver tout les éléments ou seulement les éléments sélectionnés"
-  },
-  "SIV_BUTT_IMP": {
-    "message": "Importer"
-  },
-  "SIV_BUTT_EXP": {
-    "message": "Exporter tout ou les éléments sélectionnés.\nCtrl : Exporter dans un nouvel onglet."
-  },
-  "SIV_BUTT_COPY": {
-    "message": "Copier toutes les règles ou les règles sélectionnées dans le presse-papiers."
-  },
-  "SIV_BUTT_UPD": {
-    "message": "Mettre à jour le Filtre"
-  },
-  "SIV_REN_RULE": {
-    "message": "Renommer la règle"
-  },
-  "SIV_DEL_RULE": {
-    "message": "Supprimer la règle"
-  },
-  "SIV_EXP_RULE": {
-    "message": "Exporter la règle.\nCtrl: Exporter dans un nouvel onglet."
-  },
-  "SIV_COPY_RULE": {
-    "message": "Copier la règle dans le presse-papiers."
-  },
-  "SIV_CI": {
-    "message": "Insensible à la casse"
-  },
-  "SIV_DC": {
-    "message": "Déchiffrer l'URL renvoyée par ce paramètre"
-  },
-  "SIV_LOOP": {
-    "message": "Actualiser le Filtre avec l'URL obtenue"
-  },
-  "SIV_USEIMG": {
-    "message": "Préférer \"img\" par rapport à \"link\""
-  },
-  "SIV_UPDALERT": {
-    "message": "• Les règles actuelles seront ajoutées et mises à jour.\n• Les règles commençant par \"_\" seront conservées telles quelles.\n• Les autres règles seront supprimées.\n\nContinuer ?"
-  },
-  "SIV_ERR_EMPTYNAME": {
-    "message": "Le nom d'une règle ne peut être vide !"
-  },
-  "SIV_ERR_DUPENAME": {
-    "message": "Chaque règle doit avoir un nom différent !"
-  },
-  "SIV_DETAILS": {
-    "message": "Glisser avec le bouton <b>Mouse Left</b> pour réorganiser<br><b>Ctrl + Mouse Left</b> : sélectionner (sélection multiple avec <b>Shift</b>)<br><b>Esc</b> : annuler la sélection<br><b>Mouse Right</b> : renommer (<b>Esc</b>/<b>Enter</b> quitte)<br><b>Del</b>, <b>Ctrl + Mouse Right</b> : supprimer<br><b>Ctrl + Space</b>, <b>Shift + Mouse Right</b> : désactiver/activer<br><b>Ctrl + I</b>, <b>Ins</b> : importer<br><b>Ctrl + E</b>, <b>Alt + Mouse Right</b> : exporter<br><b>Ctrl + S</b> : enregistrer"
-  },
-  "GRNT_RULEPERLINE": {
-    "message": "Une règle par ligne. Pour plus d'informations, cliquer sur le bouton Détails ci-dessus."
-  },
-  "PREF_IMPORT": {
-    "message": "Importer les paramètres"
-  },
-  "PREF_EXPORT": {
-    "message": "Exporter les paramètres"
-  },
-  "HZ_PRELOAD_MINIMAL": {
-    "message": "minimal"
-  },
-  "HZ_PRELOAD_TIP": {
-    "message": "<b>pas de préchargement</b> - seule une image à la fois peut se charger\n<b>minimal</b> - plusieurs images peuvent se charger en même temps. Si une image commence à se charger, elle continuera jusqu'au bout, même si le curseur se déplace ailleurs.\n<b>lors du passage de la souris</b> - l'image commence immédiatement à se charger au passage de la souris\n<b>lors du chargement de la page</b> - toutes les images se chargent après l'ouverture de la page"
-  },
-  "HZ_CAP_TEXT": {
-    "message": "Montrer la légende"
-  },
-  "HZ_FZMODE": {
-    "message": "Mode déplacement"
-  },
-  "HZ_FZMODE_FOLLOW": {
-    "message": "Déplacer près du curseur"
-  },
-  "HZ_FZMODE_DRAG": {
-    "message": "Déplacer en glissant la souris"
-  },
-  "HZ_FZMODE_TIP": {
-    "message": "La première option centrera l'image si elle est plus petite que l'écran, ou, dans le cas contraire, effectuera un zoom proportionnel à l'endroit de l'image où se trouve le curseur. Sa position suivra les mouvements de la souris.\nLa deuxième option rend l'image immobile, mais elle peut être déplacée en faisant glisser la souris."
-  },
-  "HZ_RESIZEMODE": {
-    "message": "Mode de redimensionnement"
-  },
-  "HZ_RESIZEMODE_MEMORY": {
-    "message": "Se souvenir du dernier utilisé"
-  },
-  "HZ_CAP_STYLE": {
-    "message": "Style de la légende"
-  },
-  "HZ_CAP_STYLE_DARK": {
-    "message": "sombre"
-  },
-  "HZ_CAP_STYLE_LIGHT": {
-    "message": "clair"
-  },
-  "HZ_MARKONHOVER_TIP": {
-    "message": "Lorsque le curseur de la souris passe sur un lien ou une vignette et qu’il y a quelque chose à zoomer :\n• le contour de <span style=\"padding: 1px; translate: -1px -1px; outline: rgb(255, 120, 120) dashed 2px; box-shadow: white 0px 0px 0px 2px; border-radius: 2px;\">la cible</span> peut être modifié (peut être personnalisé en mode avancé)\n• et/ou <b class=\"cur_zmin\">le curseur peut être modifié</b>"
-  },
-  "HZ_FULLSPACE_TIP": {
-    "message": "Cette option permet à l'aperçu de s'étendre sous le curseur, si il n'a pas assez de place entre le curseur et le bord de la page.\nSi la position est réglée sur \"centre\" (option précédente), l'activation de cette option n'a aucun effet, car l'aperçu prendra obligatoirement tout l'espace disponible."
-  },
-  "HZ_PILEWHEEL": {
-    "message": "Faire défiler les albums avec la molette"
-  },
-  "HZ_PILEWHEEL_TIP": {
-    "message": "La molette peut être utilisée pour se déplacer d'un élément à l'autre d'un album, en plus des raccourcis.\nSi activée, cette option empêchera la page de défiler tant que l'aperçu est visible.\nEn zoom maximum, la fonction par défaut de la molette est le zoom. Pour passer d'une image à l'autre, il faut alors utiliser la molette dans le coin supérieur gauche (50x50px) de l'écran ou sur le nombre d'images, près de la légende."
-  },
-  "HZ_FZONPRESS": {
-    "message": "Activer avec le clic-droit"
-  },
-  "HZ_HISTORY": {
-    "message": "Ajouter les liens survolés à l'historique"
-  },
-  "HZ_HISTORY_TIP": {
-    "message": "Cette option considère automatiquement le lien survolé comme visité, au moment où l'aperçu apparaît.\nPour les albums, vous devez avoir au moins vu les deux premières images.\nIl est possible d'ajouter les liens manuellement en utilisant un raccourci (voir plus bas). Si le lien est déjà dans l'historique, il sera alors supprimé.\n<b>Maj + raccourci</b> permet d'activer/désactiver cette option."
-  },
-  "IMPR_CLEAR_DATA": {
-    "message": "Effacer les données avant d'importer"
-  },
-  "IMPR_FROM_FILE": {
-    "message": "Depuis un fichier"
-  },
-  "IMPR_FROM_TEXT": {
-    "message": "Depuis un texte"
-  },
-  "IMPR_IMPORT": {
-    "message": "Importer"
-  },
-  "IMPR_OVERWRITE": {
-    "message": "Écraser données existantes"
-  },
-  "LANGUAGE": {
-    "message": "Langue"
-  },
-  "TRANSLATIONS": {
-    "message": "Traductions"
-  },
-  "TRANSLATIONS_TIP": {
-    "message": "Si vous souhaitez devenir un traducteur, envoyez-moi un mail à <a data-mail>cette adresse</a> en indiquant les langues que vous parlez."
-  },
-  "TRANSLATORS": {
-    "message": "Traducteurs"
-  },
-  "HZ_ENDIS_RIGHT_BUTTON": {
-    "message": "clic droit"
-  },
-  "SIV_AUTOUPDATE": {
-    "message": "Mettre le filtre à jour automatiquement"
-  },
-  "ADVANCED": {
-    "message": "Avancé"
-  },
-  "HZ_SCOFFININPUT": {
-    "message": "Désactiver les raccourcis lors de l'écriture de texte"
-  },
-  "HZ_CSS": {
-    "message": "Style personnalisé (CSS)"
-  },
-  "HZ_MARKONHOVER_CR": {
-    "message": "changer le curseur"
-  },
-  "HZ_HIDEIDLECURSOR": {
-    "message": "Cacher le curseur lorsqu'il est immobile au-dessus de l'aperçu"
-  },
-  "HZ_PLACEMENT_NOCOVER": {
-    "message": "ne pas recouvrir"
-  },
-  "HZ_MINPOPUPDISTANCE": {
-    "message": "Distance minimum entre l'aperçu et le curseur"
-  },
-  "HZ_HIDEIDLECURSOR_TIP": {
-    "message": "<b>-1</b> - toujours visible\n<b>0-49</b> - toujours masqué\n<b>&gt;=50</b> - masquer après le temps indiqué (ms)"
-  },
-  "HZ_FZONPRESS_CLICK": {
-    "message": "clic"
-  },
-  "HZ_FZONPRESS_LONG": {
-    "message": "clic prolongé"
-  },
-  "SIV_CACHERES": {
-    "message": "Mettre le contenu traité dans le cache"
-  },
-  "HZ_PLACEMENT_CURCENTER": {
-    "message": "curseur au centre de l'aperçu"
-  },
-  "HZ_PILECYCLE": {
-    "message": "Faire défiler les albums de façon cyclique"
-  },
-  "APP_INSTALLED": {
-    "message": "L'extension vient d'être installée !"
-  },
-  "APP_UPDATED": {
-    "message": "L'extension vient d'être mise à jour!"
-  },
-  "GRNT_HELP": {
-    "message": "Syntaxe de base: <b>operator:URL</b>\nOpérateurs: <b>!</b> (bloquer), <b>~</b> (autoriser).\nDébutez une ligne par un <b>;</b> (point-virgule) pour la rendre inactive.\nDupliquez l'opérateur pour utiliser des expressions normales.\n* (astérisque) = toutes les URL.\n\nN'autoriser que sur imgur\n<code>!:*\n~:https://imgur.com/</code>\n<br>\nBloquer quelques sites\n<code>!:flickr.com/\n!:youtube.com/\n!!:^https?://www\\.ebay\\.\n!!:^ftp://</code>\n\nSur reddit, n'autoriser que /r/pics et /r/funny\n<code>!:https://www.reddit.com/\n~~:^https://www\\.reddit\\.com/r/(?:pics|funny)/</code>"
-  },
-  "APP_VERSIONINFO": {
-    "message": "Jetez un coup d’œil aux <a data-hl>nouveautés</a> de cette version, et au <a data-cl>changelog</a> !"
-  },
-  "HZ_DELAYONIDLE": {
-    "message": "Réinitialiser le délai après un mouvement de souris"
-  },
-  "HZ_PILEWHEEL_ON": {
-    "message": "activé"
-  },
-  "HZ_PILEWHEEL_HORIZ_ONLY": {
-    "message": "seulement lors d'un défilement horizontal"
-  },
-  "HZ_CAP_LINKTEXT": {
-    "message": "Utiliser le texte du lien comme légende"
-  },
-  "HZ_MEDIAVOLUME": {
-    "message": "Volume par défaut des médias (%)"
-  },
-  "HZ_MEDIAVOLORIENT": {
-    "message": "Orientation du contrôle du volume"
-  },
-  "HZ_MEDIAVOLORIENT_VERTICAL": {
-    "message": "Verticale"
-  },
-  "HZ_MEDIAVOLORIENT_HORIZONTAL": {
-    "message": "Horizontale"
-  },
-  "HZ_SCROLLDELAY": {
-    "message": "Délai de défilement (ms)"
-  },
-  "APP_READY": {
-    "message": "Super! \"Imagus\" est prêt."
-  },
-  "SIV_LOCALALERT": {
-    "message": "Charger le tamis par défaut ?"
-  },
-  "SIV_FORMAT_JS": {
-    "message": "Formater le code JavaScript"
-  },
-  "HZ_CAP_WRAP": {
-    "message": "Envelopper la légende par défaut"
-  },
-  "ALLOW_USER_SCRIPTS": {
-    "message": "Pour continuer, vous devez autoriser les scripts utilisateur dans <a href=\"#\">les détails de l’extension</a>. Revenez ensuite ici."
-  },
-  "ALLOW_DEV_MODE": {
-    "message": "Pour continuer, vous devez activer le mode développeur sur la <a href=\"#\">page des extensions</a>. Revenez ensuite ici."
-  },
-  "SIV_TOG_RULE": {
-    "message": "Désactiver/activer la règle"
-  },
-  "HZ_HOVER_CSS": {
-    "message": "Style des éléments zoomables (CSS)"
-  },
-  "HZ_MARKONHOVER_STYLED": {
-    "message": "contour (style personnalisé)"
-  },
-  "HZ_MARKONHOVER_BOTH": {
-    "message": "les deux"
-  },
-  "IMPR_HINT": {
-    "message": "Esc : fermer | Ctrl + Enter : importer à partir du texte | Alt + R : remplacer les données | Alt + C : effacer les données"
-  },
-  "HZ_FZDEFAULT": {
-    "message": "Visualisez toujours en mode zoom complet"
-  },
-  "SC_SCRLVIDWITHKEY": {
-    "message": "Ctrl doit être maintenu pour faire défiler la vidéo"
-  },
-  "SAVE_ALERT": {
-    "message": "Vous devez enregistrer les modifications ou actualiser la page"
-  },
-  "ALLOW_USER_SCRIPTS_FF": {
-    "message": "Pour continuer, vous devez <a href=\"#\">autoriser les scripts utilisateur</a>."
-  },
-  "HZ_FZTOOLBAR": {
-    "message": "Afficher la barre d'outils"
-  },
-  "TOOLBAR_IMG": {
-    "message": "en survolant l'image"
-  },
-  "TOOLBAR_CORNER": {
-    "message": "en survolant le coin supérieur droit"
-  },
-  "DEBUG_RULES": {
-    "message": "Activer le débogage des règles"
-  },
-  "HZ_SMOOTHSCROLL": {
-    "message": "Prise en charge du défilement fluide (trackpad / souris à défilement fluide)"
-  },
-  "ADD_TO_IGNORE_LIST": {
-    "message": "Ajouter cet élément à la liste des éléments ignorés ?"
-  },
-  "CANNOT_FIND_URL": {
-    "message": "Impossible de trouver l'URL de cet élément"
-  },
-  "DOWNLOAD_FAILED": {
-    "message": "Le téléchargement a échoué"
-  },
-  "GALLERY": {
-    "message": "Galerie"
-  },
-  "GOTO_SEARCH": {
-    "message": "Aller à / Rechercher"
-  },
-  "GRNT_ELEMENT": {
-    "message": "Règles d'image/lien (ignorer l'élément) :"
-  },
-  "GRNT_WEBSITE": {
-    "message": "Règles du site :"
-  },
-  "HIDE_TOOLBAR": {
-    "message": "Masquer la barre d'outils"
-  },
-  "HZ_AUTOPLAY": {
-    "message": "Lecture automatique"
-  },
-  "HZ_CAP_OVER": {
-    "message": "Afficher la légende sur l'image"
-  },
-  "HZ_FZTOOLBAR_BTNS": {
-    "message": "Boutons de la barre d'outils"
-  },
-  "HZ_HIDECONTROLSDELAY": {
-    "message": "Les contrôles se cachent après"
-  },
-  "HZ_MEDIA": {
-    "message": "Médias"
-  },
-  "HZ_MEDIALOOP": {
-    "message": "Comportement en boucle multimédia"
-  },
-  "HZ_MEDIALOOP_ALWAYS": {
-    "message": "Toujours en boucle"
-  },
-  "HZ_MEDIALOOP_DEFAULT": {
-    "message": "Par défaut (média court uniquement)"
-  },
-  "HZ_MEDIALOOP_NEVER": {
-    "message": "Ne jamais boucler"
-  },
-  "HZ_TOOLBAR_BTNS_TIP": {
-    "message": "Boutons possibles :\n<b>X</b> - masquer la barre d'outils\n<b>S</b> - enregistrer (télécharger)\n<b>O</b> - ouvrir dans un nouvel onglet/fenêtre\n<b>C</b> - copier l'URL (ou l'album)\n<b>T</b> - copier le texte de la légende\n<b>I</b> - copier une image ou une image vidéo\n<b>G</b> - mode galerie\n<b>#</b> - aller à / rechercher\n<b>R</b> - faire pivoter\n<b>F</b> - basculer en plein écran\n<b>P</b> - ouvrir les préférences\n\nPar défaut : XSOCTIG#RP"
-  },
-  "IGNORE_ELEMENT": {
-    "message": "Ignorer l'élément..."
-  },
-  "INVALID_URL": {
-    "message": "URL invalide"
-  },
-  "OPEN_IN_NEW_TAB": {
-    "message": "Ouvrir dans un nouvel onglet\n+Ctrl/Clic central de la souris : arrière-plan\n+Shift : fenêtre contextuelle"
-  },
-  "OPTIONS": {
-    "message": "Possibilités"
-  },
-  "PREFERENCES": {
-    "message": "Possibilités"
-  },
-  "ROTATE_RIGHT": {
-    "message": "Tourner dans le sens des aiguilles d'une montre"
-  },
-  "SAVE": {
-    "message": "Sauvegarder"
-  },
-  "SC_MZOOMLOCK": {
-    "message": "Verrouillage du zoom"
-  },
-  "TOOLBAR_ALWAYS": {
-    "message": "toujours"
-  },
-  "TOOLBAR_NEVER": {
-    "message": "jamais"
-  },
-  "HZ_ACTIVATION": {
-    "message": "Activation"
-  },
-  "GET_HELP": {
-    "message": "Obtenir de l'aide"
-  },
-  "HZ_ACTIONS": {
-    "message": "Actes"
-  },
-  "HZ_CSS_OPTIONS": {
-    "message": "Style personnalisé pour la page d'options (CSS)"
-  },
-  "HZ_GENERAL": {
-    "message": "Général"
-  },
-  "RESET_CONFIRM": {
-    "message": "Réinitialiser tous les paramètres et filtrer par défaut ?"
-  },
-  "SIV_RULES_CNT": {
-    "message": "Nombre total de règles (nombre de règles actives)"
-  },
-  "SC_MFITBOTH": {
-    "message": "Ajuster aux deux"
-  },
-  "HZ_INVERTWHEEL": {
-    "message": "Inverser le sens de la molette de la souris (volume et barre de lecture)"
-  },
-  "HZ_HIDECONTROLS_TIP": {
-    "message": "<b>-1</b> - toujours masqué\n<b>0</b> - toujours visible\n<b>&gt;0</b> - masquer après le délai spécifié (ms)\n\nÉgalement visible lorsque la lecture est en pause et lorsque la barre d'espace est maintenue enfoncée. Peut être activé ou désactivé avec Maj+Espace."
-  },
-  "HZ_SAVEDIR": {
-    "message": "Dossier dans Téléchargements pour enregistrer"
-  },
-  "HZ_SAVEDIR_TIP": {
-    "message": "Sous-dossier dans le dossier Téléchargements du navigateur. Laissez ce champ vide pour enregistrer directement dans Téléchargements.\nVous pouvez utiliser ces variables :\n• <b>{page_domain}</b> - le domaine de la page depuis laquelle vous enregistrez\n• <b>{link_domain}</b> - le domaine de l’URL sur laquelle vous placez le curseur\n• <b>{file_domain}</b> - le domaine de l’URL que vous téléchargez\n• <b>{y}</b> - l’année en cours\n• <b>{m}</b> - le mois en cours (01-12)\n• <b>{d}</b> - le jour en cours (01-31)\n• <b>.</b> ou <b>/</b> - enregistrer directement dans Téléchargements, tout en essayant de remplacer les autres extensions\n\nExemple : <b>Imagus/{page_domain}/{y}{m}{d}</b>"
-  },
-  "HZ_SCALEUP": {
-    "message": "Agrandir les petites images pour les adapter à la fenêtre"
-  },
-  "HZ_SCALEUP_TIP": {
-    "message": "Peut également être basculé avec un raccourci clavier."
-  },
-  "COPY_URL": {
-    "message": "Copier l’URL\nDouble-clic : copier l’album entier"
-  },
-  "CLEAR": {
-    "message": "Effacer"
-  },
-  "COPY_CAPTION": {
-    "message": "Copier le texte de la légende"
-  },
-  "SEARCH_TIP": {
-    "message": "Les expressions régulières peuvent être utilisées.\nTerminez par un espace pour rechercher également dans les notes.\nTerminez par deux espaces pour rechercher dans tous les champs.\nEntrez un numéro pour trouver une règle par son index.\nCommencez par <b>!</b> pour inverser la recherche."
-  },
-  "ALLRULES": {
-    "message": "Toutes les règles"
-  },
-  "COPY_CAPTION_DONE": {
-    "message": "Texte de légende copié"
-  },
-  "COPY_IMG": {
-    "message": "Copier l'image"
-  },
-  "COPY_IMG_DONE": {
-    "message": "Image copiée"
-  },
-  "COPY_IMG_FAIL": {
-    "message": "Échec de la copie de l'image"
-  },
-  "COPY_IMG_START": {
-    "message": "Copie d'images..."
-  },
-  "COPY_URLS_DONE": {
-    "message": "Toutes les URL copiées"
-  },
-  "COPY_URL_DONE": {
-    "message": "URL copiée"
-  },
-  "DOWNLOAD_DONE": {
-    "message": "Téléchargement terminé"
-  },
-  "DOWNLOAD_START": {
-    "message": "Téléchargement..."
-  },
-  "ASYNC_RULES": {
-    "message": "Forcer les requêtes asynchrones"
-  },
-  "FULLSCREEN": {
-    "message": "Plein écran"
-  },
-  "HZ_CURSORHINTS": {
-    "message": "Afficher les icônes d'action de la molette près du curseur"
-  },
-  "HZ_DISPLAYMESSAGES": {
-    "message": "Afficher les messages d’information"
-  },
-  "HZ_USEANIMATIONS": {
-    "message": "Utiliser des transitions fluides"
-  },
-  "SC_FULLSCREEN": {
-    "message": "basculer en plein écran"
-  },
-  "TOOLBAR_EXPANDED": {
-    "message": "toujours déployée"
-  },
-  "SC_ACTION_POPUP_CANCEL": {
-    "message": "Annuler un aperçu qui n'est pas encore apparu"
-  },
-  "SC_ACTION_MEDIA_PLAY_PAUSE": {
-    "message": "Lecture ou pause (maintenir pour une vitesse double)"
-  },
-  "SC_ACTION_GENERAL_PRELOAD": {
-    "message": "Précharger les images de cette page"
-  },
-  "SC_ACTION_GENERAL_TOGGLE_SITE": {
-    "message": "Activer ou désactiver Imagus pour ce site"
-  },
-  "SC_ACTION_SAVE_SAVE": {
-    "message": "Enregistrer"
-  },
-  "SC_ACTION_SAVE_COPY_IMAGE": {
-    "message": "Copier l'image ou l'image vidéo"
-  },
-  "SC_ACTION_SAVE_COPY_URL": {
-    "message": "Copier l'URL (appuyer deux fois pour la légende)"
-  },
-  "SC_ACTION_VIEW_ZOOM_IN": {
-    "message": "Zoom avant"
-  },
-  "SC_ACTION_VIEW_ZOOM_OUT": {
-    "message": "Zoom arrière"
-  },
-  "SC_ACTION_ALBUM_GRID": {
-    "message": "Afficher ou masquer la grille de l'album"
-  },
-  "SC_ACTION_VIEW_HI_RES": {
-    "message": "Basculer entre haute et basse résolution"
-  },
-  "SC_ACTION_VIEW_HI_RES_DEFAULT": {
-    "message": "Changer la résolution et inverser le réglage par défaut jusqu'au rechargement de la page"
-  },
-  "SC_ACTION_POPUP_HIDE": {
-    "message": "Masquer l'aperçu et arrêter le chargement"
-  },
-  "SC_ACTION_VIEW_FULL_ZOOM": {
-    "message": "Activer ou quitter le zoom maximum"
-  },
-  "SC_ACTION_VIEW_FULL_ZOOM_OTHER_MODE": {
-    "message": "Ouvrir le zoom maximum dans l'autre mode déplacement, ou changer de mode"
-  },
-  "SC_ACTION_MEDIA_CONTROLS": {
-    "message": "Afficher ou masquer les commandes du lecteur"
-  },
-  "SC_ACTION_MEDIA_FORWARD": {
-    "message": "Avancer de 5 secondes"
-  },
-  "SC_ACTION_MEDIA_BACK": {
-    "message": "Reculer de 5 secondes"
-  },
-  "SC_ACTION_MEDIA_FORWARD_LONG": {
-    "message": "Avancer de 15 secondes"
-  },
-  "SC_ACTION_MEDIA_BACK_LONG": {
-    "message": "Reculer de 15 secondes"
-  },
-  "SC_ACTION_MEDIA_VOLUME_UP": {
-    "message": "Augmenter le volume"
-  },
-  "SC_ACTION_MEDIA_VOLUME_DOWN": {
-    "message": "Baisser le volume"
-  },
-  "SC_ACTION_MEDIA_FASTER": {
-    "message": "Plus rapide"
-  },
-  "SC_ACTION_MEDIA_SLOWER": {
-    "message": "Plus lent"
-  },
-  "SC_ACTION_ALBUM_NEXT": {
-    "message": "Élément suivant"
-  },
-  "SC_ACTION_ALBUM_PREVIOUS": {
-    "message": "Élément précédent"
-  },
-  "SC_ACTION_ALBUM_FORWARD5": {
-    "message": "Avancer de 5 éléments"
-  },
-  "SC_ACTION_ALBUM_BACK5": {
-    "message": "Reculer de 5 éléments"
-  },
-  "SC_ACTION_ALBUM_FIRST": {
-    "message": "Premier élément"
-  },
-  "SC_ACTION_ALBUM_LAST": {
-    "message": "Dernier élément"
-  },
-  "SC_ACTION_ALBUM_JUMP": {
-    "message": "Aller à un numéro d'élément ou rechercher dans les légendes"
-  },
-  "SC_ACTION_MEDIA_NEXT_FRAME": {
-    "message": "Image suivante (audio : avancer de 4 secondes)"
-  },
-  "SC_ACTION_MEDIA_PREVIOUS_FRAME": {
-    "message": "Image précédente (audio : reculer de 4 secondes)"
-  },
-  "SC_ACTION_VIEW_SCALE_UP": {
-    "message": "Activer ou désactiver l'agrandissement des petites images"
-  },
-  "SC_ACTION_VIEW_FULL_SPACE": {
-    "message": "Activer ou désactiver l'utilisation de tout l'espace disponible"
-  },
-  "SC_ACTION_CAPTION_WRAP": {
-    "message": "Activer ou désactiver le retour à la ligne de la légende"
-  },
-  "SC_ACTION_CAPTION_CYCLE": {
-    "message": "Changer les informations affichées dans la légende"
-  },
-  "SC_ACTION_GENERAL_HISTORY": {
-    "message": "Ajouter à l'historique ou en retirer"
-  },
-  "SC_ACTION_GENERAL_AUTO_HISTORY": {
-    "message": "Activer ou désactiver l'historique automatique jusqu'au rechargement de la page"
-  },
-  "SC_ACTION_OPEN_SEND_TO": {
-    "message": "Envoyer l'image vers les sites sélectionnés"
-  },
-  "SC_ACTION_OPEN_SEND_TO_BACKGROUND": {
-    "message": "Envoyer l'image vers les sites sélectionnés, dans des onglets en arrière-plan"
-  },
-  "SC_ACTION_OPEN_TAB": {
-    "message": "Ouvrir dans un nouvel onglet"
-  },
-  "SC_ACTION_OPEN_BACKGROUND_TAB": {
-    "message": "Ouvrir dans un onglet en arrière-plan"
-  },
-  "SC_ACTION_OPEN_WINDOW": {
-    "message": "Ouvrir dans une fenêtre contextuelle"
-  },
-  "SC_ACTION_MEDIA_MUTE": {
-    "message": "Couper ou rétablir le son"
-  },
-  "SC_ACTION_MEDIA_JUMP_TO_START": {
-    "message": "Revenir au début"
-  },
-  "SC_ACTION_MEDIA_JUMP_TO_PERCENT": {
-    "message": "Aller à $1 %"
-  },
-  "SC_GROUP_POPUP": {
-    "message": "Aperçu"
-  },
-  "SC_GROUP_VIEW": {
-    "message": "Affichage et zoom maximum"
-  },
-  "SC_GROUP_ALBUM": {
-    "message": "Album"
-  },
-  "SC_GROUP_MEDIA": {
-    "message": "Vidéo et audio"
-  },
-  "SC_GROUP_CAPTION": {
-    "message": "Légende"
-  },
-  "SC_GROUP_SAVE": {
-    "message": "Enregistrement et copie"
-  },
-  "SC_GROUP_OPEN": {
-    "message": "Ouverture et envoi"
-  },
-  "SC_GROUP_GENERAL": {
-    "message": "Général"
-  },
-  "SC_NOTE_SEEK_IN_ALBUMS": {
-    "message": "dans les albums, uniquement lorsque « Utiliser les touches simples Droite/\u2060Gauche pour naviguer dans les vidéos des albums » est activé"
-  },
-  "SC_KEY_MIDDLE_BUTTON": {
-    "message": "Clic central"
-  },
-  "SC_KEY_BACK_BUTTON": {
-    "message": "Bouton Précédent"
-  },
-  "SC_KEY_FORWARD_BUTTON": {
-    "message": "Bouton Suivant"
-  },
-  "SC_KEY_BACKSPACE": {
-    "message": "Retour arrière"
-  },
-  "SC_KEY_TAB": {
-    "message": "Tab"
-  },
-  "SC_KEY_ESC": {
-    "message": "Échap"
-  },
-  "SC_KEY_SPACE": {
-    "message": "Espace"
-  },
-  "SC_KEY_ENTER": {
-    "message": "Entrée"
-  },
-  "SC_KEY_INSERT": {
-    "message": "Inser"
-  },
-  "SC_KEY_DELETE": {
-    "message": "Suppr"
-  },
-  "SC_KEY_HOME": {
-    "message": "Début"
-  },
-  "SC_KEY_END": {
-    "message": "Fin"
-  },
-  "SC_KEY_PAGE_UP": {
-    "message": "Page préc."
-  },
-  "SC_KEY_PAGE_DOWN": {
-    "message": "Page suiv."
-  },
-  "SC_KEY_LEFT": {
-    "message": "Gauche"
-  },
-  "SC_KEY_UP": {
-    "message": "Haut"
-  },
-  "SC_KEY_RIGHT": {
-    "message": "Droite"
-  },
-  "SC_KEY_DOWN": {
-    "message": "Bas"
-  },
-  "SC_KEY_CTRL": {
-    "message": "Ctrl"
-  },
-  "SC_KEY_SHIFT": {
-    "message": "Maj"
-  },
-  "SC_KEY_ALT": {
-    "message": "Alt"
-  },
-  "SC_KEY_META": {
-    "message": "Méta"
-  },
-  "SC_KEY_OPTION": {
-    "message": "Option"
-  },
-  "SC_KEY_COMMAND": {
-    "message": "Cmd"
-  },
-  "SC_KEY_TAP": {
-    "message": "$1 (appui court)"
-  },
-  "SC_CONTEXT_PENDING": {
-    "message": "Aperçu en attente"
-  },
-  "SC_CONTEXT_POPUP": {
-    "message": "Aperçu"
-  },
-  "SC_CONTEXT_VISIBLE": {
-    "message": "Aperçu affiché"
-  },
-  "SC_CONTEXT_FULL_ZOOM": {
-    "message": "Zoom maximum"
-  },
-  "SC_CONTEXT_ALBUM": {
-    "message": "Album"
-  },
-  "SC_CONTEXT_VIDEO": {
-    "message": "Vidéo/audio"
-  },
-  "SC_CONTEXT_IMAGE": {
-    "message": "Image"
-  },
-  "SC_CONTEXT_SINGLE_ARROW_SEEK": {
-    "message": "Navigation par flèche simple"
-  },
-  "SC_CONTEXT_NOT": {
-    "message": "pas $1"
-  },
-  "SC_CONTEXT_OR": {
-    "message": "ou"
-  },
-  "SC_NOTE_ONLY_WHEN": {
-    "message": "uniquement quand : $1"
-  },
-  "SC_EDITOR_STOP_LISTENING": {
-    "message": "Arrêter la capture"
-  },
-  "SC_EDITOR_LISTENING_PROMPT": {
-    "message": "Appuyez sur une touche ou un bouton de la souris…"
-  },
-  "SC_EDITOR_SEARCH_PLACEHOLDER": {
-    "message": "Rechercher des actions ou des touches"
-  },
-  "SC_EDITOR_CLEAR_SEARCH": {
-    "message": "Effacer la recherche"
-  },
-  "SC_EDITOR_KEY_SEARCH_TITLE": {
-    "message": "Cliquez, puis appuyez sur une touche ou un bouton de la souris pour trouver les actions associées"
-  },
-  "SC_EDITOR_ACTION_FILTER_TITLE": {
-    "message": "Filtrer les actions selon que leurs raccourcis ont été modifiés ou non"
-  },
-  "SC_EDITOR_STATUS_FILTER_TITLE": {
-    "message": "Filtrer les actions selon l'état de leurs raccourcis"
-  },
-  "SC_EDITOR_CLEAR_FILTERS": {
-    "message": "Effacer les filtres"
-  },
-  "SC_EDITOR_CLEAR_FILTERS_TITLE": {
-    "message": "Afficher toutes les actions : réinitialiser les deux menus et effacer la recherche"
-  },
-  "SC_EDITOR_RESET_HEADING": {
-    "message": "Réinitialiser les raccourcis"
-  },
-  "SC_EDITOR_RESET_DESCRIPTION": {
-    "message": "Rétablir les raccourcis par défaut de chaque action en supprimant toutes vos modifications."
-  },
-  "SC_EDITOR_RESET_ALL": {
-    "message": "↺ Réinitialiser tous les raccourcis…"
-  },
-  "SC_EDITOR_RESET_ALL_CONFIRM": {
-    "message": "Voulez-vous vraiment rétablir les raccourcis par défaut de toutes les actions ?"
-  },
-  "SC_EDITOR_FILTER_ALL": {
-    "message": "Toutes"
-  },
-  "SC_EDITOR_FILTER_MODIFIED": {
-    "message": "Modifiés"
-  },
-  "SC_EDITOR_FILTER_DEFAULT": {
-    "message": "Par défaut"
-  },
-  "SC_EDITOR_FILTER_ANY_STATUS": {
-    "message": "Tous les états"
-  },
-  "SC_EDITOR_FILTER_NOT_SET": {
-    "message": "Non défini"
-  },
-  "SC_EDITOR_FILTER_SET": {
-    "message": "Défini"
-  },
-  "SC_EDITOR_FILTER_UNIQUE": {
-    "message": "Unique"
-  },
-  "SC_EDITOR_FILTER_CONFLICTING": {
-    "message": "En conflit"
-  },
-  "SC_EDITOR_FILTER_SHARED": {
-    "message": "Partagé"
-  },
-  "SC_EDITOR_FILTER_REUSED": {
-    "message": "En conflit / Partagé"
-  },
-  "SC_EDITOR_SHOW_CONFLICTING": {
-    "message": "Afficher les actions avec des raccourcis en conflit"
-  },
-  "SC_EDITOR_SHOW_SHARED": {
-    "message": "Afficher les actions avec des raccourcis partagés"
-  },
-  "SC_EDITOR_CONFLICTING_SHORTCUT": {
-    "message": "⚠ $1 raccourci en conflit"
-  },
-  "SC_EDITOR_CONFLICTING_SHORTCUTS": {
-    "message": "⚠ $1 raccourcis en conflit"
-  },
-  "SC_EDITOR_SHARED_SHORTCUT": {
-    "message": "$1 raccourci partagé"
-  },
-  "SC_EDITOR_SHARED_SHORTCUTS": {
-    "message": "$1 raccourcis partagés"
-  },
-  "SC_EDITOR_KEY_SEARCH_LABEL": {
-    "message": "Trouver les actions associées à une touche"
-  },
-  "SC_EDITOR_NO_MATCHES": {
-    "message": "Aucune action correspondante."
-  },
-  "SC_EDITOR_RESET_ACTION": {
-    "message": "Modifié : cliquez pour rétablir les raccourcis par défaut de cette action"
-  },
-  "SC_EDITOR_BINDING_NOTE": {
-    "message": "$1 : $2."
-  },
-  "SC_EDITOR_ADD": {
-    "message": "Ajouter"
-  },
-  "SC_EDITOR_ADD_TITLE": {
-    "message": "Ajouter un raccourci : cliquez, puis appuyez dessus"
-  },
-  "SC_EDITOR_NEW_SHORTCUT_FOR": {
-    "message": "Nouveau raccourci pour $1 : appuyez sur une touche ou un bouton de la souris"
-  },
-  "SC_EDITOR_QUOTED": {
-    "message": "« $1 »"
-  },
-  "SC_EDITOR_LIST_AND": {
-    "message": "$1 et $2"
-  },
-  "SC_EDITOR_ACTIVATION_KEY_CONFLICT": {
-    "message": "$1 ne lance jamais cette action : maintenir cette touche active les aperçus, donc un appui court ne peut pas être un raccourci."
-  },
-  "SC_EDITOR_CONFLICT_ONE": {
-    "message": "$1 ne lance jamais cette action : $2 a la priorité partout où elle s'applique."
-  },
-  "SC_EDITOR_CONFLICT_MANY": {
-    "message": "$1 ne lance jamais cette action : $2 ont la priorité partout où elles s'appliquent."
-  },
-  "SC_EDITOR_SHARED_ONE": {
-    "message": "$1 est partagé avec $2, qui a la priorité lorsqu'elle s'applique aussi."
-  },
-  "SC_EDITOR_SHARED_MANY": {
-    "message": "$1 est partagé avec $2, qui ont la priorité lorsqu'elles s'appliquent aussi."
-  },
-  "SC_EDITOR_REMOVE_HERE": {
-    "message": "Supprimer $1 ici"
-  },
-  "SC_EDITOR_REMOVE_FROM": {
-    "message": "Supprimer de $1"
-  },
-  "SC_EDITOR_TAKES_PRIORITY": {
-    "message": "A la priorité sur $1"
-  },
-  "SC_EDITOR_REMOVE": {
-    "message": "Supprimer"
-  },
-  "SC_SINGLE_ARROW_SEEK": {
-    "message": "Utiliser les touches simples <b>Droite/Gauche</b> pour naviguer dans les vidéos des albums"
-  },
-  "SC_EDITOR_HEADING": {
-    "message": "Raccourcis clavier et souris"
-  },
-  "SC_EDITOR_ISSUES": {
-    "message": "Problèmes : $1"
-  },
-  "SC_EDITOR_ISSUES_CONFLICTS": {
-    "message": "⚠ Conflits ($1)"
-  },
-  "SC_EDITOR_ISSUES_SHARED": {
-    "message": "Partagés ($1)"
-  },
-  "HZ_ENABLED_PAGE_RELOAD": {
-    "message": "Activer jusqu’au rechargement de la page"
-  },
-  "SIV_FULL_RULE": {
-    "message": "Développer/réduire la règle sur toute la fenêtre"
-  },
-  "SIV_TEST_REGEX": {
-    "message": "Tester l’expression régulière"
-  },
-  "SIV_REGEX": {
-    "message": "Expression régulière"
-  },
-  "SIV_TEST_STRING": {
-    "message": "Chaînes de test (une par ligne)"
-  },
-  "SIV_TEST": {
-    "message": "Tester"
-  },
-  "SIV_CLOSE": {
-    "message": "Fermer"
-  },
-  "SIV_APPLY": {
-    "message": "Appliquer"
-  },
-  "SIV_CANCEL": {
-    "message": "Annuler"
-  },
-  "SIV_INVALID_REGEX": {
-    "message": "Expression régulière invalide"
-  },
-  "SIV_MATCH": {
-    "message": "Correspondance"
-  },
-  "SIV_NO_MATCH": {
-    "message": "Aucune correspondance"
-  },
-  "SIV_MATCHED_TEXT": {
-    "message": "Texte correspondant"
-  },
-  "SIV_MATCHED_EMPTY": {
-    "message": "Chaîne vide correspondante"
-  },
-  "SIV_GROUP": {
-    "message": "Groupe"
-  },
-  "SIV_UNDEFINED": {
-    "message": "indéfini"
-  },
-  "EDIT_SITE_RULE": {
-    "message": "Modifier la règle du site..."
-  },
-  "HZ_CURSORHINTSONHOVERED": {
-    "message": "Afficher des indices du curseur au lieu de changer le curseur"
-  },
-  "SC_ACTION_EDIT_SITE_RULE": {
-    "message": "Modifier la règle du site actuel"
-  },
-  "SIV_ERR_EMPTYRULE": {
-    "message": "Échec de l’enregistrement — il manque à la règle : Nom, Lien ou Image."
-  },
-  "SIV_ERR_MISSINGFIELDS": {
-    "message": "Échec de l’enregistrement — il manque à la règle : Lien ou Image."
-  }
+	"APP_DESCRIPTION": {
+		"message": "Élargissez les vignettes et faites apparaitre images et vidéos en survolant les liens."
+	},
+	"NAV_SIEVE": {
+		"message": "Filtre"
+	},
+	"NAV_GRANTS": {
+		"message": "Permissions"
+	},
+	"NAV_INFO": {
+		"message": "Infos"
+	},
+	"SHORTCUTS": {
+		"message": "Raccourcis"
+	},
+	"PH_CLICKFORSAMPLE": {
+		"message": "cliquez pour avoir un exemple..."
+	},
+	"DISABLED": {
+		"message": "désactivé"
+	},
+	"LOADING": {
+		"message": "Chargement..."
+	},
+	"DETAILS": {
+		"message": "Détails"
+	},
+	"AREYOUSURE": {
+		"message": "Êtes-vous sûr ?"
+	},
+	"DELITEMS": {
+		"message": "Supprimer ces règles ?"
+	},
+	"EMPTY": {
+		"message": "Vide..."
+	},
+	"NOMATCH": {
+		"message": "Aucune concordance trouvée..."
+	},
+	"SEARCH": {
+		"message": "rechercher..."
+	},
+	"INVALIDFORMAT": {
+		"message": "Format invalide !"
+	},
+	"BUTTON_RESET": {
+		"message": "Tout réinitialiser"
+	},
+	"BUTTON_SAVE": {
+		"message": "Sauvegarder"
+	},
+	"HZ_ENABLED": {
+		"message": "Activer"
+	},
+	"HZ_DISABLED": {
+		"message": "Désactiver"
+	},
+	"HZ_ENDIS_WHEN": {
+		"message": "lorsque j’appuie sur"
+	},
+	"HZ_ENDIS_NONE": {
+		"message": "rien"
+	},
+	"HZ_ENDIS_TIP": {
+		"message": "<b>Désactiver</b> lorsque j’appuie sur <b>rien</b> - toujours activé.\n<b>Désactiver</b> lorsque j’appuie sur (<b>touche/bouton</b>) - désactiver uniquement lorsque la touche ou le bouton sélectionné est maintenu, sinon activer.\n<b>Activer</b> lorsque j’appuie sur <b>rien</b> - toujours désactivé.\n<b>Activer</b> lorsque j’appuie sur (<b>touche/bouton</b>) - activer uniquement lorsque la touche ou le bouton modificateur est maintenu, sinon désactiver.\n<b>Activer jusqu’au rechargement de la page</b> - fonctionne comme <b>Activer</b> et passe à <b>Désactiver</b> lorsque j’appuie sur (<b>touche/bouton</b>) jusqu’au rechargement de la page."
+	},
+	"HZ_DELAY": {
+		"message": "Délai d'affichage (ms)"
+	},
+	"HZ_ZOOMRESIZED": {
+		"message": "Différence de taille minimum pour le zoom"
+	},
+	"HZ_ZOOMRESIZED_TIP": {
+		"message": "Cette option détermine de combien de pour cent l'image initiale doit être plus grande que sa vignette afin de montrer l'aperçu flottant."
+	},
+	"HZ_HIRES": {
+		"message": "Favoriser les images avec une plus grande résolution"
+	},
+	"HZ_HIRES_TIP": {
+		"message": "La plupart des hébergeurs proposent plusieurs tailles pour la même image. Les filtres peuvent créer des URL pour ces images, et les classer comme ayant une grande (généralement l'image de base) ou petite (images moyennes, autour de 800-1024px) résolution.\nSi cette option est décochée, l'image la plus petite sera affichée par défaut. Passer d'une résolution à l'autre est toujours possible en appuyant sur Tab (ou, lors du zoom maximum, en cliquant sur les dimensions de l'image dans la légende).\nSi l'affichage des dimensions de l'image dans la légende est activée, la couleur de ces dimensions (en fonction du style de la légende) sera cyan ou rouge pour une basse résolution, indiquant qu'il existe (peut-être) une plus grande image."
+	},
+	"HZ_HIRESONFZ": {
+		"message": "Charger l'image dans une plus haute résolution lors de l'utilisation du zoom maximum"
+	},
+	"HZ_HIRESONFZ_TIP": {
+		"message": "Lors de l'utilisation du zoom maximum, une image de plus haute résolution pourra être chargée, si le ratio des dimensions de l'image (le plus grand côté divisé par le plus petit) est supérieur ou égal à la valeur spécifiée."
+	},
+	"HZ_PLACEMENT": {
+		"message": "Position de l'aperçu"
+	},
+	"HZ_FULLSPACE": {
+		"message": "Utiliser tout l'espace disponible"
+	},
+	"HZ_PLACEMENT_CURCOR": {
+		"message": "Placer le curseur au coin de l'aperçu"
+	},
+	"HZ_PLACEMENT_CURSIDE": {
+		"message": "Placer le curseur sur le côté de l'aperçu"
+	},
+	"HZ_PLACEMENT_CENTER": {
+		"message": "centre"
+	},
+	"HZ_PRELOAD": {
+		"message": "Précharger les images"
+	},
+	"HZ_PRELOAD_NO": {
+		"message": "pas de préchargement"
+	},
+	"HZ_PRELOAD_MOUSEOVER": {
+		"message": "lors du passage de la souris"
+	},
+	"HZ_PRELOAD_PAGELOAD": {
+		"message": "lors du chargement de la page"
+	},
+	"HZ_FULLZOOM": {
+		"message": "Zoom maximum"
+	},
+	"HZ_MARKONHOVER": {
+		"message": "Indiquer les éléments sur lesquels le zoom est possible"
+	},
+	"HZ_MARKONHOVER_O_SOLID": {
+		"message": "contour uni"
+	},
+	"HZ_MARKONHOVER_O_DASHED": {
+		"message": "contour en trait discontinu"
+	},
+	"HZ_MARKONHOVER_O_DOTTED": {
+		"message": "contour en pointillés"
+	},
+	"HZ_THUMBASBG": {
+		"message": "Utiliser la vignette comme arrière-plan de l'aperçu"
+	},
+	"HZ_THUMBASBGMASK": {
+		"message": "Couleur du masque et opacité"
+	},
+	"HZ_CAPTION": {
+		"message": "Légende"
+	},
+	"HZ_CAP_POS": {
+		"message": "Position de la légende"
+	},
+	"HZ_CAP_TOP": {
+		"message": "Au-dessus"
+	},
+	"HZ_CAP_BOTTOM": {
+		"message": "En-dessous"
+	},
+	"HZ_CAP_NOSBAR": {
+		"message": "Désactiver l'aide (utile lorsque la barre d'état est masquée)"
+	},
+	"HZ_CAP_WH": {
+		"message": "Afficher les dimensions de l'image/la vidéo"
+	},
+	"HZ_APPEARANCE": {
+		"message": "Apparence"
+	},
+	"HZ_FOLLOW": {
+		"message": "Suivre le curseur lorsque l'image s'estompe"
+	},
+	"HZ_MOVE": {
+		"message": "Déplacer l'aperçu avec le curseur"
+	},
+	"HZ_WAITHIDE": {
+		"message": "Attendre avant d'afficher un nouvel aperçu"
+	},
+	"SC_PREFS": {
+		"message": "Préférences"
+	},
+	"SC_MENU": {
+		"message": "Afficher le menu"
+	},
+	"SC_FLIPH": {
+		"message": "Inverser horizontalement"
+	},
+	"SC_FLIPV": {
+		"message": "Inverser verticalement"
+	},
+	"SC_ROTL": {
+		"message": "Rotation vers la gauche"
+	},
+	"SC_ROTR": {
+		"message": "Rotation vers la droite"
+	},
+	"SC_MORIG": {
+		"message": "Taille initiale"
+	},
+	"SC_MFIT": {
+		"message": "Redimensionnement automatique"
+	},
+	"SC_MFITW": {
+		"message": "Adapter à la largeur"
+	},
+	"SC_MFITH": {
+		"message": "Adapter à la hauteur"
+	},
+	"OP_ZOOM": {
+		"message": "Maj + Clic droit sur une image la place dans une pop-up"
+	},
+	"TLS_SENDIMGTO": {
+		"message": "Envoyer l'image vers..."
+	},
+	"SIV_BUTT_NEW": {
+		"message": "Nouvelle règle"
+	},
+	"SIV_BUTT_DEL": {
+		"message": "Tout retirer ou retirer seulement les éléments sélectionnés"
+	},
+	"SIV_BUTT_TOGGLE": {
+		"message": "Activer/Désactiver tout les éléments ou seulement les éléments sélectionnés"
+	},
+	"SIV_BUTT_IMP": {
+		"message": "Importer"
+	},
+	"SIV_BUTT_EXP": {
+		"message": "Exporter tout ou les éléments sélectionnés.\nCtrl : Exporter dans un nouvel onglet."
+	},
+	"SIV_BUTT_COPY": {
+		"message": "Copier toutes les règles ou les règles sélectionnées dans le presse-papiers."
+	},
+	"SIV_BUTT_UPD": {
+		"message": "Mettre à jour le Filtre"
+	},
+	"SIV_REN_RULE": {
+		"message": "Renommer la règle"
+	},
+	"SIV_DEL_RULE": {
+		"message": "Supprimer la règle"
+	},
+	"SIV_EXP_RULE": {
+		"message": "Exporter la règle.\nCtrl: Exporter dans un nouvel onglet."
+	},
+	"SIV_COPY_RULE": {
+		"message": "Copier la règle dans le presse-papiers."
+	},
+	"SIV_CI": {
+		"message": "Insensible à la casse"
+	},
+	"SIV_DC": {
+		"message": "Déchiffrer l'URL renvoyée par ce paramètre"
+	},
+	"SIV_LOOP": {
+		"message": "Actualiser le Filtre avec l'URL obtenue"
+	},
+	"SIV_USEIMG": {
+		"message": "Préférer \"img\" par rapport à \"link\""
+	},
+	"SIV_UPDALERT": {
+		"message": "• Les règles actuelles seront ajoutées et mises à jour.\n• Les règles commençant par \"_\" seront conservées telles quelles.\n• Les autres règles seront supprimées.\n\nContinuer ?"
+	},
+	"SIV_ERR_EMPTYNAME": {
+		"message": "Le nom d'une règle ne peut être vide !"
+	},
+	"SIV_ERR_DUPENAME": {
+		"message": "Chaque règle doit avoir un nom différent !"
+	},
+	"SIV_DETAILS": {
+		"message": "Glisser avec le bouton <b>Mouse Left</b> pour réorganiser<br><b>Ctrl + Mouse Left</b> : sélectionner (sélection multiple avec <b>Shift</b>)<br><b>Esc</b> : annuler la sélection<br><b>Mouse Right</b> : renommer (<b>Esc</b>/<b>Enter</b> quitte)<br><b>Del</b>, <b>Ctrl + Mouse Right</b> : supprimer<br><b>Ctrl + Space</b>, <b>Shift + Mouse Right</b> : désactiver/activer<br><b>Ctrl + I</b>, <b>Ins</b> : importer<br><b>Ctrl + E</b>, <b>Alt + Mouse Right</b> : exporter<br><b>Ctrl + S</b> : enregistrer"
+	},
+	"GRNT_RULEPERLINE": {
+		"message": "Une règle par ligne. Pour plus d'informations, cliquer sur le bouton Détails ci-dessus."
+	},
+	"PREF_IMPORT": {
+		"message": "Importer les paramètres"
+	},
+	"PREF_EXPORT": {
+		"message": "Exporter les paramètres"
+	},
+	"HZ_PRELOAD_MINIMAL": {
+		"message": "minimal"
+	},
+	"HZ_PRELOAD_TIP": {
+		"message": "<b>pas de préchargement</b> - seule une image à la fois peut se charger\n<b>minimal</b> - plusieurs images peuvent se charger en même temps. Si une image commence à se charger, elle continuera jusqu'au bout, même si le curseur se déplace ailleurs.\n<b>lors du passage de la souris</b> - l'image commence immédiatement à se charger au passage de la souris\n<b>lors du chargement de la page</b> - toutes les images se chargent après l'ouverture de la page"
+	},
+	"HZ_CAP_TEXT": {
+		"message": "Montrer la légende"
+	},
+	"HZ_FZMODE": {
+		"message": "Mode déplacement"
+	},
+	"HZ_FZMODE_FOLLOW": {
+		"message": "Déplacer près du curseur"
+	},
+	"HZ_FZMODE_DRAG": {
+		"message": "Déplacer en glissant la souris"
+	},
+	"HZ_FZMODE_TIP": {
+		"message": "La première option centrera l'image si elle est plus petite que l'écran, ou, dans le cas contraire, effectuera un zoom proportionnel à l'endroit de l'image où se trouve le curseur. Sa position suivra les mouvements de la souris.\nLa deuxième option rend l'image immobile, mais elle peut être déplacée en faisant glisser la souris."
+	},
+	"HZ_RESIZEMODE": {
+		"message": "Mode de redimensionnement"
+	},
+	"HZ_RESIZEMODE_MEMORY": {
+		"message": "Se souvenir du dernier utilisé"
+	},
+	"HZ_CAP_STYLE": {
+		"message": "Style de la légende"
+	},
+	"HZ_CAP_STYLE_DARK": {
+		"message": "sombre"
+	},
+	"HZ_CAP_STYLE_LIGHT": {
+		"message": "clair"
+	},
+	"HZ_MARKONHOVER_TIP": {
+		"message": "Lorsque le curseur de la souris passe sur un lien ou une vignette et qu’il y a quelque chose à zoomer :\n• le contour de <span style=\"padding: 1px; translate: -1px -1px; outline: rgb(255, 120, 120) dashed 2px; box-shadow: white 0px 0px 0px 2px; border-radius: 2px;\">la cible</span> peut être modifié (peut être personnalisé en mode avancé)\n• et/ou <b class=\"cur_zmin\">le curseur peut être modifié</b>"
+	},
+	"HZ_FULLSPACE_TIP": {
+		"message": "Cette option permet à l'aperçu de s'étendre sous le curseur, si il n'a pas assez de place entre le curseur et le bord de la page.\nSi la position est réglée sur \"centre\" (option précédente), l'activation de cette option n'a aucun effet, car l'aperçu prendra obligatoirement tout l'espace disponible."
+	},
+	"HZ_PILEWHEEL": {
+		"message": "Faire défiler les albums avec la molette"
+	},
+	"HZ_PILEWHEEL_TIP": {
+		"message": "La molette peut être utilisée pour se déplacer d'un élément à l'autre d'un album, en plus des raccourcis.\nSi activée, cette option empêchera la page de défiler tant que l'aperçu est visible.\nEn zoom maximum, la fonction par défaut de la molette est le zoom. Pour passer d'une image à l'autre, il faut alors utiliser la molette dans le coin supérieur gauche (50x50px) de l'écran ou sur le nombre d'images, près de la légende."
+	},
+	"HZ_FZONPRESS": {
+		"message": "Activer avec le clic-droit"
+	},
+	"HZ_HISTORY": {
+		"message": "Ajouter les liens survolés à l'historique"
+	},
+	"HZ_HISTORY_TIP": {
+		"message": "Cette option considère automatiquement le lien survolé comme visité, au moment où l'aperçu apparaît.\nPour les albums, vous devez avoir au moins vu les deux premières images.\nIl est possible d'ajouter les liens manuellement en utilisant un raccourci (voir plus bas). Si le lien est déjà dans l'historique, il sera alors supprimé.\n<b>Maj + raccourci</b> permet d'activer/désactiver cette option."
+	},
+	"IMPR_CLEAR_DATA": {
+		"message": "Effacer les données avant d'importer"
+	},
+	"IMPR_FROM_FILE": {
+		"message": "Depuis un fichier"
+	},
+	"IMPR_FROM_TEXT": {
+		"message": "Depuis un texte"
+	},
+	"IMPR_IMPORT": {
+		"message": "Importer"
+	},
+	"IMPR_OVERWRITE": {
+		"message": "Écraser données existantes"
+	},
+	"LANGUAGE": {
+		"message": "Langue"
+	},
+	"TRANSLATIONS": {
+		"message": "Traductions"
+	},
+	"TRANSLATIONS_TIP": {
+		"message": "Si vous souhaitez devenir un traducteur, envoyez-moi un mail à <a data-mail>cette adresse</a> en indiquant les langues que vous parlez."
+	},
+	"TRANSLATORS": {
+		"message": "Traducteurs"
+	},
+	"HZ_ENDIS_RIGHT_BUTTON": {
+		"message": "clic droit"
+	},
+	"SIV_AUTOUPDATE": {
+		"message": "Mettre le filtre à jour automatiquement"
+	},
+	"ADVANCED": {
+		"message": "Avancé"
+	},
+	"HZ_SCOFFININPUT": {
+		"message": "Désactiver les raccourcis lors de l'écriture de texte"
+	},
+	"HZ_CSS": {
+		"message": "Style personnalisé (CSS)"
+	},
+	"HZ_MARKONHOVER_CR": {
+		"message": "changer le curseur"
+	},
+	"HZ_HIDEIDLECURSOR": {
+		"message": "Cacher le curseur lorsqu'il est immobile au-dessus de l'aperçu"
+	},
+	"HZ_PLACEMENT_NOCOVER": {
+		"message": "ne pas recouvrir"
+	},
+	"HZ_MINPOPUPDISTANCE": {
+		"message": "Distance minimum entre l'aperçu et le curseur"
+	},
+	"HZ_HIDEIDLECURSOR_TIP": {
+		"message": "<b>-1</b> - toujours visible\n<b>0-49</b> - toujours masqué\n<b>&gt;=50</b> - masquer après le temps indiqué (ms)"
+	},
+	"HZ_FZONPRESS_CLICK": {
+		"message": "clic"
+	},
+	"HZ_FZONPRESS_LONG": {
+		"message": "clic prolongé"
+	},
+	"SIV_CACHERES": {
+		"message": "Mettre le contenu traité dans le cache"
+	},
+	"HZ_PLACEMENT_CURCENTER": {
+		"message": "curseur au centre de l'aperçu"
+	},
+	"HZ_PILECYCLE": {
+		"message": "Faire défiler les albums de façon cyclique"
+	},
+	"APP_INSTALLED": {
+		"message": "L'extension vient d'être installée !"
+	},
+	"APP_UPDATED": {
+		"message": "L'extension vient d'être mise à jour!"
+	},
+	"GRNT_HELP": {
+		"message": "Syntaxe de base: <b>operator:URL</b>\nOpérateurs: <b>!</b> (bloquer), <b>~</b> (autoriser).\nDébutez une ligne par un <b>;</b> (point-virgule) pour la rendre inactive.\nDupliquez l'opérateur pour utiliser des expressions normales.\n* (astérisque) = toutes les URL.\n\nN'autoriser que sur imgur\n<code>!:*\n~:https://imgur.com/</code>\n<br>\nBloquer quelques sites\n<code>!:flickr.com/\n!:youtube.com/\n!!:^https?://www\\.ebay\\.\n!!:^ftp://</code>\n\nSur reddit, n'autoriser que /r/pics et /r/funny\n<code>!:https://www.reddit.com/\n~~:^https://www\\.reddit\\.com/r/(?:pics|funny)/</code>"
+	},
+	"APP_VERSIONINFO": {
+		"message": "Jetez un coup d’œil aux <a data-hl>nouveautés</a> de cette version, et au <a data-cl>changelog</a> !"
+	},
+	"HZ_DELAYONIDLE": {
+		"message": "Réinitialiser le délai après un mouvement de souris"
+	},
+	"HZ_PILEWHEEL_ON": {
+		"message": "activé"
+	},
+	"HZ_PILEWHEEL_HORIZ_ONLY": {
+		"message": "seulement lors d'un défilement horizontal"
+	},
+	"HZ_CAP_LINKTEXT": {
+		"message": "Utiliser le texte du lien comme légende"
+	},
+	"HZ_MEDIAVOLUME": {
+		"message": "Volume par défaut des médias (%)"
+	},
+	"HZ_MEDIAVOLORIENT": {
+		"message": "Orientation du contrôle du volume"
+	},
+	"HZ_MEDIAVOLORIENT_VERTICAL": {
+		"message": "Verticale"
+	},
+	"HZ_MEDIAVOLORIENT_HORIZONTAL": {
+		"message": "Horizontale"
+	},
+	"HZ_SCROLLDELAY": {
+		"message": "Délai de défilement (ms)"
+	},
+	"APP_READY": {
+		"message": "Super! \"Imagus\" est prêt."
+	},
+	"SIV_LOCALALERT": {
+		"message": "Charger le tamis par défaut ?"
+	},
+	"SIV_FORMAT_JS": {
+		"message": "Formater le code JavaScript"
+	},
+	"HZ_CAP_WRAP": {
+		"message": "Envelopper la légende par défaut"
+	},
+	"ALLOW_USER_SCRIPTS": {
+		"message": "Pour continuer, vous devez autoriser les scripts utilisateur dans <a href=\"#\">les détails de l’extension</a>. Revenez ensuite ici."
+	},
+	"ALLOW_DEV_MODE": {
+		"message": "Pour continuer, vous devez activer le mode développeur sur la <a href=\"#\">page des extensions</a>. Revenez ensuite ici."
+	},
+	"SIV_TOG_RULE": {
+		"message": "Désactiver/activer la règle"
+	},
+	"HZ_HOVER_CSS": {
+		"message": "Style des éléments zoomables (CSS)"
+	},
+	"HZ_MARKONHOVER_STYLED": {
+		"message": "contour (style personnalisé)"
+	},
+	"HZ_MARKONHOVER_BOTH": {
+		"message": "les deux"
+	},
+	"IMPR_HINT": {
+		"message": "Esc : fermer | Ctrl + Enter : importer à partir du texte | Alt + R : remplacer les données | Alt + C : effacer les données"
+	},
+	"HZ_FZDEFAULT": {
+		"message": "Visualisez toujours en mode zoom complet"
+	},
+	"SC_SCRLVIDWITHKEY": {
+		"message": "Ctrl doit être maintenu pour faire défiler la vidéo"
+	},
+	"SAVE_ALERT": {
+		"message": "Vous devez enregistrer les modifications ou actualiser la page"
+	},
+	"ALLOW_USER_SCRIPTS_FF": {
+		"message": "Pour continuer, vous devez <a href=\"#\">autoriser les scripts utilisateur</a>."
+	},
+	"HZ_FZTOOLBAR": {
+		"message": "Afficher la barre d'outils"
+	},
+	"TOOLBAR_IMG": {
+		"message": "en survolant l'image"
+	},
+	"TOOLBAR_CORNER": {
+		"message": "en survolant le coin supérieur droit"
+	},
+	"DEBUG_RULES": {
+		"message": "Activer le débogage des règles"
+	},
+	"HZ_SMOOTHSCROLL": {
+		"message": "Prise en charge du défilement fluide (trackpad / souris à défilement fluide)"
+	},
+	"ADD_TO_IGNORE_LIST": {
+		"message": "Ajouter cet élément à la liste des éléments ignorés ?"
+	},
+	"CANNOT_FIND_URL": {
+		"message": "Impossible de trouver l'URL de cet élément"
+	},
+	"DOWNLOAD_FAILED": {
+		"message": "Le téléchargement a échoué"
+	},
+	"GALLERY": {
+		"message": "Galerie"
+	},
+	"GOTO_SEARCH": {
+		"message": "Aller à / Rechercher"
+	},
+	"GRNT_ELEMENT": {
+		"message": "Règles d'image/lien (ignorer l'élément) :"
+	},
+	"GRNT_WEBSITE": {
+		"message": "Règles du site :"
+	},
+	"HIDE_TOOLBAR": {
+		"message": "Masquer la barre d'outils"
+	},
+	"HZ_AUTOPLAY": {
+		"message": "Lecture automatique"
+	},
+	"HZ_CAP_OVER": {
+		"message": "Afficher la légende sur l'image"
+	},
+	"HZ_FZTOOLBAR_BTNS": {
+		"message": "Boutons de la barre d'outils"
+	},
+	"HZ_HIDECONTROLSDELAY": {
+		"message": "Les contrôles se cachent après"
+	},
+	"HZ_MEDIA": {
+		"message": "Médias"
+	},
+	"HZ_MEDIALOOP": {
+		"message": "Comportement en boucle multimédia"
+	},
+	"HZ_MEDIALOOP_ALWAYS": {
+		"message": "Toujours en boucle"
+	},
+	"HZ_MEDIALOOP_DEFAULT": {
+		"message": "Par défaut (média court uniquement)"
+	},
+	"HZ_MEDIALOOP_NEVER": {
+		"message": "Ne jamais boucler"
+	},
+	"HZ_TOOLBAR_BTNS_TIP": {
+		"message": "Boutons possibles :\n<b>X</b> - masquer la barre d'outils\n<b>S</b> - enregistrer (télécharger)\n<b>O</b> - ouvrir dans un nouvel onglet/fenêtre\n<b>C</b> - copier l'URL (ou l'album)\n<b>T</b> - copier le texte de la légende\n<b>I</b> - copier une image ou une image vidéo\n<b>G</b> - mode galerie\n<b>#</b> - aller à / rechercher\n<b>R</b> - faire pivoter\n<b>F</b> - basculer en plein écran\n<b>P</b> - ouvrir les préférences\n\nPar défaut : XSOCTIG#RP"
+	},
+	"IGNORE_ELEMENT": {
+		"message": "Ignorer l'élément..."
+	},
+	"INVALID_URL": {
+		"message": "URL invalide"
+	},
+	"OPEN_IN_NEW_TAB": {
+		"message": "Ouvrir dans un nouvel onglet\n+Ctrl/Clic central de la souris : arrière-plan\n+Shift : fenêtre contextuelle"
+	},
+	"OPTIONS": {
+		"message": "Possibilités"
+	},
+	"PREFERENCES": {
+		"message": "Possibilités"
+	},
+	"ROTATE_RIGHT": {
+		"message": "Tourner dans le sens des aiguilles d'une montre"
+	},
+	"SAVE": {
+		"message": "Sauvegarder"
+	},
+	"SC_MZOOMLOCK": {
+		"message": "Verrouillage du zoom"
+	},
+	"TOOLBAR_ALWAYS": {
+		"message": "toujours"
+	},
+	"TOOLBAR_NEVER": {
+		"message": "jamais"
+	},
+	"HZ_ACTIVATION": {
+		"message": "Activation"
+	},
+	"GET_HELP": {
+		"message": "Obtenir de l'aide"
+	},
+	"HZ_ACTIONS": {
+		"message": "Actes"
+	},
+	"HZ_CSS_OPTIONS": {
+		"message": "Style personnalisé pour la page d'options (CSS)"
+	},
+	"HZ_GENERAL": {
+		"message": "Général"
+	},
+	"RESET_CONFIRM": {
+		"message": "Réinitialiser tous les paramètres et filtrer par défaut ?"
+	},
+	"SIV_RULES_CNT": {
+		"message": "Nombre total de règles (nombre de règles actives)"
+	},
+	"SC_MFITBOTH": {
+		"message": "Ajuster aux deux"
+	},
+	"HZ_INVERTWHEEL": {
+		"message": "Inverser le sens de la molette de la souris (volume et barre de lecture)"
+	},
+	"HZ_HIDECONTROLS_TIP": {
+		"message": "<b>-1</b> - toujours masqué\n<b>0</b> - toujours visible\n<b>&gt;0</b> - masquer après le délai spécifié (ms)\n\nÉgalement visible lorsque la lecture est en pause et lorsque la barre d'espace est maintenue enfoncée. Peut être activé ou désactivé avec Maj+Espace."
+	},
+	"HZ_SAVEDIR": {
+		"message": "Dossier dans Téléchargements pour enregistrer"
+	},
+	"HZ_SAVEDIR_TIP": {
+		"message": "Sous-dossier dans le dossier Téléchargements du navigateur. Laissez ce champ vide pour enregistrer directement dans Téléchargements.\nVous pouvez utiliser ces variables :\n• <b>{page_domain}</b> - le domaine de la page depuis laquelle vous enregistrez\n• <b>{link_domain}</b> - le domaine de l’URL sur laquelle vous placez le curseur\n• <b>{file_domain}</b> - le domaine de l’URL que vous téléchargez\n• <b>{y}</b> - l’année en cours\n• <b>{m}</b> - le mois en cours (01-12)\n• <b>{d}</b> - le jour en cours (01-31)\n• <b>.</b> ou <b>/</b> - enregistrer directement dans Téléchargements, tout en essayant de remplacer les autres extensions\n\nExemple : <b>Imagus/{page_domain}/{y}{m}{d}</b>"
+	},
+	"HZ_SCALEUP": {
+		"message": "Agrandir les petites images pour les adapter à la fenêtre"
+	},
+	"HZ_SCALEUP_TIP": {
+		"message": "Peut également être basculé avec un raccourci clavier."
+	},
+	"COPY_URL": {
+		"message": "Copier l’URL\nDouble-clic : copier l’album entier"
+	},
+	"CLEAR": {
+		"message": "Effacer"
+	},
+	"COPY_CAPTION": {
+		"message": "Copier le texte de la légende"
+	},
+	"SEARCH_TIP": {
+		"message": "Les expressions régulières peuvent être utilisées.\nTerminez par un espace pour rechercher également dans les notes.\nTerminez par deux espaces pour rechercher dans tous les champs.\nEntrez un numéro pour trouver une règle par son index.\nCommencez par <b>!</b> pour inverser la recherche."
+	},
+	"ALLRULES": {
+		"message": "Toutes les règles"
+	},
+	"COPY_CAPTION_DONE": {
+		"message": "Texte de légende copié"
+	},
+	"COPY_IMG": {
+		"message": "Copier l'image"
+	},
+	"COPY_IMG_DONE": {
+		"message": "Image copiée"
+	},
+	"COPY_IMG_FAIL": {
+		"message": "Échec de la copie de l'image"
+	},
+	"COPY_IMG_START": {
+		"message": "Copie d'images..."
+	},
+	"COPY_URLS_DONE": {
+		"message": "Toutes les URL copiées"
+	},
+	"COPY_URL_DONE": {
+		"message": "URL copiée"
+	},
+	"DOWNLOAD_DONE": {
+		"message": "Téléchargement terminé"
+	},
+	"DOWNLOAD_START": {
+		"message": "Téléchargement..."
+	},
+	"ASYNC_RULES": {
+		"message": "Forcer les requêtes asynchrones"
+	},
+	"FULLSCREEN": {
+		"message": "Plein écran"
+	},
+	"HZ_CURSORHINTS": {
+		"message": "Afficher les icônes d'action de la molette près du curseur"
+	},
+	"HZ_DISPLAYMESSAGES": {
+		"message": "Afficher les messages d’information"
+	},
+	"HZ_USEANIMATIONS": {
+		"message": "Utiliser des transitions fluides"
+	},
+	"SC_FULLSCREEN": {
+		"message": "basculer en plein écran"
+	},
+	"TOOLBAR_EXPANDED": {
+		"message": "toujours déployée"
+	},
+	"SC_ACTION_POPUP_CANCEL": {
+		"message": "Annuler un aperçu qui n'est pas encore apparu"
+	},
+	"SC_ACTION_MEDIA_PLAY_PAUSE": {
+		"message": "Lecture ou pause (maintenir pour une vitesse double)"
+	},
+	"SC_ACTION_GENERAL_PRELOAD": {
+		"message": "Précharger les images de cette page"
+	},
+	"SC_ACTION_GENERAL_TOGGLE_SITE": {
+		"message": "Activer ou désactiver Imagus pour ce site"
+	},
+	"SC_ACTION_SAVE_SAVE": {
+		"message": "Enregistrer"
+	},
+	"SC_ACTION_SAVE_COPY_IMAGE": {
+		"message": "Copier l'image ou l'image vidéo"
+	},
+	"SC_ACTION_SAVE_COPY_URL": {
+		"message": "Copier l'URL (appuyer deux fois pour la légende)"
+	},
+	"SC_ACTION_VIEW_ZOOM_IN": {
+		"message": "Zoom avant"
+	},
+	"SC_ACTION_VIEW_ZOOM_OUT": {
+		"message": "Zoom arrière"
+	},
+	"SC_ACTION_ALBUM_GRID": {
+		"message": "Afficher ou masquer la grille de l'album"
+	},
+	"SC_ACTION_VIEW_HI_RES": {
+		"message": "Basculer entre haute et basse résolution"
+	},
+	"SC_ACTION_VIEW_HI_RES_DEFAULT": {
+		"message": "Changer la résolution et inverser le réglage par défaut jusqu'au rechargement de la page"
+	},
+	"SC_ACTION_POPUP_HIDE": {
+		"message": "Masquer l'aperçu et arrêter le chargement"
+	},
+	"SC_ACTION_VIEW_FULL_ZOOM": {
+		"message": "Activer ou quitter le zoom maximum"
+	},
+	"SC_ACTION_VIEW_FULL_ZOOM_OTHER_MODE": {
+		"message": "Ouvrir le zoom maximum dans l'autre mode déplacement, ou changer de mode"
+	},
+	"SC_ACTION_MEDIA_CONTROLS": {
+		"message": "Afficher ou masquer les commandes du lecteur"
+	},
+	"SC_ACTION_MEDIA_FORWARD": {
+		"message": "Avancer de 5 secondes"
+	},
+	"SC_ACTION_MEDIA_BACK": {
+		"message": "Reculer de 5 secondes"
+	},
+	"SC_ACTION_MEDIA_FORWARD_LONG": {
+		"message": "Avancer de 15 secondes"
+	},
+	"SC_ACTION_MEDIA_BACK_LONG": {
+		"message": "Reculer de 15 secondes"
+	},
+	"SC_ACTION_MEDIA_VOLUME_UP": {
+		"message": "Augmenter le volume"
+	},
+	"SC_ACTION_MEDIA_VOLUME_DOWN": {
+		"message": "Baisser le volume"
+	},
+	"SC_ACTION_MEDIA_FASTER": {
+		"message": "Plus rapide"
+	},
+	"SC_ACTION_MEDIA_SLOWER": {
+		"message": "Plus lent"
+	},
+	"SC_ACTION_ALBUM_NEXT": {
+		"message": "Élément suivant"
+	},
+	"SC_ACTION_ALBUM_PREVIOUS": {
+		"message": "Élément précédent"
+	},
+	"SC_ACTION_ALBUM_FORWARD5": {
+		"message": "Avancer de 5 éléments"
+	},
+	"SC_ACTION_ALBUM_BACK5": {
+		"message": "Reculer de 5 éléments"
+	},
+	"SC_ACTION_ALBUM_FIRST": {
+		"message": "Premier élément"
+	},
+	"SC_ACTION_ALBUM_LAST": {
+		"message": "Dernier élément"
+	},
+	"SC_ACTION_ALBUM_JUMP": {
+		"message": "Aller à un numéro d'élément ou rechercher dans les légendes"
+	},
+	"SC_ACTION_MEDIA_NEXT_FRAME": {
+		"message": "Image suivante (audio : avancer de 4 secondes)"
+	},
+	"SC_ACTION_MEDIA_PREVIOUS_FRAME": {
+		"message": "Image précédente (audio : reculer de 4 secondes)"
+	},
+	"SC_ACTION_VIEW_SCALE_UP": {
+		"message": "Activer ou désactiver l'agrandissement des petites images"
+	},
+	"SC_ACTION_VIEW_FULL_SPACE": {
+		"message": "Activer ou désactiver l'utilisation de tout l'espace disponible"
+	},
+	"SC_ACTION_CAPTION_WRAP": {
+		"message": "Activer ou désactiver le retour à la ligne de la légende"
+	},
+	"SC_ACTION_CAPTION_CYCLE": {
+		"message": "Changer les informations affichées dans la légende"
+	},
+	"SC_ACTION_GENERAL_HISTORY": {
+		"message": "Ajouter à l'historique ou en retirer"
+	},
+	"SC_ACTION_GENERAL_AUTO_HISTORY": {
+		"message": "Activer ou désactiver l'historique automatique jusqu'au rechargement de la page"
+	},
+	"SC_ACTION_OPEN_SEND_TO": {
+		"message": "Envoyer l'image vers les sites sélectionnés"
+	},
+	"SC_ACTION_OPEN_SEND_TO_BACKGROUND": {
+		"message": "Envoyer l'image vers les sites sélectionnés, dans des onglets en arrière-plan"
+	},
+	"SC_ACTION_OPEN_TAB": {
+		"message": "Ouvrir dans un nouvel onglet"
+	},
+	"SC_ACTION_OPEN_BACKGROUND_TAB": {
+		"message": "Ouvrir dans un onglet en arrière-plan"
+	},
+	"SC_ACTION_OPEN_WINDOW": {
+		"message": "Ouvrir dans une fenêtre contextuelle"
+	},
+	"SC_ACTION_MEDIA_MUTE": {
+		"message": "Couper ou rétablir le son"
+	},
+	"SC_ACTION_MEDIA_JUMP_TO_START": {
+		"message": "Revenir au début"
+	},
+	"SC_ACTION_MEDIA_JUMP_TO_PERCENT": {
+		"message": "Aller à $1 %"
+	},
+	"SC_GROUP_POPUP": {
+		"message": "Aperçu"
+	},
+	"SC_GROUP_VIEW": {
+		"message": "Affichage et zoom maximum"
+	},
+	"SC_GROUP_ALBUM": {
+		"message": "Album"
+	},
+	"SC_GROUP_MEDIA": {
+		"message": "Vidéo et audio"
+	},
+	"SC_GROUP_CAPTION": {
+		"message": "Légende"
+	},
+	"SC_GROUP_SAVE": {
+		"message": "Enregistrement et copie"
+	},
+	"SC_GROUP_OPEN": {
+		"message": "Ouverture et envoi"
+	},
+	"SC_GROUP_GENERAL": {
+		"message": "Général"
+	},
+	"SC_NOTE_SEEK_IN_ALBUMS": {
+		"message": "dans les albums, uniquement lorsque « Utiliser les touches simples Droite/⁠Gauche pour naviguer dans les vidéos des albums » est activé"
+	},
+	"SC_KEY_MIDDLE_BUTTON": {
+		"message": "Clic central"
+	},
+	"SC_KEY_BACK_BUTTON": {
+		"message": "Bouton Précédent"
+	},
+	"SC_KEY_FORWARD_BUTTON": {
+		"message": "Bouton Suivant"
+	},
+	"SC_KEY_BACKSPACE": {
+		"message": "Retour arrière"
+	},
+	"SC_KEY_TAB": {
+		"message": "Tab"
+	},
+	"SC_KEY_ESC": {
+		"message": "Échap"
+	},
+	"SC_KEY_SPACE": {
+		"message": "Espace"
+	},
+	"SC_KEY_ENTER": {
+		"message": "Entrée"
+	},
+	"SC_KEY_INSERT": {
+		"message": "Inser"
+	},
+	"SC_KEY_DELETE": {
+		"message": "Suppr"
+	},
+	"SC_KEY_HOME": {
+		"message": "Début"
+	},
+	"SC_KEY_END": {
+		"message": "Fin"
+	},
+	"SC_KEY_PAGE_UP": {
+		"message": "Page préc."
+	},
+	"SC_KEY_PAGE_DOWN": {
+		"message": "Page suiv."
+	},
+	"SC_KEY_LEFT": {
+		"message": "Gauche"
+	},
+	"SC_KEY_UP": {
+		"message": "Haut"
+	},
+	"SC_KEY_RIGHT": {
+		"message": "Droite"
+	},
+	"SC_KEY_DOWN": {
+		"message": "Bas"
+	},
+	"SC_KEY_CTRL": {
+		"message": "Ctrl"
+	},
+	"SC_KEY_SHIFT": {
+		"message": "Maj"
+	},
+	"SC_KEY_ALT": {
+		"message": "Alt"
+	},
+	"SC_KEY_META": {
+		"message": "Méta"
+	},
+	"SC_KEY_OPTION": {
+		"message": "Option"
+	},
+	"SC_KEY_COMMAND": {
+		"message": "Cmd"
+	},
+	"SC_KEY_TAP": {
+		"message": "$1 (appui court)"
+	},
+	"SC_CONTEXT_PENDING": {
+		"message": "Aperçu en attente"
+	},
+	"SC_CONTEXT_POPUP": {
+		"message": "Aperçu"
+	},
+	"SC_CONTEXT_VISIBLE": {
+		"message": "Aperçu affiché"
+	},
+	"SC_CONTEXT_FULL_ZOOM": {
+		"message": "Zoom maximum"
+	},
+	"SC_CONTEXT_ALBUM": {
+		"message": "Album"
+	},
+	"SC_CONTEXT_VIDEO": {
+		"message": "Vidéo/audio"
+	},
+	"SC_CONTEXT_IMAGE": {
+		"message": "Image"
+	},
+	"SC_CONTEXT_SINGLE_ARROW_SEEK": {
+		"message": "Navigation par flèche simple"
+	},
+	"SC_CONTEXT_NOT": {
+		"message": "pas $1"
+	},
+	"SC_CONTEXT_OR": {
+		"message": "ou"
+	},
+	"SC_NOTE_ONLY_WHEN": {
+		"message": "uniquement quand : $1"
+	},
+	"SC_EDITOR_STOP_LISTENING": {
+		"message": "Arrêter la capture"
+	},
+	"SC_EDITOR_LISTENING_PROMPT": {
+		"message": "Appuyez sur une touche ou un bouton de la souris…"
+	},
+	"SC_EDITOR_SEARCH_PLACEHOLDER": {
+		"message": "Rechercher des actions ou des touches"
+	},
+	"SC_EDITOR_CLEAR_SEARCH": {
+		"message": "Effacer la recherche"
+	},
+	"SC_EDITOR_KEY_SEARCH_TITLE": {
+		"message": "Cliquez, puis appuyez sur une touche ou un bouton de la souris pour trouver les actions associées"
+	},
+	"SC_EDITOR_ACTION_FILTER_TITLE": {
+		"message": "Filtrer les actions selon que leurs raccourcis ont été modifiés ou non"
+	},
+	"SC_EDITOR_STATUS_FILTER_TITLE": {
+		"message": "Filtrer les actions selon l'état de leurs raccourcis"
+	},
+	"SC_EDITOR_CLEAR_FILTERS": {
+		"message": "Effacer les filtres"
+	},
+	"SC_EDITOR_CLEAR_FILTERS_TITLE": {
+		"message": "Afficher toutes les actions : réinitialiser les deux menus et effacer la recherche"
+	},
+	"SC_EDITOR_RESET_HEADING": {
+		"message": "Réinitialiser les raccourcis"
+	},
+	"SC_EDITOR_RESET_DESCRIPTION": {
+		"message": "Rétablir les raccourcis par défaut de chaque action en supprimant toutes vos modifications."
+	},
+	"SC_EDITOR_RESET_ALL": {
+		"message": "↺ Réinitialiser tous les raccourcis…"
+	},
+	"SC_EDITOR_RESET_ALL_CONFIRM": {
+		"message": "Voulez-vous vraiment rétablir les raccourcis par défaut de toutes les actions ?"
+	},
+	"SC_EDITOR_FILTER_ALL": {
+		"message": "Toutes"
+	},
+	"SC_EDITOR_FILTER_MODIFIED": {
+		"message": "Modifiés"
+	},
+	"SC_EDITOR_FILTER_DEFAULT": {
+		"message": "Par défaut"
+	},
+	"SC_EDITOR_FILTER_ANY_STATUS": {
+		"message": "Tous les états"
+	},
+	"SC_EDITOR_FILTER_NOT_SET": {
+		"message": "Non défini"
+	},
+	"SC_EDITOR_FILTER_SET": {
+		"message": "Défini"
+	},
+	"SC_EDITOR_FILTER_UNIQUE": {
+		"message": "Unique"
+	},
+	"SC_EDITOR_FILTER_CONFLICTING": {
+		"message": "En conflit"
+	},
+	"SC_EDITOR_FILTER_SHARED": {
+		"message": "Partagé"
+	},
+	"SC_EDITOR_FILTER_REUSED": {
+		"message": "En conflit / Partagé"
+	},
+	"SC_EDITOR_SHOW_CONFLICTING": {
+		"message": "Afficher les actions avec des raccourcis en conflit"
+	},
+	"SC_EDITOR_SHOW_SHARED": {
+		"message": "Afficher les actions avec des raccourcis partagés"
+	},
+	"SC_EDITOR_CONFLICTING_SHORTCUT": {
+		"message": "⚠ $1 raccourci en conflit"
+	},
+	"SC_EDITOR_CONFLICTING_SHORTCUTS": {
+		"message": "⚠ $1 raccourcis en conflit"
+	},
+	"SC_EDITOR_SHARED_SHORTCUT": {
+		"message": "$1 raccourci partagé"
+	},
+	"SC_EDITOR_SHARED_SHORTCUTS": {
+		"message": "$1 raccourcis partagés"
+	},
+	"SC_EDITOR_KEY_SEARCH_LABEL": {
+		"message": "Trouver les actions associées à une touche"
+	},
+	"SC_EDITOR_NO_MATCHES": {
+		"message": "Aucune action correspondante."
+	},
+	"SC_EDITOR_RESET_ACTION": {
+		"message": "Modifié : cliquez pour rétablir les raccourcis par défaut de cette action"
+	},
+	"SC_EDITOR_BINDING_NOTE": {
+		"message": "$1 : $2."
+	},
+	"SC_EDITOR_ADD": {
+		"message": "Ajouter"
+	},
+	"SC_EDITOR_ADD_TITLE": {
+		"message": "Ajouter un raccourci : cliquez, puis appuyez dessus"
+	},
+	"SC_EDITOR_NEW_SHORTCUT_FOR": {
+		"message": "Nouveau raccourci pour $1 : appuyez sur une touche ou un bouton de la souris"
+	},
+	"SC_EDITOR_QUOTED": {
+		"message": "« $1 »"
+	},
+	"SC_EDITOR_LIST_AND": {
+		"message": "$1 et $2"
+	},
+	"SC_EDITOR_ACTIVATION_KEY_CONFLICT": {
+		"message": "$1 ne lance jamais cette action : maintenir cette touche active les aperçus, donc un appui court ne peut pas être un raccourci."
+	},
+	"SC_EDITOR_CONFLICT_ONE": {
+		"message": "$1 ne lance jamais cette action : $2 a la priorité partout où elle s'applique."
+	},
+	"SC_EDITOR_CONFLICT_MANY": {
+		"message": "$1 ne lance jamais cette action : $2 ont la priorité partout où elles s'appliquent."
+	},
+	"SC_EDITOR_SHARED_ONE": {
+		"message": "$1 est partagé avec $2, qui a la priorité lorsqu'elle s'applique aussi."
+	},
+	"SC_EDITOR_SHARED_MANY": {
+		"message": "$1 est partagé avec $2, qui ont la priorité lorsqu'elles s'appliquent aussi."
+	},
+	"SC_EDITOR_REMOVE_HERE": {
+		"message": "Supprimer $1 ici"
+	},
+	"SC_EDITOR_REMOVE_FROM": {
+		"message": "Supprimer de $1"
+	},
+	"SC_EDITOR_TAKES_PRIORITY": {
+		"message": "A la priorité sur $1"
+	},
+	"SC_EDITOR_REMOVE": {
+		"message": "Supprimer"
+	},
+	"SC_SINGLE_ARROW_SEEK": {
+		"message": "Utiliser les touches simples <b>Droite/Gauche</b> pour naviguer dans les vidéos des albums"
+	},
+	"SC_EDITOR_HEADING": {
+		"message": "Raccourcis clavier et souris"
+	},
+	"SC_EDITOR_ISSUES": {
+		"message": "Problèmes : $1"
+	},
+	"SC_EDITOR_ISSUES_CONFLICTS": {
+		"message": "⚠ Conflits ($1)"
+	},
+	"SC_EDITOR_ISSUES_SHARED": {
+		"message": "Partagés ($1)"
+	},
+	"HZ_ENABLED_PAGE_RELOAD": {
+		"message": "Activer jusqu’au rechargement de la page"
+	},
+	"SIV_FULL_RULE": {
+		"message": "Développer/réduire la règle sur toute la fenêtre"
+	},
+	"SIV_TEST_REGEX": {
+		"message": "Tester l’expression régulière"
+	},
+	"SIV_REGEX": {
+		"message": "Expression régulière"
+	},
+	"SIV_TEST_STRING": {
+		"message": "Chaînes de test (une par ligne)"
+	},
+	"SIV_TEST": {
+		"message": "Tester"
+	},
+	"SIV_CLOSE": {
+		"message": "Fermer"
+	},
+	"SIV_APPLY": {
+		"message": "Appliquer"
+	},
+	"SIV_CANCEL": {
+		"message": "Annuler"
+	},
+	"SIV_INVALID_REGEX": {
+		"message": "Expression régulière invalide"
+	},
+	"SIV_MATCH": {
+		"message": "Correspondance"
+	},
+	"SIV_NO_MATCH": {
+		"message": "Aucune correspondance"
+	},
+	"SIV_MATCHED_TEXT": {
+		"message": "Texte correspondant"
+	},
+	"SIV_MATCHED_EMPTY": {
+		"message": "Chaîne vide correspondante"
+	},
+	"SIV_GROUP": {
+		"message": "Groupe"
+	},
+	"SIV_UNDEFINED": {
+		"message": "indéfini"
+	},
+	"EDIT_SITE_RULE": {
+		"message": "Modifier la règle du site..."
+	},
+	"HZ_CURSORHINTSONHOVERED": {
+		"message": "Afficher des indices du curseur au lieu de changer le curseur"
+	},
+	"SC_ACTION_EDIT_SITE_RULE": {
+		"message": "Modifier la règle du site actuel"
+	},
+	"SIV_ERR_EMPTYRULE": {
+		"message": "Échec de l’enregistrement — il manque à la règle : Nom, Lien ou Image."
+	},
+	"SIV_ERR_MISSINGFIELDS": {
+		"message": "Échec de l’enregistrement — il manque à la règle : Lien ou Image."
+	},
+	"DA_MASS_DOWNLOAD": {
+		"message": "Mass Download"
+	},
+	"DA_MAX_FILTERS": {
+		"message": "Max Concurrent Filters"
+	},
+	"DA_MAX_FILTERS_HINT": {
+		"message": "How many links are validated at the same time. More is faster, but busy sites answer 403/429 more often."
+	},
+	"DA_MAX_DOWNLOADS": {
+		"message": "Max Concurrent Downloads"
+	},
+	"DA_MAX_DOWNLOADS_HINT": {
+		"message": "How many files are saved at the same time. Set 1 to save in page order — important for albums and comics."
+	},
+	"DA_MIN_IMAGE_SIZE": {
+		"message": "Min Image Size (KB)"
+	},
+	"DA_MIN_VIDEO_SIZE": {
+		"message": "Min Video Size (MB)"
+	},
+	"DA_EXCL_EXT": {
+		"message": "Excluded Extensions"
+	},
+	"DA_EXCL_KEYWORDS": {
+		"message": "Excluded Keywords (CSS/Text)"
+	},
+	"DA_UNKNOWN": {
+		"message": "Download Unknown Types"
+	},
+	"DA_TIMEOUT": {
+		"message": "Resolution Timeout (s)"
+	},
+	"DA_TIMEOUT_HINT": {
+		"message": "How many seconds a site rule may take to resolve a preview before it is skipped (minimum 3)."
+	},
+	"DA_SHOW_PROGRESS_TAB": {
+		"message": "Show Progress Tab"
+	},
+	"DA_MAX_PROGRESS_RECORDS": {
+		"message": "Max Progress Records"
+	},
+	"PREF_EXPORT_SIEVE": {
+		"message": "Include sieve rules"
+	},
+	"PREF_EXPORT_SIEVE_HINT": {
+		"message": "Include the sieve rules (with your local _ rules) in the backup file"
+	},
+	"SIV_REPO": {
+		"message": "Sieve repository URL (GitHub raw or jsDelivr mirror)"
+	},
+	"SIEVE_CONFLICT": {
+		"message": "Sieve was updated in another window. Overwrite it with the editor content?"
+	},
+	"DA_ALBUM_CONFIRM_MIN": {
+		"message": "Warn before downloading held album images above N (0 = never)"
+	},
+	"DA_ALBUM_MODE": {
+		"message": "Album handling"
+	},
+	"DA_ALBUM_MODE_SHORT": {
+		"message": "Albums"
+	},
+	"DA_ALBUM_MODE_VISIBLE": {
+		"message": "Visible only"
+	},
+	"DA_ALBUM_MODE_VISIBLE_HINT": {
+		"message": "Only the items visible on this page. Albums are not expanded."
+	},
+	"DA_ALBUM_MODE_CURRENT": {
+		"message": "Visible + this gallery"
+	},
+	"DA_ALBUM_MODE_CURRENT_HINT": {
+		"message": "The same, plus the pages of the gallery you are in — as far as its site rule can follow them (not every site has one). Galleries linked from the page are not touched."
+	},
+	"DA_ALBUM_MODE_ALL": {
+		"message": "All galleries on the page"
+	},
+	"DA_ALBUM_MODE_ALL_HINT": {
+		"message": "Every gallery reachable from the page, the open one included, expanded as far as the site rules allow. Only what is already loaded in the page is scanned — scroll it first to load more. The most expensive mode; the scan can be stopped."
+	},
+	"DA_ALBUM_MODE_NOTE": {
+		"message": "Hover albums and Gallery Save always use the full album; this setting affects the mass scan and cross-site gallery detection."
+	},
+	"DA_ALBUM_MODE_NEXT_SCAN": {
+		"message": "Applies to the next scan while one is running."
+	},
+	"DA_GENERIC_ALBUMS": {
+		"message": "Gallery detection (experimental)"
+	},
+	"DA_GENERIC_ALBUMS_HINT": {
+		"message": "When a sieve rule produced no album, follow the thumbnail's page (same site only) and open its media as an album. Site rules always win. Hover follows one page per hover; the mass scan is limited below."
+	},
+	"DA_GENERIC_SCAN_CAP": {
+		"message": "Max gallery pages per scan"
+	},
+	"DA_GENERIC_SCAN_CAP_HINT": {
+		"message": "How many linked pages the scan may open to look for a gallery. 0 = no limit. Only new fetches count; albums already found by a hover are reused."
+	}
 }

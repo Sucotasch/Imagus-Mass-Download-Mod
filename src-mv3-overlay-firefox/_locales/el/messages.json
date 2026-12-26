@@ -1,1262 +1,1361 @@
 {
-  "NAV_SIEVE": {
-    "message": "Σουρωτήρι"
-  },
-  "NAV_GRANTS": {
-    "message": "Παραχωρήσεις"
-  },
-  "NAV_INFO": {
-    "message": "Πληροφορίες"
-  },
-  "SHORTCUTS": {
-    "message": "Συντομεύσεις"
-  },
-  "PH_CLICKFORSAMPLE": {
-    "message": "κλικάρετε για παραδείγματα..."
-  },
-  "DISABLED": {
-    "message": "απενεργοποιημένο"
-  },
-  "LOADING": {
-    "message": "Φόρτωση..."
-  },
-  "DETAILS": {
-    "message": "Λεπτομέριες"
-  },
-  "AREYOUSURE": {
-    "message": "Είσται σίγουρος;"
-  },
-  "DELITEMS": {
-    "message": "Να καταργηθούν αυτοί οι κανόνες;"
-  },
-  "EMPTY": {
-    "message": "Άδειο..."
-  },
-  "NOMATCH": {
-    "message": "Κανένα αποτέλεσμα..."
-  },
-  "SEARCH": {
-    "message": "αναζήτηση..."
-  },
-  "INVALIDFORMAT": {
-    "message": "Άκυρη μορφή!"
-  },
-  "BUTTON_RESET": {
-    "message": "Επαναφορά όλων"
-  },
-  "BUTTON_SAVE": {
-    "message": "Αποθήκευση"
-  },
-  "HZ_ENABLED": {
-    "message": "Ενεργοποιημένο"
-  },
-  "HZ_DISABLED": {
-    "message": "Απενεργοποιημένο"
-  },
-  "HZ_ENDIS_WHEN": {
-    "message": "όταν πατηθεί"
-  },
-  "HZ_ENDIS_NONE": {
-    "message": "τίποτα"
-  },
-  "HZ_ENDIS_TIP": {
-    "message": "<b>Απενεργοποιημένο</b> όταν πατηθεί <b>τίποτα</b> - πάντα ενεργοποιημένο.\n<b>Απενεργοποιημένο</b> όταν πατηθεί (<b>κουμπί/πλήκρο</b>) - απενεργοποιημένο μόνο όταν κρατιέται πατημένο το επιλεγμένο κουμπί/πλήκρο, διαφορετικά ενεργοποιημένο.\n<b>Ενεργοποιημένο</b> όταν πατηθεί <b>τίποτα</b> - πάντα απενεργοποιημένο.\n<b>Ενεργοποιημένο</b> όταν πατηθεί (<b>κουμπί/πλήκρο</b>) - ενεργοποιημένο μόνο όταν κρατιέται πατημένο το κουμπί/πλήκρο τροποποίησης, διαφορετικά απενεργοποιημένο.\n<b>Ενεργοποιημένο μέχρι την επαναφόρτωση της σελίδας</b> - λειτουργεί όπως το <b>Ενεργοποιημένο</b> και μέχρι την επαναφόρτωση της σελίδας αλλάζει σε <b>Απενεργοποιημένο</b> όταν πατηθεί (<b>κουμπί/πλήκρο</b>)."
-  },
-  "HZ_DELAY": {
-    "message": "Καθυστέριση εμφάνισης (χιλιοστά του δευτερολέπτου)"
-  },
-  "HZ_ZOOMRESIZED": {
-    "message": "Ελάχιστη διαφορά μεγέθους για μεγέθυνση"
-  },
-  "HZ_ZOOMRESIZED_TIP": {
-    "message": "Αυτή η επιλογή ορίζει κατά πιο ποσοστό πρέπει να είναι μεγαλύτερη η αρχική εικόνα από την προεπισκόπιση για να γίνει μεγέθυνση."
-  },
-  "HZ_HIRES": {
-    "message": "Προτίμηση εικόνων με μεγαλύτερη ανάλυση"
-  },
-  "HZ_HIRES_TIP": {
-    "message": "Πολλές ιστοσελίδες προσφέρουν εικόνες σε διάφορα μεγέθη. Τα φίλτρα μπορούν να δημιουργήσουν συνδέσμους για τις εικόνες αυτές και να τις ορίσουν ως εικόνες υψηλής (συνήθως είναι η αρχική εικόνα) ή χαμηλής ανάλυσης (συνήθως 800-1024px).\nΑν η επιλογή αυτή είναι απενεργοποιημένη τότε θα εμφανίζονται οι εικόνες με χαμηλή ανάλυση και θα υπάρχει η δυνατότητα εναλαγής σε υψηλή ανάλυση με το κουμπί Tab ή πατώντας στην ανάλυση της εικόνας πάνω στη λεζάντα όσο είναι ενεργοποιημένη η πλήρης μεγέθυνση.\nΕάν είναι ενεργοποιημένη η εμφάνιση της ανάλυσης στη λεζάντα, τότε το χρώμα της ανάλυσης (ανάλογα με το στυλ της λεζάνται) θα είναι κυανό ή κόκκινο για εικόνες χαμηλής ανάλυσης υποδεικνύοντας ότι είναι πιθανό να υπάρχει εικόνα μεγαλύτερης ανάλυσης."
-  },
-  "HZ_HIRESONFZ": {
-    "message": "Φόρτωση εικόνας σε υψηλότερη ανάλυση κατά την είσοδο στην πλήρης μεγέθυνση"
-  },
-  "HZ_HIRESONFZ_TIP": {
-    "message": "Γίνεται προσπάθεια να φορτωθεί εικόνα με μεγαλύτερη ανάλυση κατά την είσοδο στην πλήρης μεγέθυνση εάν η αναλογία των διαστάσεών της είναι μεγαλύτερη από την επιλεγμένη τιμή (πάντα διαιρείται η μεγαλύτερη πλευρά από την μικρότερη)."
-  },
-  "HZ_PLACEMENT": {
-    "message": "Τοποθεσία αναδυόμενου παραθύρου"
-  },
-  "HZ_FULLSPACE": {
-    "message": "Χρήση όλου του διαθέσιμου χώρου"
-  },
-  "HZ_PLACEMENT_CURCOR": {
-    "message": "κέρσορας στη γωνία της εικόνας"
-  },
-  "HZ_PLACEMENT_CURSIDE": {
-    "message": "κέρσορας στην πλευρά του αναδυόμενου παραθύρου"
-  },
-  "HZ_PLACEMENT_CENTER": {
-    "message": "κέντρο"
-  },
-  "HZ_PRELOAD": {
-    "message": "Προφόρτωση εικόνων"
-  },
-  "HZ_PRELOAD_NO": {
-    "message": "καμία προφόρτωση"
-  },
-  "HZ_PRELOAD_MOUSEOVER": {
-    "message": "στο πέρασμα του ποντικιού"
-  },
-  "HZ_PRELOAD_PAGELOAD": {
-    "message": "κατά τη φόρτωση της σελίδας"
-  },
-  "HZ_FULLZOOM": {
-    "message": "Πλήρης μεγέθυνση"
-  },
-  "HZ_MARKONHOVER": {
-    "message": "Στοιχεία με δυνατότητα ζουμ"
-  },
-  "HZ_MARKONHOVER_O_SOLID": {
-    "message": "στερεό περίγραμμα"
-  },
-  "HZ_MARKONHOVER_O_DASHED": {
-    "message": "διακεκομμένο περίγραμμα"
-  },
-  "HZ_MARKONHOVER_O_DOTTED": {
-    "message": "εστιγμένο περίγραμμα"
-  },
-  "HZ_THUMBASBG": {
-    "message": "Χρήση προεπισκόπισης ως φόντο του αναδυόμενου παραθύρου"
-  },
-  "HZ_THUMBASBGMASK": {
-    "message": "Χρώμα μάσκας και ορατότητα"
-  },
-  "HZ_CAPTION": {
-    "message": "Λεζάντα"
-  },
-  "HZ_CAP_POS": {
-    "message": "Τοποθέτηση λεζάντας"
-  },
-  "HZ_CAP_TOP": {
-    "message": "πάνω"
-  },
-  "HZ_CAP_BOTTOM": {
-    "message": "κάτω"
-  },
-  "HZ_CAP_NOSBAR": {
-    "message": "Αποτροπή επεξηγήσεων (χρήσιμο αποκεκρυμμένη γραμμή κατάστασης)"
-  },
-  "HZ_CAP_WH": {
-    "message": "Εμφάνιση διαστάσεων εικόνας/βίντεο"
-  },
-  "HZ_APPEARANCE": {
-    "message": "Εμφάνιση"
-  },
-  "HZ_FOLLOW": {
-    "message": "Ακολουθία κέρσορα κατά την απόκρυψη"
-  },
-  "HZ_MOVE": {
-    "message": "Μετακίνση αναδυόμενου παραθύρου μαζί με τον δρομέα"
-  },
-  "HZ_WAITHIDE": {
-    "message": "Αναμονή πριν την έναρξη διαφορετικής μεγέθυνσης"
-  },
-  "SC_PREFS": {
-    "message": "Ρυθμίσεις"
-  },
-  "SC_MENU": {
-    "message": "Εμφάνιση μενού"
-  },
-  "SC_FLIPH": {
-    "message": "Οριζόντια αναστροφή"
-  },
-  "SC_FLIPV": {
-    "message": "Κάθετη αναστροφή"
-  },
-  "SC_ROTL": {
-    "message": "Περιστροφή αριστερά"
-  },
-  "SC_ROTR": {
-    "message": "Περιστροφή δεξιά"
-  },
-  "SC_MORIG": {
-    "message": "Φυσικό μέγεθος"
-  },
-  "SC_MFIT": {
-    "message": "Αυτόματη προσαρμογή"
-  },
-  "SC_MFITW": {
-    "message": "Προσρμογή στο πλάτος"
-  },
-  "SC_MFITH": {
-    "message": "Προσρμογή στο ύψος"
-  },
-  "OP_ZOOM": {
-    "message": "Ctrl + Δεξί κλικ σε εικόνα την τοποθετεί σε αναδυόμενο παράθυρο"
-  },
-  "TLS_SENDIMGTO": {
-    "message": "Αποστολή εικόνας προς..."
-  },
-  "SIV_BUTT_NEW": {
-    "message": "Προσθήκη κανόνα"
-  },
-  "SIV_BUTT_DEL": {
-    "message": "Αφαίρεση όλων ή επιλεγμένων"
-  },
-  "SIV_BUTT_TOGGLE": {
-    "message": "Απενεργοποίηση/ενεργοποίηση όλων ή επιλεγμένων"
-  },
-  "SIV_BUTT_IMP": {
-    "message": "Εισαγωγή"
-  },
-  "SIV_BUTT_EXP": {
-    "message": "Εξαγωγή όλων ή επιλεγμένων.\nCtrl: Εξαγωγή σε νέα καρτέλα."
-  },
-  "SIV_BUTT_COPY": {
-    "message": "Αντιγράψτε όλους ή επιλεγμένους κανόνες στο πρόχειρο."
-  },
-  "SIV_BUTT_UPD": {
-    "message": "Αναβάθμιση Σουρωτηριού"
-  },
-  "SIV_REN_RULE": {
-    "message": "Μετονομασία κανόνα"
-  },
-  "SIV_DEL_RULE": {
-    "message": "Αφαίρεση κανόνα"
-  },
-  "SIV_EXP_RULE": {
-    "message": "Εξαγωγή κανόνα.\nCtrl: Εξαγωγή σε νέα καρτέλα."
-  },
-  "SIV_COPY_RULE": {
-    "message": "Αντιγραφή κανόνα στο πρόχειρο."
-  },
-  "SIV_CI": {
-    "message": "Χωρίς ταίριασμα πεζών-κεφαλαίων"
-  },
-  "SIV_DC": {
-    "message": "Αποκωδικοποίηση της διεύθυνσης URL που ταιριάζει με αυτήν την παράμετρο"
-  },
-  "SIV_LOOP": {
-    "message": "Επανάληψη του Σουρωτηριού με τη διεύθυνση URL αποτελέσματος"
-  },
-  "SIV_USEIMG": {
-    "message": "Προτεραιότητα στο \"img\" έναντι του \"link\""
-  },
-  "SIV_UPDALERT": {
-    "message": "• Οι πραγματικοί κανόνες θα προστεθούν και θα ενημερωθούν.\n• Οι κανόνες που ξεκινούν με \"_\" θα διατηρηθούν ως έχουν.\n• Οι υπόλοιποι κανόνες θα αφαιρεθούν.\n\nΣυνεχίζω;"
-  },
-  "SIV_ERR_EMPTYNAME": {
-    "message": "Το όνομα του κανόνα δεν μπορεί να είναι κενό!"
-  },
-  "SIV_ERR_DUPENAME": {
-    "message": "Κάθε κανόνας πρέπει να έχει μοναδικό όνομα!"
-  },
-  "SIV_DETAILS": {
-    "message": "Σύρετε με το <b>Mouse Left</b> κουμπί για αναδιάταξη<br><b>Ctrl + Mouse Left</b>: επιλογή (πολλαπλή επιλογή με <b>Shift</b>)<br><b>Esc</b>: ακύρωση επιλογής<br><b>Mouse Right</b>: μετονομασία (<b>Esc</b>/<b>Enter</b> τερματίζει)<br><b>Del</b>, <b>Ctrl + Mouse Right</b>: διαγραφή<br><b>Ctrl + Space</b>, <b>Shift + Mouse Right</b>: απενεργοποίηση/ενεργοποίηση<br><b>Ctrl + I</b>, <b>Ins</b>: εισαγωγή<br><b>Ctrl + E</b>, <b>Alt + Mouse Right</b>: εξαγωγή<br><b>Ctrl + S</b>: αποθήκευση"
-  },
-  "GRNT_RULEPERLINE": {
-    "message": "Κανόνας ανά γραμμή. Για περετέρω πληροφορίες πατήστε το κουμπί Πληροφορίες."
-  },
-  "PREF_IMPORT": {
-    "message": "Εισαγωγή ρυθμίσεων"
-  },
-  "PREF_EXPORT": {
-    "message": "Εξαγωγή ρυθμίσεων"
-  },
-  "HZ_PRELOAD_MINIMAL": {
-    "message": "ελάχιστη"
-  },
-  "HZ_PRELOAD_TIP": {
-    "message": "<b>καμία προφόρτωση</b> - μόνο μία εικόνα μπορεί να φορτωθεί κάθε φορά\n<b>ελάχιστη</b> - πολλές εικόνες μπορούν να φορτωθούν ταυτόχρονα, αν μια εικόνα ξεκίνησε τη φόρτωσή της, θα την ολοκληρώσει, ακόμα κι αν ο δείκτης του ποντικιού φύγει από τον στόχο\n<b>στο πέρασμα του ποντικιού</b> - η εικόνα αρχίζει να φορτώνεται αμέσως μόλις περάσει ο δείκτης του ποντικιού\n<b>κατά τη φόρτωση της σελίδας</b> - όλες οι εικόνες αρχίζουν να φορτώνονται αφού ανοίξει η σελίδα"
-  },
-  "HZ_CAP_TEXT": {
-    "message": "Εμφάνιση λεζάντας"
-  },
-  "HZ_FZMODE": {
-    "message": "Λειτουργία μετακίνησης"
-  },
-  "HZ_FZMODE_FOLLOW": {
-    "message": "μετακίνηση με τον κέρσορα"
-  },
-  "HZ_FZMODE_DRAG": {
-    "message": "μετακίνηση με μεταφορά"
-  },
-  "HZ_FZMODE_TIP": {
-    "message": "Η πρώτη λειτουργία θα κεντράρει πάντα την εικόνα αν είναι μικρότερη από την οθόνη, διαφορετικά θα κάνει ζουμ αναλογικά στο μέρος της εικόνας όπου βρίσκεται ο κέρσορας στην οθόνη. Επίσης, η θέση της θα αλλάζει καθώς κινείται ο κέρσορας του ποντικιού.\nΣτη δεύτερη λειτουργία η θέση της εικόνας είναι στατική, αλλά μπορεί να αλλάξει με μεταφορά."
-  },
-  "HZ_RESIZEMODE": {
-    "message": "Λειτουργία αλλαγής μεγέθους"
-  },
-  "HZ_RESIZEMODE_MEMORY": {
-    "message": "Θυμηθείτε την τελευταία χρήση"
-  },
-  "HZ_CAP_STYLE": {
-    "message": "Στυλ λεζάντας"
-  },
-  "HZ_CAP_STYLE_DARK": {
-    "message": "σκούρο"
-  },
-  "HZ_CAP_STYLE_LIGHT": {
-    "message": "ανοιχτό"
-  },
-  "HZ_MARKONHOVER_TIP": {
-    "message": "Όταν ο δρομέας του ποντικιού μετακινείται πάνω από έναν σύνδεσμο ή μια μικρογραφία και υπάρχει κάτι για μεγέθυνση:\n• το περίγραμμα του <span style=\"padding: 1px; translate: -1px -1px; outline: rgb(255, 120, 120) dashed 2px; box-shadow: white 0px 0px 0px 2px; border-radius: 2px;\">στόχου</span> μπορεί να αλλάξει (μπορεί να προσαρμοστεί σε προχωρημένη λειτουργία)\n• και/ή <b class=\"cur_zmin\">ο δρομέας μπορεί να αλλάξει</b>"
-  },
-  "HZ_FULLSPACE_TIP": {
-    "message": "Αυτή η επιλογή επιτρέπει στο αναδυόμενο παράθυρο να επεκταθεί κάτω από τον δείκτη του ποντικιού, εάν δεν υπάρχει αρκετός χώρος μεταξύ του δείκτη και της πλευράς της σελίδας.\nΕάν η τοποθέτηση έχει οριστεί στο κέντρο (προηγούμενη επιλογή), τότε η ενεργοποίηση αυτής της επιλογής δεν έχει αποτέλεσμα, επειδή σε αυτήν την περίπτωση το αναδυόμενο παράθυρο θα χρησιμοποιεί πάντα όλο τον διαθέσιμο χώρο."
-  },
-  "HZ_PILEWHEEL": {
-    "message": "Εναλλαγή εικόνων σε ένα άλμπουμ με τη ροδέλα"
-  },
-  "HZ_PILEWHEEL_TIP": {
-    "message": "Η ροδέλα του ποντικιού μπορεί να χρησιμοποιηθεί για να μεταβείτε μεταξύ των καταχωρήσεων ενός άλμπουμ, εκτός από τις συντομεύσεις.\nΕάν είναι ενεργοποιημένη, τότε θα αποτρέπει την κύλιση της σελίδας ενώ το αναδυόμενο παράθυρο είναι ορατό.\nΣτην πλήρη μεγέθυνση, η προεπιλεγμένη λειτουργία για τη ροδέλα του ποντικιού είναι η μεγέθυνση. Για να χρησιμοποιήσετε την εναλλαγή εικόνων, η κύλιση πρέπει να γίνει στην επάνω αριστερή γωνία (50x50px) της οθόνης ή πάνω από τον μετρητή στη λεζάντα."
-  },
-  "HZ_FZONPRESS": {
-    "message": "Ενεργοποίηση με δεξί κλικ"
-  },
-  "HZ_HISTORY": {
-    "message": "Προσθήκη συνδέσμων που αιωρούνται στο ιστορικό του προγράμματος περιήγησης"
-  },
-  "HZ_HISTORY_TIP": {
-    "message": "Σημειώνει αυτόματα τον σύνδεσμο που αιωρείται ως επισκεπτόμενο όταν το αναδυόμενο παράθυρο γίνει ορατό.\nΣτην περίπτωση άλμπουμ, τουλάχιστον τα δύο πρώτα στοιχεία πρέπει να προβληθούν.\nΕίναι δυνατό να σημειώσετε συνδέσμους χειροκίνητα χρησιμοποιώντας τη συντόμευση (δείτε παρακάτω). Εάν ο σύνδεσμος βρίσκεται ήδη στο ιστορικό, τότε θα αφαιρεθεί.\n<b>Shift + πλήκτρο συντόμευσης</b> θα ενεργοποιήσει/απενεργοποιήσει αυτήν την επιλογή κατά παραγγελία."
-  },
-  "IMPR_CLEAR_DATA": {
-    "message": "Καθαρισμός δεδομένων πριν την εισαγωγή"
-  },
-  "IMPR_FROM_FILE": {
-    "message": "Από αρχείο"
-  },
-  "IMPR_FROM_TEXT": {
-    "message": "Από κείμενο"
-  },
-  "IMPR_IMPORT": {
-    "message": "Εισαγωγή"
-  },
-  "IMPR_OVERWRITE": {
-    "message": "Αντικατάσταση υπαρχόντων δεδομένων"
-  },
-  "LANGUAGE": {
-    "message": "Γλώσσα"
-  },
-  "TRANSLATIONS": {
-    "message": "Μεταφράσεις"
-  },
-  "TRANSLATIONS_TIP": {
-    "message": "Εάν θέλεις να γίνεις μεταφραστής, τότε στείλε ένα e-mail σε <a data-mail>αυτή τη διεύθυνση</a> αναφέροντας τις γλώσσες ομιλείτε."
-  },
-  "TRANSLATORS": {
-    "message": "Μεταφραστές"
-  },
-  "HZ_ENDIS_RIGHT_BUTTON": {
-    "message": "δεξί κουμπί"
-  },
-  "SIV_AUTOUPDATE": {
-    "message": "Αυτόματη αναβάθμιση Σουρωτηριού"
-  },
-  "ADVANCED": {
-    "message": "Για προχωριμένους"
-  },
-  "HZ_SCOFFININPUT": {
-    "message": "Απενεργοποίηση συντομεύσεων αναδυόμενου παραθύρου κατά την επεξεργασία κειμένου"
-  },
-  "HZ_CSS": {
-    "message": "Προσαρμοσμένο στυλ"
-  },
-  "HZ_MARKONHOVER_CR": {
-    "message": "αλλαγή κέρσορα"
-  },
-  "HZ_HIDEIDLECURSOR": {
-    "message": "Απόκρυψη αδρανούς κέρσορα πάνω από τo αναδυόμενου παράθυρο"
-  },
-  "HZ_PLACEMENT_NOCOVER": {
-    "message": "χωρίς κάλυψη"
-  },
-  "HZ_MINPOPUPDISTANCE": {
-    "message": "Ελάχιστη απόσταση μεταξύ το κέρσορα και του αναδυόμενου παραθύρου"
-  },
-  "HZ_HIDEIDLECURSOR_TIP": {
-    "message": "<b>-1</b> - πάντα ορατός\n<b>0-49</b> - πάντα απόκρυφος\n<b>&gt;=50</b> - απόκρυψη μετά από συγκεκριμένο χρόνο (ms)"
-  },
-  "HZ_FZONPRESS_CLICK": {
-    "message": "κλικ"
-  },
-  "HZ_FZONPRESS_LONG": {
-    "message": "παρατεταμένο πάτημα"
-  },
-  "SIV_CACHERES": {
-    "message": "Αποθήκευση περιεχομένου που έχει επιλυθεί"
-  },
-  "HZ_PLACEMENT_CURCENTER": {
-    "message": "κέρσορας στο κέντρο του αναδυόμενου παραθύρου"
-  },
-  "HZ_PILECYCLE": {
-    "message": "Κυκλική κύλιση σε άλμπουμ"
-  },
-  "APP_INSTALLED": {
-    "message": "Η επέκταση έχει εγκατασταθεί!"
-  },
-  "APP_UPDATED": {
-    "message": "Η επέκταση μόλις ανανεώθηκε!"
-  },
-  "GRNT_HELP": {
-    "message": "Βασική σύνταξη: <b>χειριστής:URL</b>\nΧειριστές: <b>!</b> (αποκλεισμός), <b>~</b> (επιτρέπεται).\nΞεκινήστε μια γραμμή με <b>;</b> (ερωτηματικό) για να την κάνετε ανενεργή.\nΧρησιμοποιήστε κανονικές εκφράσεις στο URL διπλασιάζοντας τον χειριστή.\n* (αστερίσκος) οποιοδήποτε URL.\n\nΕπιτρέπεται μόνο στο imgur\n<code>!:*\n~:https://imgur.com/</code>\n<br>\nΑποκλεισμός ορισμένων ιστότοπων\n<code>!:flickr.com/\n!:youtube.com/\n!!:^https?://www\\.ebay\\.\n!!:^ftp://</code>\n\nΣτο reddit, επιτρέπεται μόνο το /r/pics και το /r/funny\n<code>!:https://www.reddit.com/\n~~:^https://www\\.reddit\\.com/r/(?:pics|funny)/</code>"
-  },
-  "APP_VERSIONINFO": {
-    "message": "Δείτε τα <a data-hl>σημαντικά σημεία</a> αυτής της έκδοσης, και/ή δείτε το πλήρες <a data-cl>αρχείο αλλαγών</a>!"
-  },
-  "HZ_DELAYONIDLE": {
-    "message": "Επαναφορά καθυστέρησης κατά τη μετακίνηση του ποντικιού"
-  },
-  "HZ_PILEWHEEL_ON": {
-    "message": "ενεργοποιημένο"
-  },
-  "HZ_PILEWHEEL_HORIZ_ONLY": {
-    "message": "μόνο σε οριζόντια κύλιση"
-  },
-  "HZ_CAP_LINKTEXT": {
-    "message": "Χρήση κειμένου συνδέσμου ως λεζάντα"
-  },
-  "HZ_MEDIAVOLUME": {
-    "message": "Προεπιλεγμένη ένταση μέσων (%)"
-  },
-  "HZ_MEDIAVOLORIENT": {
-    "message": "Προσανατολισμός ελέγχου έντασης"
-  },
-  "HZ_MEDIAVOLORIENT_VERTICAL": {
-    "message": "Κάθετος"
-  },
-  "HZ_MEDIAVOLORIENT_HORIZONTAL": {
-    "message": "Οριζόντιος"
-  },
-  "HZ_SCROLLDELAY": {
-    "message": "Καθυστέρηση κύλισης (ms)"
-  },
-  "APP_READY": {
-    "message": "Τέλεια! Το \"Imagus\" είναι έτοιμο."
-  },
-  "SIV_LOCALALERT": {
-    "message": "Φόρτωση του προεπιλεγμένου κόσκινου;"
-  },
-  "APP_DESCRIPTION": {
-    "message": "Μεγεθύνετε τις μικρογραφίες και εμφανίστε εικόνες/βίντεο από συνδέσμους με την κίνηση του ποντικιού."
-  },
-  "SIV_FORMAT_JS": {
-    "message": "Μορφοποίηση κώδικα JavaScript"
-  },
-  "HZ_CAP_WRAP": {
-    "message": "Αναδίπλωση λεζάντας από προεπιλογή"
-  },
-  "ALLOW_USER_SCRIPTS": {
-    "message": "Για να συνεχίσετε, πρέπει να επιτρέψετε τα User Scripts στις <a href=\"#\">λεπτομέρειες της επέκτασης</a>. Έπειτα επιστρέψτε εδώ."
-  },
-  "ALLOW_DEV_MODE": {
-    "message": "Για να συνεχίσετε, πρέπει να ενεργοποιήσετε τη Λειτουργία Προγραμματιστή στη <a href=\"#\">σελίδα Επεκτάσεων</a>. Έπειτα επιστρέψτε εδώ."
-  },
-  "SIV_TOG_RULE": {
-    "message": "Απενεργοποίηση/ενεργοποίηση κανόνα"
-  },
-  "HZ_HOVER_CSS": {
-    "message": "Στυλ στοιχείων με δυνατότητα ζουμ (CSS)"
-  },
-  "HZ_MARKONHOVER_STYLED": {
-    "message": "περίγραμμα (προσαρμοσμένο στυλ)"
-  },
-  "HZ_MARKONHOVER_BOTH": {
-    "message": "και οι δύο"
-  },
-  "IMPR_HINT": {
-    "message": "Esc: κλείσιμο | Ctrl + Enter: εισαγωγή από κείμενο | Alt + R: αντικατάσταση δεδομένων | Alt + C: διαγραφή δεδομένων"
-  },
-  "HZ_FZDEFAULT": {
-    "message": "Πάντα προβολή σε λειτουργία πλήρους ζουμ"
-  },
-  "SC_SCRLVIDWITHKEY": {
-    "message": "Το Ctrl πρέπει να κρατηθεί για κύλιση βίντεο"
-  },
-  "SAVE_ALERT": {
-    "message": "Πρέπει να αποθηκεύσετε τις αλλαγές ή να ανανεώσετε τη σελίδα"
-  },
-  "ALLOW_USER_SCRIPTS_FF": {
-    "message": "Για να συνεχίσετε, πρέπει να <a href=\"#\">επιτρέψετε τα σενάρια χρήστη</a>."
-  },
-  "HZ_FZTOOLBAR": {
-    "message": "Εμφάνιση γραμμής εργαλείων"
-  },
-  "TOOLBAR_IMG": {
-    "message": "όταν αιωρείται η εικόνα"
-  },
-  "TOOLBAR_CORNER": {
-    "message": "όταν αιωρείτε την επάνω δεξιά γωνία"
-  },
-  "DEBUG_RULES": {
-    "message": "Ενεργοποίηση εντοπισμού σφαλμάτων κανόνων"
-  },
-  "HZ_SMOOTHSCROLL": {
-    "message": "Υποστήριξη ομαλής κύλισης (trackpad / ποντίκι ομαλής κύλισης)"
-  },
-  "ADD_TO_IGNORE_LIST": {
-    "message": "Προσθήκη αυτού του στοιχείου στη λίστα παράβλεψης στοιχείων;"
-  },
-  "CANNOT_FIND_URL": {
-    "message": "Δεν είναι δυνατή η εύρεση διεύθυνσης URL για αυτό το στοιχείο"
-  },
-  "DOWNLOAD_FAILED": {
-    "message": "Η λήψη απέτυχε"
-  },
-  "GALLERY": {
-    "message": "Στοά"
-  },
-  "GOTO_SEARCH": {
-    "message": "Μετάβαση / Αναζήτηση"
-  },
-  "GRNT_ELEMENT": {
-    "message": "Κανόνες εικόνας/συνδέσμου (στοιχείο αγνοίας):"
-  },
-  "GRNT_WEBSITE": {
-    "message": "Κανόνες ιστότοπου:"
-  },
-  "HIDE_TOOLBAR": {
-    "message": "Απόκρυψη γραμμής εργαλείων"
-  },
-  "HZ_AUTOPLAY": {
-    "message": "Αυτόματη αναπαραγωγή"
-  },
-  "HZ_CAP_OVER": {
-    "message": "Εμφάνιση λεζάντας πάνω από την εικόνα"
-  },
-  "HZ_FZTOOLBAR_BTNS": {
-    "message": "Κουμπιά γραμμής εργαλείων"
-  },
-  "HZ_HIDECONTROLSDELAY": {
-    "message": "Τα στοιχεία ελέγχου κρύβονται μετά"
-  },
-  "HZ_MEDIA": {
-    "message": "Μέσα"
-  },
-  "HZ_MEDIALOOP": {
-    "message": "Συμπεριφορά βρόχου πολυμέσων"
-  },
-  "HZ_MEDIALOOP_ALWAYS": {
-    "message": "Πάντα βρόχο"
-  },
-  "HZ_MEDIALOOP_DEFAULT": {
-    "message": "Προεπιλογή (μόνο σύντομα μέσα)"
-  },
-  "HZ_MEDIALOOP_NEVER": {
-    "message": "Ποτέ μην κάνετε βρόχο"
-  },
-  "HZ_TOOLBAR_BTNS_TIP": {
-    "message": "Πιθανά κουμπιά:\n<b>X</b> - απόκρυψη γραμμής εργαλείων\n<b>S</b> - αποθήκευση (λήψη)\n<b>O</b> - άνοιγμα σε νέα καρτέλα/παράθυρο\n<b>C</b> - αντιγραφή URL (ή άλμπουμ)\n<b>T</b> - αντιγραφή κειμένου λεζάντας\n<b>I</b> - αντιγραφή εικόνας ή καρέ βίντεο\n<b>G</b> - λειτουργία συλλογής\n<b>#</b> - μετάβαση / αναζήτηση\n<b>R</b> - περιστροφή\n<b>F</b> - εναλλαγή πλήρους οθόνης\n<b>P</b> - άνοιγμα προτιμήσεων\n\nΠροεπιλογή: XSOCTIG#RP"
-  },
-  "IGNORE_ELEMENT": {
-    "message": "Παράβλεψη στοιχείου..."
-  },
-  "INVALID_URL": {
-    "message": "Μη έγκυρη διεύθυνση URL"
-  },
-  "OPEN_IN_NEW_TAB": {
-    "message": "Άνοιγμα σε νέα καρτέλα\n+Ctrl/Μεσαίο κλικ του ποντικιού: φόντο\n+Shift: αναδυόμενο παράθυρο"
-  },
-  "OPTIONS": {
-    "message": "Επιλογές"
-  },
-  "PREFERENCES": {
-    "message": "Επιλογές"
-  },
-  "ROTATE_RIGHT": {
-    "message": "Περιστρέψτε δεξιόστροφα"
-  },
-  "SAVE": {
-    "message": "Εκτός"
-  },
-  "SC_MZOOMLOCK": {
-    "message": "Κλείδωμα ζουμ"
-  },
-  "TOOLBAR_ALWAYS": {
-    "message": "πάντοτε"
-  },
-  "TOOLBAR_NEVER": {
-    "message": "ποτέ"
-  },
-  "HZ_ACTIVATION": {
-    "message": "Δραστηριοποίηση"
-  },
-  "GET_HELP": {
-    "message": "Λάβετε βοήθεια"
-  },
-  "HZ_ACTIONS": {
-    "message": "Δράσεις"
-  },
-  "HZ_CSS_OPTIONS": {
-    "message": "Προσαρμοσμένο στυλ για τη σελίδα επιλογών (CSS)"
-  },
-  "HZ_GENERAL": {
-    "message": "Γενικός"
-  },
-  "RESET_CONFIRM": {
-    "message": "Επαναφορά όλων των ρυθμίσεων και το κόσκινο στην προεπιλογή;"
-  },
-  "SIV_RULES_CNT": {
-    "message": "Συνολικός αριθμός κανόνων (πλήθος ενεργών)"
-  },
-  "SC_MFITBOTH": {
-    "message": "Προσαρμογή και στα δύο"
-  },
-  "HZ_INVERTWHEEL": {
-    "message": "Αντιστροφή της κατεύθυνσης του τροχού του ποντικιού (ένταση ήχου και χρονογραμμή)"
-  },
-  "HZ_HIDECONTROLS_TIP": {
-    "message": "<b>-1</b> - πάντα κρυφό\n<b>0</b> - πάντα ορατό\n<b>&gt;0</b> - απόκρυψη μετά τον καθορισμένο χρόνο (ms)\n\nΕπίσης ορατό όταν η αναπαραγωγή είναι σε παύση και όταν κρατάτε πατημένο το Space. Μπορεί να εναλλάσσεται με Shift+Space."
-  },
-  "HZ_SAVEDIR": {
-    "message": "Φάκελος στις Λήψεις για αποθήκευση"
-  },
-  "HZ_SAVEDIR_TIP": {
-    "message": "Υποφάκελος μέσα στον φάκελο Λήψεις του προγράμματος περιήγησης. Αφήστε το κενό για να αποθηκεύσετε απευθείας στις Λήψεις.\nΜπορείτε να χρησιμοποιήσετε αυτά τα σύμβολα αντικατάστασης:\n• <b>{page_domain}</b> - ο τομέας της σελίδας από την οποία αποθηκεύετε\n• <b>{link_domain}</b> - ο τομέας της διεύθυνσης URL στην οποία τοποθετείτε τον δείκτη του ποντικιού\n• <b>{file_domain}</b> - ο τομέας της διεύθυνσης URL που κατεβάζετε\n• <b>{y}</b> - το τρέχον έτος\n• <b>{m}</b> - ο τρέχων μήνας (01-12)\n• <b>{d}</b> - η τρέχουσα ημέρα (01-31)\n• <b>.</b> ή <b>/</b> - αποθήκευση απευθείας στις Λήψεις, αλλά εξακολουθεί να γίνεται προσπάθεια παράκαμψης άλλων επεκτάσεων\n\nΠαράδειγμα: <b>Imagus/{page_domain}/{y}{m}{d}</b>"
-  },
-  "HZ_SCALEUP": {
-    "message": "Κλιμακώστε μικρές εικόνες για να χωρέσουν στο παράθυρο"
-  },
-  "HZ_SCALEUP_TIP": {
-    "message": "Μπορεί επίσης να αλλάξει με ένα πλήκτρο πρόσβασης."
-  },
-  "COPY_URL": {
-    "message": "Αντιγραφή URL\nΔιπλό κλικ: αντιγραφή ολόκληρου του άλμπουμ"
-  },
-  "CLEAR": {
-    "message": "Εκκαθάριση"
-  },
-  "COPY_CAPTION": {
-    "message": "Αντιγραφή κειμένου λεζάντας"
-  },
-  "SEARCH_TIP": {
-    "message": "Μπορούν να χρησιμοποιηθούν κανονικές εκφράσεις.\nΤελειώστε με ένα κενό διάστημα για αναζήτηση και στις σημειώσεις.\nΤελειώστε με δύο κενά διαστήματα για αναζήτηση σε όλα τα πεδία.\nΕισαγάγετε έναν αριθμό για εύρεση κανόνα βάσει ευρετηρίου.\nΞεκινήστε με <b>!</b> για αντιστροφή της αναζήτησης."
-  },
-  "ALLRULES": {
-    "message": "Όλοι οι κανόνες"
-  },
-  "COPY_CAPTION_DONE": {
-    "message": "Το κείμενο της λεζάντας αντιγράφηκε"
-  },
-  "COPY_IMG": {
-    "message": "Αντιγραφή εικόνας"
-  },
-  "COPY_IMG_DONE": {
-    "message": "Η εικόνα αντιγράφηκε"
-  },
-  "COPY_IMG_FAIL": {
-    "message": "Η αντιγραφή εικόνας απέτυχε"
-  },
-  "COPY_IMG_START": {
-    "message": "Αντιγραφή εικόνας..."
-  },
-  "COPY_URLS_DONE": {
-    "message": "Όλες οι διευθύνσεις URL αντιγράφηκαν"
-  },
-  "COPY_URL_DONE": {
-    "message": "Η διεύθυνση URL αντιγράφηκε"
-  },
-  "DOWNLOAD_DONE": {
-    "message": "Η λήψη ολοκληρώθηκε"
-  },
-  "DOWNLOAD_START": {
-    "message": "Λήψη..."
-  },
-  "ASYNC_RULES": {
-    "message": "Επιβολή ασύγχρονων αιτημάτων"
-  },
-  "FULLSCREEN": {
-    "message": "Πλήρης οθόνη"
-  },
-  "HZ_CURSORHINTS": {
-    "message": "Εμφάνιση εικονιδίων ενεργειών τροχού κοντά στον κέρσορα"
-  },
-  "HZ_DISPLAYMESSAGES": {
-    "message": "Εμφάνιση ενημερωτικών μηνυμάτων"
-  },
-  "HZ_USEANIMATIONS": {
-    "message": "Χρήση ομαλών μεταβάσεων"
-  },
-  "SC_FULLSCREEN": {
-    "message": "εναλλαγή πλήρους οθόνης"
-  },
-  "TOOLBAR_EXPANDED": {
-    "message": "πάντα ανεπτυγμένη"
-  },
-  "SC_ACTION_POPUP_CANCEL": {
-    "message": "Ακύρωση αναδυόμενου παραθύρου που δεν εμφανίστηκε ακόμη"
-  },
-  "SC_ACTION_MEDIA_PLAY_PAUSE": {
-    "message": "Αναπαραγωγή ή παύση (κρατήστε για διπλή ταχύτητα)"
-  },
-  "SC_ACTION_GENERAL_PRELOAD": {
-    "message": "Προφόρτιση εικόνων αυτής της σελίδας"
-  },
-  "SC_ACTION_GENERAL_TOGGLE_SITE": {
-    "message": "Ενεργοποίηση ή απενεργοποίηση του Imagus για αυτόν τον ιστότοπο"
-  },
-  "SC_ACTION_SAVE_SAVE": {
-    "message": "Αποθήκευση"
-  },
-  "SC_ACTION_SAVE_COPY_IMAGE": {
-    "message": "Αντιγραφή της εικόνας ή του καρέ βίντεο"
-  },
-  "SC_ACTION_SAVE_COPY_URL": {
-    "message": "Αντιγραφή της διεύθυνσης URL (πατήστε δύο φορές για τη λεζάντα)"
-  },
-  "SC_ACTION_VIEW_ZOOM_IN": {
-    "message": "Μεγέθυνση"
-  },
-  "SC_ACTION_VIEW_ZOOM_OUT": {
-    "message": "Σμίκρυνση"
-  },
-  "SC_ACTION_ALBUM_GRID": {
-    "message": "Εμφάνιση ή απόκρυψη πλέγματος άλμπουμ"
-  },
-  "SC_ACTION_VIEW_HI_RES": {
-    "message": "Εναλλαγή μεταξύ υψηλής και χαμηλής ανάλυσης"
-  },
-  "SC_ACTION_VIEW_HI_RES_DEFAULT": {
-    "message": "Εναλλαγή ανάλυσης και αλλαγή της προεπιλογής μέχρι να επαναφορτωθεί η σελίδα"
-  },
-  "SC_ACTION_POPUP_HIDE": {
-    "message": "Απόκρυψη του αναδυόμενου παραθύρου και διακοπή φόρτωσης"
-  },
-  "SC_ACTION_VIEW_FULL_ZOOM": {
-    "message": "Είσοδος ή έξοδος από την πλήρη μεγέθυνση"
-  },
-  "SC_ACTION_VIEW_FULL_ZOOM_OTHER_MODE": {
-    "message": "Είσοδος στην πλήρη μεγέθυνση με την άλλη λειτουργία μετακίνησης ή εναλλαγή λειτουργιών"
-  },
-  "SC_ACTION_MEDIA_CONTROLS": {
-    "message": "Εμφάνιση ή απόκρυψη στοιχείων ελέγχου αναπαραγωγής"
-  },
-  "SC_ACTION_MEDIA_FORWARD": {
-    "message": "Μπροστά 5 δευτερόλεπτα"
-  },
-  "SC_ACTION_MEDIA_BACK": {
-    "message": "Πίσω 5 δευτερόλεπτα"
-  },
-  "SC_ACTION_MEDIA_FORWARD_LONG": {
-    "message": "Μπροστά 15 δευτερόλεπτα"
-  },
-  "SC_ACTION_MEDIA_BACK_LONG": {
-    "message": "Πίσω 15 δευτερόλεπτα"
-  },
-  "SC_ACTION_MEDIA_VOLUME_UP": {
-    "message": "Αύξηση έντασης"
-  },
-  "SC_ACTION_MEDIA_VOLUME_DOWN": {
-    "message": "Μείωση έντασης"
-  },
-  "SC_ACTION_MEDIA_FASTER": {
-    "message": "Πιο γρήγορα"
-  },
-  "SC_ACTION_MEDIA_SLOWER": {
-    "message": "Πιο αργά"
-  },
-  "SC_ACTION_ALBUM_NEXT": {
-    "message": "Επόμενο στοιχείο"
-  },
-  "SC_ACTION_ALBUM_PREVIOUS": {
-    "message": "Προηγούμενο στοιχείο"
-  },
-  "SC_ACTION_ALBUM_FORWARD5": {
-    "message": "Μπροστά 5 στοιχεία"
-  },
-  "SC_ACTION_ALBUM_BACK5": {
-    "message": "Πίσω 5 στοιχεία"
-  },
-  "SC_ACTION_ALBUM_FIRST": {
-    "message": "Πρώτο στοιχείο"
-  },
-  "SC_ACTION_ALBUM_LAST": {
-    "message": "Τελευταίο στοιχείο"
-  },
-  "SC_ACTION_ALBUM_JUMP": {
-    "message": "Μετάβαση σε αριθμό στοιχείου ή αναζήτηση στις λεζάντες"
-  },
-  "SC_ACTION_MEDIA_NEXT_FRAME": {
-    "message": "Επόμενο καρέ (ήχος: μπροστά 4 δευτερόλεπτα)"
-  },
-  "SC_ACTION_MEDIA_PREVIOUS_FRAME": {
-    "message": "Προηγούμενο καρέ (ήχος: πίσω 4 δευτερόλεπτα)"
-  },
-  "SC_ACTION_VIEW_SCALE_UP": {
-    "message": "Ενεργοποίηση ή απενεργοποίηση κλιμάκωσης μικρών εικόνων"
-  },
-  "SC_ACTION_VIEW_FULL_SPACE": {
-    "message": "Ενεργοποίηση ή απενεργοποίηση χρήσης όλου του διαθέσιμου χώρου"
-  },
-  "SC_ACTION_CAPTION_WRAP": {
-    "message": "Αναδίπλωση ή μη αναδίπλωση της λεζάντας"
-  },
-  "SC_ACTION_CAPTION_CYCLE": {
-    "message": "Εναλλαγή των πληροφοριών που εμφανίζει η λεζάντα"
-  },
-  "SC_ACTION_GENERAL_HISTORY": {
-    "message": "Προσθήκη ή αφαίρεση από το ιστορικό"
-  },
-  "SC_ACTION_GENERAL_AUTO_HISTORY": {
-    "message": "Ενεργοποίηση ή απενεργοποίηση αυτόματου ιστορικού μέχρι να επαναφορτωθεί η σελίδα"
-  },
-  "SC_ACTION_OPEN_SEND_TO": {
-    "message": "Αποστολή της εικόνας στους επισημασμένους ιστότοπους"
-  },
-  "SC_ACTION_OPEN_SEND_TO_BACKGROUND": {
-    "message": "Αποστολή της εικόνας στους επισημασμένους ιστότοπους σε καρτέλες παρασκηνίου"
-  },
-  "SC_ACTION_OPEN_TAB": {
-    "message": "Άνοιγμα σε νέα καρτέλα"
-  },
-  "SC_ACTION_OPEN_BACKGROUND_TAB": {
-    "message": "Άνοιγμα σε καρτέλα παρασκηνίου"
-  },
-  "SC_ACTION_OPEN_WINDOW": {
-    "message": "Άνοιγμα σε αναδυόμενο παράθυρο"
-  },
-  "SC_ACTION_MEDIA_MUTE": {
-    "message": "Σίγαση ή κατάργηση σίγασης"
-  },
-  "SC_ACTION_MEDIA_JUMP_TO_START": {
-    "message": "Μετάβαση στην αρχή"
-  },
-  "SC_ACTION_MEDIA_JUMP_TO_PERCENT": {
-    "message": "Μετάβαση στο $1%",
-    "description": "$1 is a percentage of the video's length: 10, 20, … 90."
-  },
-  "SC_GROUP_POPUP": {
-    "message": "Αναδυόμενο παράθυρο",
-    "description": "A heading for a group of actions in the shortcut editor."
-  },
-  "SC_GROUP_VIEW": {
-    "message": "Προβολή και πλήρης μεγέθυνση",
-    "description": "A heading for a group of actions in the shortcut editor."
-  },
-  "SC_GROUP_ALBUM": {
-    "message": "Άλμπουμ",
-    "description": "A heading for a group of actions in the shortcut editor."
-  },
-  "SC_GROUP_MEDIA": {
-    "message": "Βίντεο και ήχος",
-    "description": "A heading for a group of actions in the shortcut editor."
-  },
-  "SC_GROUP_CAPTION": {
-    "message": "Λεζάντα",
-    "description": "A heading for a group of actions in the shortcut editor."
-  },
-  "SC_GROUP_SAVE": {
-    "message": "Αποθήκευση και αντιγραφή",
-    "description": "A heading for a group of actions in the shortcut editor."
-  },
-  "SC_GROUP_OPEN": {
-    "message": "Άνοιγμα και αποστολή",
-    "description": "A heading for a group of actions in the shortcut editor."
-  },
-  "SC_GROUP_GENERAL": {
-    "message": "Γενικά",
-    "description": "A heading for a group of actions in the shortcut editor."
-  },
-  "SC_NOTE_SEEK_IN_ALBUMS": {
-    "message": "στα άλμπουμ, μόνο όταν είναι ενεργό το «Χρήση μεμονωμένων πλήκτρων Δεξιά/Αριστερά για μετακίνηση στα βίντεο των άλμπουμ»",
-    "description": "Explains when Right/Left (and Shift+Right/Left) seek a video in an album; shown as \"Right: …\".  Quotes the option SC_SINGLE_ARROW_SEEK, so keep the two in step.  The invisible word joiner after the slash keeps \"Right/Left\" on one line."
-  },
-  "SC_KEY_MIDDLE_BUTTON": {
-    "message": "Μεσαίο κουμπί",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_BACK_BUTTON": {
-    "message": "Κουμπί επιστροφής",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_FORWARD_BUTTON": {
-    "message": "Κουμπί προώθησης",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_BACKSPACE": {
-    "message": "Backspace",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_TAB": {
-    "message": "Tab",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_ESC": {
-    "message": "Esc",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_SPACE": {
-    "message": "Διάστημα",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_ENTER": {
-    "message": "Enter",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_INSERT": {
-    "message": "Insert",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_DELETE": {
-    "message": "Delete",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_HOME": {
-    "message": "Home",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_END": {
-    "message": "End",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_PAGE_UP": {
-    "message": "Page Up",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_PAGE_DOWN": {
-    "message": "Page Down",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_LEFT": {
-    "message": "Αριστερά",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_UP": {
-    "message": "Πάνω",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_RIGHT": {
-    "message": "Δεξιά",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_DOWN": {
-    "message": "Κάτω",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_CTRL": {
-    "message": "Ctrl",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_SHIFT": {
-    "message": "Shift",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_ALT": {
-    "message": "Alt",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_META": {
-    "message": "Meta",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_OPTION": {
-    "message": "Option",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_COMMAND": {
-    "message": "Cmd",
-    "description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
-  },
-  "SC_KEY_TAP": {
-    "message": "$1 (πάτημα)",
-    "description": "A shortcut made by tapping a modifier key by itself.  $1 is the key, such as \"Shift\"."
-  },
-  "SC_CONTEXT_PENDING": {
-    "message": "Εκκρεμές αναδυόμενο παράθυρο",
-    "description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
-  },
-  "SC_CONTEXT_POPUP": {
-    "message": "Αναδυόμενο παράθυρο",
-    "description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
-  },
-  "SC_CONTEXT_VISIBLE": {
-    "message": "Ορατό αναδυόμενο παράθυρο",
-    "description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
-  },
-  "SC_CONTEXT_FULL_ZOOM": {
-    "message": "Πλήρης μεγέθυνση",
-    "description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
-  },
-  "SC_CONTEXT_ALBUM": {
-    "message": "Άλμπουμ",
-    "description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
-  },
-  "SC_CONTEXT_VIDEO": {
-    "message": "Βίντεο/ήχος",
-    "description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
-  },
-  "SC_CONTEXT_IMAGE": {
-    "message": "Εικόνα",
-    "description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
-  },
-  "SC_CONTEXT_SINGLE_ARROW_SEEK": {
-    "message": "Μετακίνηση με μονό βέλος",
-    "description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
-  },
-  "SC_CONTEXT_NOT": {
-    "message": "όχι $1",
-    "description": "Negates a context, e.g., \"not Full-zoom\"."
-  },
-  "SC_CONTEXT_OR": {
-    "message": "ή",
-    "description": "Joins two contexts, e.g., \"not Album, or Single-arrow seeking\"."
-  },
-  "SC_NOTE_ONLY_WHEN": {
-    "message": "μόνο όταν: $1",
-    "description": "Explains a shortcut that only works in some contexts; $1 lists them.  Shown as \"Right: only when: …\"."
-  },
-  "SC_EDITOR_STOP_LISTENING": {
-    "message": "Διακοπή ακρόασης"
-  },
-  "SC_EDITOR_LISTENING_PROMPT": {
-    "message": "Πατήστε ένα πλήκτρο ή κουμπί ποντικιού…",
-    "description": "Shown in a field that's waiting for a key or mouse button."
-  },
-  "SC_EDITOR_SEARCH_PLACEHOLDER": {
-    "message": "Αναζήτηση ενεργειών ή πλήκτρων"
-  },
-  "SC_EDITOR_CLEAR_SEARCH": {
-    "message": "Εκκαθάριση αναζήτησης"
-  },
-  "SC_EDITOR_KEY_SEARCH_TITLE": {
-    "message": "Κάντε κλικ και πατήστε ένα πλήκτρο ή κουμπί ποντικιού για να βρείτε τις συνδεδεμένες ενέργειες"
-  },
-  "SC_EDITOR_ACTION_FILTER_TITLE": {
-    "message": "Εμφάνιση ενεργειών ανάλογα με το αν έχουν τροποποιηθεί οι συντομεύσεις"
-  },
-  "SC_EDITOR_STATUS_FILTER_TITLE": {
-    "message": "Εμφάνιση ενεργειών ανάλογα με την κατάσταση των συντομεύσεων"
-  },
-  "SC_EDITOR_CLEAR_FILTERS": {
-    "message": "Εκκαθάριση φίλτρων"
-  },
-  "SC_EDITOR_CLEAR_FILTERS_TITLE": {
-    "message": "Εμφάνιση όλων των ενεργειών: επαναφορά και των δύο μενού και εκκαθάριση αναζήτησης"
-  },
-  "SC_EDITOR_RESET_HEADING": {
-    "message": "Επαναφορά συντομεύσεων"
-  },
-  "SC_EDITOR_RESET_DESCRIPTION": {
-    "message": "Επαναφορά όλων των ενεργειών στις προεπιλεγμένες συντομεύσεις και αφαίρεση όλων των τροποποιήσεων."
-  },
-  "SC_EDITOR_RESET_ALL": {
-    "message": "↺ Επαναφορά όλων των συντομεύσεων…",
-    "description": "A button; the ellipsis means it asks for confirmation."
-  },
-  "SC_EDITOR_RESET_ALL_CONFIRM": {
-    "message": "Θέλετε σίγουρα να επαναφέρετε όλες τις ενέργειες στις προεπιλεγμένες συντομεύσεις;"
-  },
-  "SC_EDITOR_FILTER_ALL": {
-    "message": "Όλες",
-    "description": "An option in the menu that filters actions by whether their shortcuts are modified."
-  },
-  "SC_EDITOR_FILTER_MODIFIED": {
-    "message": "Τροποποιημένες",
-    "description": "An option in the menu that filters actions by whether their shortcuts are modified."
-  },
-  "SC_EDITOR_FILTER_DEFAULT": {
-    "message": "Προεπιλογή",
-    "description": "An option in the menu that filters actions by whether their shortcuts are modified."
-  },
-  "SC_EDITOR_FILTER_ANY_STATUS": {
-    "message": "Οποιαδήποτε κατάσταση",
-    "description": "An option in the menu that filters actions by the status of their shortcuts."
-  },
-  "SC_EDITOR_FILTER_NOT_SET": {
-    "message": "Δεν έχει οριστεί",
-    "description": "An option in the menu that filters actions by the status of their shortcuts."
-  },
-  "SC_EDITOR_FILTER_SET": {
-    "message": "Ορισμένη",
-    "description": "An option in the menu that filters actions by the status of their shortcuts."
-  },
-  "SC_EDITOR_FILTER_UNIQUE": {
-    "message": "Μοναδική",
-    "description": "An option in the menu that filters actions by the status of their shortcuts."
-  },
-  "SC_EDITOR_FILTER_CONFLICTING": {
-    "message": "Σε σύγκρουση",
-    "description": "An option in the menu that filters actions by the status of their shortcuts."
-  },
-  "SC_EDITOR_FILTER_SHARED": {
-    "message": "Κοινόχρηστη",
-    "description": "An option in the menu that filters actions by the status of their shortcuts."
-  },
-  "SC_EDITOR_FILTER_REUSED": {
-    "message": "Σε σύγκρουση / Κοινόχρηστη",
-    "description": "An option in the menu that filters actions by the status of their shortcuts."
-  },
-  "SC_EDITOR_SHOW_CONFLICTING": {
-    "message": "Εμφάνιση ενεργειών με συντομεύσεις σε σύγκρουση"
-  },
-  "SC_EDITOR_SHOW_SHARED": {
-    "message": "Εμφάνιση ενεργειών με κοινόχρηστες συντομεύσεις"
-  },
-  "SC_EDITOR_CONFLICTING_SHORTCUT": {
-    "message": "⚠ $1 συντομεύση σε σύγκρουση",
-    "description": "Part of the line counting the shortcuts that never run.  $1 is 1."
-  },
-  "SC_EDITOR_CONFLICTING_SHORTCUTS": {
-    "message": "⚠ $1 συντομεύσεις σε σύγκρουση",
-    "description": "Part of the line counting the shortcuts that never run.  $1 is a number greater than 1."
-  },
-  "SC_EDITOR_SHARED_SHORTCUT": {
-    "message": "$1 κοινόχρηστη συντόμευση",
-    "description": "Part of the line counting the shortcuts that run different actions in different contexts.  $1 is 1."
-  },
-  "SC_EDITOR_SHARED_SHORTCUTS": {
-    "message": "$1 κοινόχρηστες συντομεύσεις",
-    "description": "Part of the line counting the shortcuts that run different actions in different contexts.  $1 is a number greater than 1."
-  },
-  "SC_EDITOR_KEY_SEARCH_LABEL": {
-    "message": "Εύρεση των ενεργειών που συνδέονται με ένα πλήκτρο",
-    "description": "The key-search button's name for screen readers."
-  },
-  "SC_EDITOR_NO_MATCHES": {
-    "message": "Δεν υπάρχουν αντίστοιχες ενέργειες."
-  },
-  "SC_EDITOR_RESET_ACTION": {
-    "message": "Τροποποιημένη: κάντε κλικ για επαναφορά των προεπιλεγμένων συντομεύσεων αυτής της ενέργειας"
-  },
-  "SC_EDITOR_BINDING_NOTE": {
-    "message": "$1: $2.",
-    "description": "A tooltip on a shortcut chip's note icon.  $1 is a shortcut, such as \"Right\"; $2 explains when it works."
-  },
-  "SC_EDITOR_ADD": {
-    "message": "Προσθήκη",
-    "description": "A button that records a new shortcut for an action."
-  },
-  "SC_EDITOR_ADD_TITLE": {
-    "message": "Προσθήκη συντόμευσης: κάντε κλικ και πατήστε τη"
-  },
-  "SC_EDITOR_NEW_SHORTCUT_FOR": {
-    "message": "Νέα συντόμευση για $1: πατήστε ένα πλήκτρο ή κουμπί ποντικιού",
-    "description": "For screen readers.  $1 is a quoted action name."
-  },
-  "SC_EDITOR_QUOTED": {
-    "message": "«$1»",
-    "description": "Quotes an action name; use your language's quotation marks."
-  },
-  "SC_EDITOR_LIST_AND": {
-    "message": "$1 και $2",
-    "description": "Joins action names, e.g., “Next item” and “Play or pause”."
-  },
-  "SC_EDITOR_ACTIVATION_KEY_CONFLICT": {
-    "message": "$1 δεν εκτελεί ποτέ αυτή την ενέργεια: κρατώντας το πλήκτρο ενεργοποιούνται τα αναδυόμενα παράθυρα, οπότε το πάτημά του δεν μπορεί να είναι συντόμευση.",
-    "description": "$1 is a modifier tap, such as \"Shift (tap)\"."
-  },
-  "SC_EDITOR_CONFLICT_ONE": {
-    "message": "$1 δεν εκτελεί ποτέ αυτή την ενέργεια: το $2 έχει προτεραιότητα όπου εφαρμόζεται.",
-    "description": "$1 is a shortcut; $2 is a quoted action name."
-  },
-  "SC_EDITOR_CONFLICT_MANY": {
-    "message": "$1 δεν εκτελεί ποτέ αυτή την ενέργεια: τα $2 έχουν προτεραιότητα όπου εφαρμόζονται.",
-    "description": "$1 is a shortcut; $2 is a list of quoted action names."
-  },
-  "SC_EDITOR_SHARED_ONE": {
-    "message": "Το $1 είναι κοινόχρηστο με το $2, το οποίο έχει προτεραιότητα όπου εφαρμόζεται επίσης.",
-    "description": "$1 is a shortcut; $2 is a quoted action name."
-  },
-  "SC_EDITOR_SHARED_MANY": {
-    "message": "Το $1 είναι κοινόχρηστο με τα $2, τα οποία έχουν προτεραιότητα όπου εφαρμόζονται επίσης.",
-    "description": "$1 is a shortcut; $2 is a list of quoted action names."
-  },
-  "SC_EDITOR_REMOVE_HERE": {
-    "message": "Αφαίρεση $1 εδώ",
-    "description": "A button.  $1 is a shortcut, such as \"Ctrl+Z\"."
-  },
-  "SC_EDITOR_REMOVE_FROM": {
-    "message": "Αφαίρεσή του από το $1",
-    "description": "A button.  $1 is a quoted action name."
-  },
-  "SC_EDITOR_TAKES_PRIORITY": {
-    "message": "Έχει προτεραιότητα έναντι του $1",
-    "description": "A tooltip on a shortcut.  $1 is one or more quoted action names."
-  },
-  "SC_EDITOR_REMOVE": {
-    "message": "Αφαίρεση",
-    "description": "The tooltip of the × on a shortcut."
-  },
-  "SC_SINGLE_ARROW_SEEK": {
-    "message": "Χρήση μεμονωμένων πλήκτρων <b>Δεξιά/Αριστερά</b> για μετακίνηση στα βίντεο των άλμπουμ",
-    "description": "An option.  SC_NOTE_SEEK_IN_ALBUMS quotes it, so keep the two in step."
-  },
-  "SC_EDITOR_HEADING": {
-    "message": "Συντομεύσεις πληκτρολογίου και ποντικιού"
-  },
-  "SC_EDITOR_ISSUES": {
-    "message": "Προβλήματα: $1",
-    "description": "The heading of an action's collapsible list of conflicting and shared shortcuts.  $1 is the counts, e.g., \"⚠ Conflicts (2) ⋅ Shared (1)\"."
-  },
-  "SC_EDITOR_ISSUES_CONFLICTS": {
-    "message": "⚠ Συγκρούσεις ($1)",
-    "description": "Part of the Issues heading.  $1 is how many of the action's shortcuts conflict."
-  },
-  "SC_EDITOR_ISSUES_SHARED": {
-    "message": "Κοινόχρηστες ($1)",
-    "description": "Part of the Issues heading.  $1 is how many of the action's shortcuts are shared with other actions."
-  },
-  "HZ_ENABLED_PAGE_RELOAD": {
-    "message": "Ενεργοποιημένο μέχρι την επαναφόρτωση της σελίδας"
-  },
-  "SIV_FULL_RULE": {
-    "message": "Ανάπτυξη/σύμπτυξη κανόνα σε πλήρη οθόνη"
-  },
-  "SIV_TEST_REGEX": {
-    "message": "Δοκιμή κανονικής έκφρασης"
-  },
-  "SIV_REGEX": {
-    "message": "Κανονική έκφραση"
-  },
-  "SIV_TEST_STRING": {
-    "message": "Συμβολοσειρές δοκιμής (μία ανά γραμμή)"
-  },
-  "SIV_TEST": {
-    "message": "Δοκιμή"
-  },
-  "SIV_CLOSE": {
-    "message": "Κλείσιμο"
-  },
-  "SIV_APPLY": {
-    "message": "Εφαρμογή"
-  },
-  "SIV_CANCEL": {
-    "message": "Ακύρωση"
-  },
-  "SIV_INVALID_REGEX": {
-    "message": "Μη έγκυρη κανονική έκφραση"
-  },
-  "SIV_MATCH": {
-    "message": "Αντιστοίχιση"
-  },
-  "SIV_NO_MATCH": {
-    "message": "Καμία αντιστοίχιση"
-  },
-  "SIV_MATCHED_TEXT": {
-    "message": "Αντιστοιχισμένο κείμενο"
-  },
-  "SIV_MATCHED_EMPTY": {
-    "message": "Αντιστοιχισμένη κενή συμβολοσειρά"
-  },
-  "SIV_GROUP": {
-    "message": "Ομάδα"
-  },
-  "SIV_UNDEFINED": {
-    "message": "μη ορισμένο"
-  },
-  "EDIT_SITE_RULE": {
-    "message": "Επεξεργασία κανόνα ιστοτόπου..."
-  },
-  "HZ_CURSORHINTSONHOVERED": {
-    "message": "Εμφάνιση υποδεικτικών κίνησης δείκτη αντί για αλλαγή του δείκτη"
-  },
-  "SC_ACTION_EDIT_SITE_RULE": {
-    "message": "Επεξεργασία κανόνα τρέχουσας ιστοσελίδας"
-  },
-  "SIV_ERR_EMPTYRULE": {
-    "message": "Η αποθήκευση απέτυχε — λείπει από τον κανόνα: Όνομα, Σύνδεσμος ή Εικόνα."
-  },
-  "SIV_ERR_MISSINGFIELDS": {
-    "message": "Η αποθήκευση απέτυχε — λείπει από τον κανόνα: Σύνδεσμος ή Εικόνα."
-  }
+	"NAV_SIEVE": {
+		"message": "Σουρωτήρι"
+	},
+	"NAV_GRANTS": {
+		"message": "Παραχωρήσεις"
+	},
+	"NAV_INFO": {
+		"message": "Πληροφορίες"
+	},
+	"SHORTCUTS": {
+		"message": "Συντομεύσεις"
+	},
+	"PH_CLICKFORSAMPLE": {
+		"message": "κλικάρετε για παραδείγματα..."
+	},
+	"DISABLED": {
+		"message": "απενεργοποιημένο"
+	},
+	"LOADING": {
+		"message": "Φόρτωση..."
+	},
+	"DETAILS": {
+		"message": "Λεπτομέριες"
+	},
+	"AREYOUSURE": {
+		"message": "Είσται σίγουρος;"
+	},
+	"DELITEMS": {
+		"message": "Να καταργηθούν αυτοί οι κανόνες;"
+	},
+	"EMPTY": {
+		"message": "Άδειο..."
+	},
+	"NOMATCH": {
+		"message": "Κανένα αποτέλεσμα..."
+	},
+	"SEARCH": {
+		"message": "αναζήτηση..."
+	},
+	"INVALIDFORMAT": {
+		"message": "Άκυρη μορφή!"
+	},
+	"BUTTON_RESET": {
+		"message": "Επαναφορά όλων"
+	},
+	"BUTTON_SAVE": {
+		"message": "Αποθήκευση"
+	},
+	"HZ_ENABLED": {
+		"message": "Ενεργοποιημένο"
+	},
+	"HZ_DISABLED": {
+		"message": "Απενεργοποιημένο"
+	},
+	"HZ_ENDIS_WHEN": {
+		"message": "όταν πατηθεί"
+	},
+	"HZ_ENDIS_NONE": {
+		"message": "τίποτα"
+	},
+	"HZ_ENDIS_TIP": {
+		"message": "<b>Απενεργοποιημένο</b> όταν πατηθεί <b>τίποτα</b> - πάντα ενεργοποιημένο.\n<b>Απενεργοποιημένο</b> όταν πατηθεί (<b>κουμπί/πλήκρο</b>) - απενεργοποιημένο μόνο όταν κρατιέται πατημένο το επιλεγμένο κουμπί/πλήκρο, διαφορετικά ενεργοποιημένο.\n<b>Ενεργοποιημένο</b> όταν πατηθεί <b>τίποτα</b> - πάντα απενεργοποιημένο.\n<b>Ενεργοποιημένο</b> όταν πατηθεί (<b>κουμπί/πλήκρο</b>) - ενεργοποιημένο μόνο όταν κρατιέται πατημένο το κουμπί/πλήκρο τροποποίησης, διαφορετικά απενεργοποιημένο.\n<b>Ενεργοποιημένο μέχρι την επαναφόρτωση της σελίδας</b> - λειτουργεί όπως το <b>Ενεργοποιημένο</b> και μέχρι την επαναφόρτωση της σελίδας αλλάζει σε <b>Απενεργοποιημένο</b> όταν πατηθεί (<b>κουμπί/πλήκρο</b>)."
+	},
+	"HZ_DELAY": {
+		"message": "Καθυστέριση εμφάνισης (χιλιοστά του δευτερολέπτου)"
+	},
+	"HZ_ZOOMRESIZED": {
+		"message": "Ελάχιστη διαφορά μεγέθους για μεγέθυνση"
+	},
+	"HZ_ZOOMRESIZED_TIP": {
+		"message": "Αυτή η επιλογή ορίζει κατά πιο ποσοστό πρέπει να είναι μεγαλύτερη η αρχική εικόνα από την προεπισκόπιση για να γίνει μεγέθυνση."
+	},
+	"HZ_HIRES": {
+		"message": "Προτίμηση εικόνων με μεγαλύτερη ανάλυση"
+	},
+	"HZ_HIRES_TIP": {
+		"message": "Πολλές ιστοσελίδες προσφέρουν εικόνες σε διάφορα μεγέθη. Τα φίλτρα μπορούν να δημιουργήσουν συνδέσμους για τις εικόνες αυτές και να τις ορίσουν ως εικόνες υψηλής (συνήθως είναι η αρχική εικόνα) ή χαμηλής ανάλυσης (συνήθως 800-1024px).\nΑν η επιλογή αυτή είναι απενεργοποιημένη τότε θα εμφανίζονται οι εικόνες με χαμηλή ανάλυση και θα υπάρχει η δυνατότητα εναλαγής σε υψηλή ανάλυση με το κουμπί Tab ή πατώντας στην ανάλυση της εικόνας πάνω στη λεζάντα όσο είναι ενεργοποιημένη η πλήρης μεγέθυνση.\nΕάν είναι ενεργοποιημένη η εμφάνιση της ανάλυσης στη λεζάντα, τότε το χρώμα της ανάλυσης (ανάλογα με το στυλ της λεζάνται) θα είναι κυανό ή κόκκινο για εικόνες χαμηλής ανάλυσης υποδεικνύοντας ότι είναι πιθανό να υπάρχει εικόνα μεγαλύτερης ανάλυσης."
+	},
+	"HZ_HIRESONFZ": {
+		"message": "Φόρτωση εικόνας σε υψηλότερη ανάλυση κατά την είσοδο στην πλήρης μεγέθυνση"
+	},
+	"HZ_HIRESONFZ_TIP": {
+		"message": "Γίνεται προσπάθεια να φορτωθεί εικόνα με μεγαλύτερη ανάλυση κατά την είσοδο στην πλήρης μεγέθυνση εάν η αναλογία των διαστάσεών της είναι μεγαλύτερη από την επιλεγμένη τιμή (πάντα διαιρείται η μεγαλύτερη πλευρά από την μικρότερη)."
+	},
+	"HZ_PLACEMENT": {
+		"message": "Τοποθεσία αναδυόμενου παραθύρου"
+	},
+	"HZ_FULLSPACE": {
+		"message": "Χρήση όλου του διαθέσιμου χώρου"
+	},
+	"HZ_PLACEMENT_CURCOR": {
+		"message": "κέρσορας στη γωνία της εικόνας"
+	},
+	"HZ_PLACEMENT_CURSIDE": {
+		"message": "κέρσορας στην πλευρά του αναδυόμενου παραθύρου"
+	},
+	"HZ_PLACEMENT_CENTER": {
+		"message": "κέντρο"
+	},
+	"HZ_PRELOAD": {
+		"message": "Προφόρτωση εικόνων"
+	},
+	"HZ_PRELOAD_NO": {
+		"message": "καμία προφόρτωση"
+	},
+	"HZ_PRELOAD_MOUSEOVER": {
+		"message": "στο πέρασμα του ποντικιού"
+	},
+	"HZ_PRELOAD_PAGELOAD": {
+		"message": "κατά τη φόρτωση της σελίδας"
+	},
+	"HZ_FULLZOOM": {
+		"message": "Πλήρης μεγέθυνση"
+	},
+	"HZ_MARKONHOVER": {
+		"message": "Στοιχεία με δυνατότητα ζουμ"
+	},
+	"HZ_MARKONHOVER_O_SOLID": {
+		"message": "στερεό περίγραμμα"
+	},
+	"HZ_MARKONHOVER_O_DASHED": {
+		"message": "διακεκομμένο περίγραμμα"
+	},
+	"HZ_MARKONHOVER_O_DOTTED": {
+		"message": "εστιγμένο περίγραμμα"
+	},
+	"HZ_THUMBASBG": {
+		"message": "Χρήση προεπισκόπισης ως φόντο του αναδυόμενου παραθύρου"
+	},
+	"HZ_THUMBASBGMASK": {
+		"message": "Χρώμα μάσκας και ορατότητα"
+	},
+	"HZ_CAPTION": {
+		"message": "Λεζάντα"
+	},
+	"HZ_CAP_POS": {
+		"message": "Τοποθέτηση λεζάντας"
+	},
+	"HZ_CAP_TOP": {
+		"message": "πάνω"
+	},
+	"HZ_CAP_BOTTOM": {
+		"message": "κάτω"
+	},
+	"HZ_CAP_NOSBAR": {
+		"message": "Αποτροπή επεξηγήσεων (χρήσιμο αποκεκρυμμένη γραμμή κατάστασης)"
+	},
+	"HZ_CAP_WH": {
+		"message": "Εμφάνιση διαστάσεων εικόνας/βίντεο"
+	},
+	"HZ_APPEARANCE": {
+		"message": "Εμφάνιση"
+	},
+	"HZ_FOLLOW": {
+		"message": "Ακολουθία κέρσορα κατά την απόκρυψη"
+	},
+	"HZ_MOVE": {
+		"message": "Μετακίνση αναδυόμενου παραθύρου μαζί με τον δρομέα"
+	},
+	"HZ_WAITHIDE": {
+		"message": "Αναμονή πριν την έναρξη διαφορετικής μεγέθυνσης"
+	},
+	"SC_PREFS": {
+		"message": "Ρυθμίσεις"
+	},
+	"SC_MENU": {
+		"message": "Εμφάνιση μενού"
+	},
+	"SC_FLIPH": {
+		"message": "Οριζόντια αναστροφή"
+	},
+	"SC_FLIPV": {
+		"message": "Κάθετη αναστροφή"
+	},
+	"SC_ROTL": {
+		"message": "Περιστροφή αριστερά"
+	},
+	"SC_ROTR": {
+		"message": "Περιστροφή δεξιά"
+	},
+	"SC_MORIG": {
+		"message": "Φυσικό μέγεθος"
+	},
+	"SC_MFIT": {
+		"message": "Αυτόματη προσαρμογή"
+	},
+	"SC_MFITW": {
+		"message": "Προσρμογή στο πλάτος"
+	},
+	"SC_MFITH": {
+		"message": "Προσρμογή στο ύψος"
+	},
+	"OP_ZOOM": {
+		"message": "Ctrl + Δεξί κλικ σε εικόνα την τοποθετεί σε αναδυόμενο παράθυρο"
+	},
+	"TLS_SENDIMGTO": {
+		"message": "Αποστολή εικόνας προς..."
+	},
+	"SIV_BUTT_NEW": {
+		"message": "Προσθήκη κανόνα"
+	},
+	"SIV_BUTT_DEL": {
+		"message": "Αφαίρεση όλων ή επιλεγμένων"
+	},
+	"SIV_BUTT_TOGGLE": {
+		"message": "Απενεργοποίηση/ενεργοποίηση όλων ή επιλεγμένων"
+	},
+	"SIV_BUTT_IMP": {
+		"message": "Εισαγωγή"
+	},
+	"SIV_BUTT_EXP": {
+		"message": "Εξαγωγή όλων ή επιλεγμένων.\nCtrl: Εξαγωγή σε νέα καρτέλα."
+	},
+	"SIV_BUTT_COPY": {
+		"message": "Αντιγράψτε όλους ή επιλεγμένους κανόνες στο πρόχειρο."
+	},
+	"SIV_BUTT_UPD": {
+		"message": "Αναβάθμιση Σουρωτηριού"
+	},
+	"SIV_REN_RULE": {
+		"message": "Μετονομασία κανόνα"
+	},
+	"SIV_DEL_RULE": {
+		"message": "Αφαίρεση κανόνα"
+	},
+	"SIV_EXP_RULE": {
+		"message": "Εξαγωγή κανόνα.\nCtrl: Εξαγωγή σε νέα καρτέλα."
+	},
+	"SIV_COPY_RULE": {
+		"message": "Αντιγραφή κανόνα στο πρόχειρο."
+	},
+	"SIV_CI": {
+		"message": "Χωρίς ταίριασμα πεζών-κεφαλαίων"
+	},
+	"SIV_DC": {
+		"message": "Αποκωδικοποίηση της διεύθυνσης URL που ταιριάζει με αυτήν την παράμετρο"
+	},
+	"SIV_LOOP": {
+		"message": "Επανάληψη του Σουρωτηριού με τη διεύθυνση URL αποτελέσματος"
+	},
+	"SIV_USEIMG": {
+		"message": "Προτεραιότητα στο \"img\" έναντι του \"link\""
+	},
+	"SIV_UPDALERT": {
+		"message": "• Οι πραγματικοί κανόνες θα προστεθούν και θα ενημερωθούν.\n• Οι κανόνες που ξεκινούν με \"_\" θα διατηρηθούν ως έχουν.\n• Οι υπόλοιποι κανόνες θα αφαιρεθούν.\n\nΣυνεχίζω;"
+	},
+	"SIV_ERR_EMPTYNAME": {
+		"message": "Το όνομα του κανόνα δεν μπορεί να είναι κενό!"
+	},
+	"SIV_ERR_DUPENAME": {
+		"message": "Κάθε κανόνας πρέπει να έχει μοναδικό όνομα!"
+	},
+	"SIV_DETAILS": {
+		"message": "Σύρετε με το <b>Mouse Left</b> κουμπί για αναδιάταξη<br><b>Ctrl + Mouse Left</b>: επιλογή (πολλαπλή επιλογή με <b>Shift</b>)<br><b>Esc</b>: ακύρωση επιλογής<br><b>Mouse Right</b>: μετονομασία (<b>Esc</b>/<b>Enter</b> τερματίζει)<br><b>Del</b>, <b>Ctrl + Mouse Right</b>: διαγραφή<br><b>Ctrl + Space</b>, <b>Shift + Mouse Right</b>: απενεργοποίηση/ενεργοποίηση<br><b>Ctrl + I</b>, <b>Ins</b>: εισαγωγή<br><b>Ctrl + E</b>, <b>Alt + Mouse Right</b>: εξαγωγή<br><b>Ctrl + S</b>: αποθήκευση"
+	},
+	"GRNT_RULEPERLINE": {
+		"message": "Κανόνας ανά γραμμή. Για περετέρω πληροφορίες πατήστε το κουμπί Πληροφορίες."
+	},
+	"PREF_IMPORT": {
+		"message": "Εισαγωγή ρυθμίσεων"
+	},
+	"PREF_EXPORT": {
+		"message": "Εξαγωγή ρυθμίσεων"
+	},
+	"HZ_PRELOAD_MINIMAL": {
+		"message": "ελάχιστη"
+	},
+	"HZ_PRELOAD_TIP": {
+		"message": "<b>καμία προφόρτωση</b> - μόνο μία εικόνα μπορεί να φορτωθεί κάθε φορά\n<b>ελάχιστη</b> - πολλές εικόνες μπορούν να φορτωθούν ταυτόχρονα, αν μια εικόνα ξεκίνησε τη φόρτωσή της, θα την ολοκληρώσει, ακόμα κι αν ο δείκτης του ποντικιού φύγει από τον στόχο\n<b>στο πέρασμα του ποντικιού</b> - η εικόνα αρχίζει να φορτώνεται αμέσως μόλις περάσει ο δείκτης του ποντικιού\n<b>κατά τη φόρτωση της σελίδας</b> - όλες οι εικόνες αρχίζουν να φορτώνονται αφού ανοίξει η σελίδα"
+	},
+	"HZ_CAP_TEXT": {
+		"message": "Εμφάνιση λεζάντας"
+	},
+	"HZ_FZMODE": {
+		"message": "Λειτουργία μετακίνησης"
+	},
+	"HZ_FZMODE_FOLLOW": {
+		"message": "μετακίνηση με τον κέρσορα"
+	},
+	"HZ_FZMODE_DRAG": {
+		"message": "μετακίνηση με μεταφορά"
+	},
+	"HZ_FZMODE_TIP": {
+		"message": "Η πρώτη λειτουργία θα κεντράρει πάντα την εικόνα αν είναι μικρότερη από την οθόνη, διαφορετικά θα κάνει ζουμ αναλογικά στο μέρος της εικόνας όπου βρίσκεται ο κέρσορας στην οθόνη. Επίσης, η θέση της θα αλλάζει καθώς κινείται ο κέρσορας του ποντικιού.\nΣτη δεύτερη λειτουργία η θέση της εικόνας είναι στατική, αλλά μπορεί να αλλάξει με μεταφορά."
+	},
+	"HZ_RESIZEMODE": {
+		"message": "Λειτουργία αλλαγής μεγέθους"
+	},
+	"HZ_RESIZEMODE_MEMORY": {
+		"message": "Θυμηθείτε την τελευταία χρήση"
+	},
+	"HZ_CAP_STYLE": {
+		"message": "Στυλ λεζάντας"
+	},
+	"HZ_CAP_STYLE_DARK": {
+		"message": "σκούρο"
+	},
+	"HZ_CAP_STYLE_LIGHT": {
+		"message": "ανοιχτό"
+	},
+	"HZ_MARKONHOVER_TIP": {
+		"message": "Όταν ο δρομέας του ποντικιού μετακινείται πάνω από έναν σύνδεσμο ή μια μικρογραφία και υπάρχει κάτι για μεγέθυνση:\n• το περίγραμμα του <span style=\"padding: 1px; translate: -1px -1px; outline: rgb(255, 120, 120) dashed 2px; box-shadow: white 0px 0px 0px 2px; border-radius: 2px;\">στόχου</span> μπορεί να αλλάξει (μπορεί να προσαρμοστεί σε προχωρημένη λειτουργία)\n• και/ή <b class=\"cur_zmin\">ο δρομέας μπορεί να αλλάξει</b>"
+	},
+	"HZ_FULLSPACE_TIP": {
+		"message": "Αυτή η επιλογή επιτρέπει στο αναδυόμενο παράθυρο να επεκταθεί κάτω από τον δείκτη του ποντικιού, εάν δεν υπάρχει αρκετός χώρος μεταξύ του δείκτη και της πλευράς της σελίδας.\nΕάν η τοποθέτηση έχει οριστεί στο κέντρο (προηγούμενη επιλογή), τότε η ενεργοποίηση αυτής της επιλογής δεν έχει αποτέλεσμα, επειδή σε αυτήν την περίπτωση το αναδυόμενο παράθυρο θα χρησιμοποιεί πάντα όλο τον διαθέσιμο χώρο."
+	},
+	"HZ_PILEWHEEL": {
+		"message": "Εναλλαγή εικόνων σε ένα άλμπουμ με τη ροδέλα"
+	},
+	"HZ_PILEWHEEL_TIP": {
+		"message": "Η ροδέλα του ποντικιού μπορεί να χρησιμοποιηθεί για να μεταβείτε μεταξύ των καταχωρήσεων ενός άλμπουμ, εκτός από τις συντομεύσεις.\nΕάν είναι ενεργοποιημένη, τότε θα αποτρέπει την κύλιση της σελίδας ενώ το αναδυόμενο παράθυρο είναι ορατό.\nΣτην πλήρη μεγέθυνση, η προεπιλεγμένη λειτουργία για τη ροδέλα του ποντικιού είναι η μεγέθυνση. Για να χρησιμοποιήσετε την εναλλαγή εικόνων, η κύλιση πρέπει να γίνει στην επάνω αριστερή γωνία (50x50px) της οθόνης ή πάνω από τον μετρητή στη λεζάντα."
+	},
+	"HZ_FZONPRESS": {
+		"message": "Ενεργοποίηση με δεξί κλικ"
+	},
+	"HZ_HISTORY": {
+		"message": "Προσθήκη συνδέσμων που αιωρούνται στο ιστορικό του προγράμματος περιήγησης"
+	},
+	"HZ_HISTORY_TIP": {
+		"message": "Σημειώνει αυτόματα τον σύνδεσμο που αιωρείται ως επισκεπτόμενο όταν το αναδυόμενο παράθυρο γίνει ορατό.\nΣτην περίπτωση άλμπουμ, τουλάχιστον τα δύο πρώτα στοιχεία πρέπει να προβληθούν.\nΕίναι δυνατό να σημειώσετε συνδέσμους χειροκίνητα χρησιμοποιώντας τη συντόμευση (δείτε παρακάτω). Εάν ο σύνδεσμος βρίσκεται ήδη στο ιστορικό, τότε θα αφαιρεθεί.\n<b>Shift + πλήκτρο συντόμευσης</b> θα ενεργοποιήσει/απενεργοποιήσει αυτήν την επιλογή κατά παραγγελία."
+	},
+	"IMPR_CLEAR_DATA": {
+		"message": "Καθαρισμός δεδομένων πριν την εισαγωγή"
+	},
+	"IMPR_FROM_FILE": {
+		"message": "Από αρχείο"
+	},
+	"IMPR_FROM_TEXT": {
+		"message": "Από κείμενο"
+	},
+	"IMPR_IMPORT": {
+		"message": "Εισαγωγή"
+	},
+	"IMPR_OVERWRITE": {
+		"message": "Αντικατάσταση υπαρχόντων δεδομένων"
+	},
+	"LANGUAGE": {
+		"message": "Γλώσσα"
+	},
+	"TRANSLATIONS": {
+		"message": "Μεταφράσεις"
+	},
+	"TRANSLATIONS_TIP": {
+		"message": "Εάν θέλεις να γίνεις μεταφραστής, τότε στείλε ένα e-mail σε <a data-mail>αυτή τη διεύθυνση</a> αναφέροντας τις γλώσσες ομιλείτε."
+	},
+	"TRANSLATORS": {
+		"message": "Μεταφραστές"
+	},
+	"HZ_ENDIS_RIGHT_BUTTON": {
+		"message": "δεξί κουμπί"
+	},
+	"SIV_AUTOUPDATE": {
+		"message": "Αυτόματη αναβάθμιση Σουρωτηριού"
+	},
+	"ADVANCED": {
+		"message": "Για προχωριμένους"
+	},
+	"HZ_SCOFFININPUT": {
+		"message": "Απενεργοποίηση συντομεύσεων αναδυόμενου παραθύρου κατά την επεξεργασία κειμένου"
+	},
+	"HZ_CSS": {
+		"message": "Προσαρμοσμένο στυλ"
+	},
+	"HZ_MARKONHOVER_CR": {
+		"message": "αλλαγή κέρσορα"
+	},
+	"HZ_HIDEIDLECURSOR": {
+		"message": "Απόκρυψη αδρανούς κέρσορα πάνω από τo αναδυόμενου παράθυρο"
+	},
+	"HZ_PLACEMENT_NOCOVER": {
+		"message": "χωρίς κάλυψη"
+	},
+	"HZ_MINPOPUPDISTANCE": {
+		"message": "Ελάχιστη απόσταση μεταξύ το κέρσορα και του αναδυόμενου παραθύρου"
+	},
+	"HZ_HIDEIDLECURSOR_TIP": {
+		"message": "<b>-1</b> - πάντα ορατός\n<b>0-49</b> - πάντα απόκρυφος\n<b>&gt;=50</b> - απόκρυψη μετά από συγκεκριμένο χρόνο (ms)"
+	},
+	"HZ_FZONPRESS_CLICK": {
+		"message": "κλικ"
+	},
+	"HZ_FZONPRESS_LONG": {
+		"message": "παρατεταμένο πάτημα"
+	},
+	"SIV_CACHERES": {
+		"message": "Αποθήκευση περιεχομένου που έχει επιλυθεί"
+	},
+	"HZ_PLACEMENT_CURCENTER": {
+		"message": "κέρσορας στο κέντρο του αναδυόμενου παραθύρου"
+	},
+	"HZ_PILECYCLE": {
+		"message": "Κυκλική κύλιση σε άλμπουμ"
+	},
+	"APP_INSTALLED": {
+		"message": "Η επέκταση έχει εγκατασταθεί!"
+	},
+	"APP_UPDATED": {
+		"message": "Η επέκταση μόλις ανανεώθηκε!"
+	},
+	"GRNT_HELP": {
+		"message": "Βασική σύνταξη: <b>χειριστής:URL</b>\nΧειριστές: <b>!</b> (αποκλεισμός), <b>~</b> (επιτρέπεται).\nΞεκινήστε μια γραμμή με <b>;</b> (ερωτηματικό) για να την κάνετε ανενεργή.\nΧρησιμοποιήστε κανονικές εκφράσεις στο URL διπλασιάζοντας τον χειριστή.\n* (αστερίσκος) οποιοδήποτε URL.\n\nΕπιτρέπεται μόνο στο imgur\n<code>!:*\n~:https://imgur.com/</code>\n<br>\nΑποκλεισμός ορισμένων ιστότοπων\n<code>!:flickr.com/\n!:youtube.com/\n!!:^https?://www\\.ebay\\.\n!!:^ftp://</code>\n\nΣτο reddit, επιτρέπεται μόνο το /r/pics και το /r/funny\n<code>!:https://www.reddit.com/\n~~:^https://www\\.reddit\\.com/r/(?:pics|funny)/</code>"
+	},
+	"APP_VERSIONINFO": {
+		"message": "Δείτε τα <a data-hl>σημαντικά σημεία</a> αυτής της έκδοσης, και/ή δείτε το πλήρες <a data-cl>αρχείο αλλαγών</a>!"
+	},
+	"HZ_DELAYONIDLE": {
+		"message": "Επαναφορά καθυστέρησης κατά τη μετακίνηση του ποντικιού"
+	},
+	"HZ_PILEWHEEL_ON": {
+		"message": "ενεργοποιημένο"
+	},
+	"HZ_PILEWHEEL_HORIZ_ONLY": {
+		"message": "μόνο σε οριζόντια κύλιση"
+	},
+	"HZ_CAP_LINKTEXT": {
+		"message": "Χρήση κειμένου συνδέσμου ως λεζάντα"
+	},
+	"HZ_MEDIAVOLUME": {
+		"message": "Προεπιλεγμένη ένταση μέσων (%)"
+	},
+	"HZ_MEDIAVOLORIENT": {
+		"message": "Προσανατολισμός ελέγχου έντασης"
+	},
+	"HZ_MEDIAVOLORIENT_VERTICAL": {
+		"message": "Κάθετος"
+	},
+	"HZ_MEDIAVOLORIENT_HORIZONTAL": {
+		"message": "Οριζόντιος"
+	},
+	"HZ_SCROLLDELAY": {
+		"message": "Καθυστέρηση κύλισης (ms)"
+	},
+	"APP_READY": {
+		"message": "Τέλεια! Το \"Imagus\" είναι έτοιμο."
+	},
+	"SIV_LOCALALERT": {
+		"message": "Φόρτωση του προεπιλεγμένου κόσκινου;"
+	},
+	"APP_DESCRIPTION": {
+		"message": "Μεγεθύνετε τις μικρογραφίες και εμφανίστε εικόνες/βίντεο από συνδέσμους με την κίνηση του ποντικιού."
+	},
+	"SIV_FORMAT_JS": {
+		"message": "Μορφοποίηση κώδικα JavaScript"
+	},
+	"HZ_CAP_WRAP": {
+		"message": "Αναδίπλωση λεζάντας από προεπιλογή"
+	},
+	"ALLOW_USER_SCRIPTS": {
+		"message": "Για να συνεχίσετε, πρέπει να επιτρέψετε τα User Scripts στις <a href=\"#\">λεπτομέρειες της επέκτασης</a>. Έπειτα επιστρέψτε εδώ."
+	},
+	"ALLOW_DEV_MODE": {
+		"message": "Για να συνεχίσετε, πρέπει να ενεργοποιήσετε τη Λειτουργία Προγραμματιστή στη <a href=\"#\">σελίδα Επεκτάσεων</a>. Έπειτα επιστρέψτε εδώ."
+	},
+	"SIV_TOG_RULE": {
+		"message": "Απενεργοποίηση/ενεργοποίηση κανόνα"
+	},
+	"HZ_HOVER_CSS": {
+		"message": "Στυλ στοιχείων με δυνατότητα ζουμ (CSS)"
+	},
+	"HZ_MARKONHOVER_STYLED": {
+		"message": "περίγραμμα (προσαρμοσμένο στυλ)"
+	},
+	"HZ_MARKONHOVER_BOTH": {
+		"message": "και οι δύο"
+	},
+	"IMPR_HINT": {
+		"message": "Esc: κλείσιμο | Ctrl + Enter: εισαγωγή από κείμενο | Alt + R: αντικατάσταση δεδομένων | Alt + C: διαγραφή δεδομένων"
+	},
+	"HZ_FZDEFAULT": {
+		"message": "Πάντα προβολή σε λειτουργία πλήρους ζουμ"
+	},
+	"SC_SCRLVIDWITHKEY": {
+		"message": "Το Ctrl πρέπει να κρατηθεί για κύλιση βίντεο"
+	},
+	"SAVE_ALERT": {
+		"message": "Πρέπει να αποθηκεύσετε τις αλλαγές ή να ανανεώσετε τη σελίδα"
+	},
+	"ALLOW_USER_SCRIPTS_FF": {
+		"message": "Για να συνεχίσετε, πρέπει να <a href=\"#\">επιτρέψετε τα σενάρια χρήστη</a>."
+	},
+	"HZ_FZTOOLBAR": {
+		"message": "Εμφάνιση γραμμής εργαλείων"
+	},
+	"TOOLBAR_IMG": {
+		"message": "όταν αιωρείται η εικόνα"
+	},
+	"TOOLBAR_CORNER": {
+		"message": "όταν αιωρείτε την επάνω δεξιά γωνία"
+	},
+	"DEBUG_RULES": {
+		"message": "Ενεργοποίηση εντοπισμού σφαλμάτων κανόνων"
+	},
+	"HZ_SMOOTHSCROLL": {
+		"message": "Υποστήριξη ομαλής κύλισης (trackpad / ποντίκι ομαλής κύλισης)"
+	},
+	"ADD_TO_IGNORE_LIST": {
+		"message": "Προσθήκη αυτού του στοιχείου στη λίστα παράβλεψης στοιχείων;"
+	},
+	"CANNOT_FIND_URL": {
+		"message": "Δεν είναι δυνατή η εύρεση διεύθυνσης URL για αυτό το στοιχείο"
+	},
+	"DOWNLOAD_FAILED": {
+		"message": "Η λήψη απέτυχε"
+	},
+	"GALLERY": {
+		"message": "Στοά"
+	},
+	"GOTO_SEARCH": {
+		"message": "Μετάβαση / Αναζήτηση"
+	},
+	"GRNT_ELEMENT": {
+		"message": "Κανόνες εικόνας/συνδέσμου (στοιχείο αγνοίας):"
+	},
+	"GRNT_WEBSITE": {
+		"message": "Κανόνες ιστότοπου:"
+	},
+	"HIDE_TOOLBAR": {
+		"message": "Απόκρυψη γραμμής εργαλείων"
+	},
+	"HZ_AUTOPLAY": {
+		"message": "Αυτόματη αναπαραγωγή"
+	},
+	"HZ_CAP_OVER": {
+		"message": "Εμφάνιση λεζάντας πάνω από την εικόνα"
+	},
+	"HZ_FZTOOLBAR_BTNS": {
+		"message": "Κουμπιά γραμμής εργαλείων"
+	},
+	"HZ_HIDECONTROLSDELAY": {
+		"message": "Τα στοιχεία ελέγχου κρύβονται μετά"
+	},
+	"HZ_MEDIA": {
+		"message": "Μέσα"
+	},
+	"HZ_MEDIALOOP": {
+		"message": "Συμπεριφορά βρόχου πολυμέσων"
+	},
+	"HZ_MEDIALOOP_ALWAYS": {
+		"message": "Πάντα βρόχο"
+	},
+	"HZ_MEDIALOOP_DEFAULT": {
+		"message": "Προεπιλογή (μόνο σύντομα μέσα)"
+	},
+	"HZ_MEDIALOOP_NEVER": {
+		"message": "Ποτέ μην κάνετε βρόχο"
+	},
+	"HZ_TOOLBAR_BTNS_TIP": {
+		"message": "Πιθανά κουμπιά:\n<b>X</b> - απόκρυψη γραμμής εργαλείων\n<b>S</b> - αποθήκευση (λήψη)\n<b>O</b> - άνοιγμα σε νέα καρτέλα/παράθυρο\n<b>C</b> - αντιγραφή URL (ή άλμπουμ)\n<b>T</b> - αντιγραφή κειμένου λεζάντας\n<b>I</b> - αντιγραφή εικόνας ή καρέ βίντεο\n<b>G</b> - λειτουργία συλλογής\n<b>#</b> - μετάβαση / αναζήτηση\n<b>R</b> - περιστροφή\n<b>F</b> - εναλλαγή πλήρους οθόνης\n<b>P</b> - άνοιγμα προτιμήσεων\n\nΠροεπιλογή: XSOCTIG#RP"
+	},
+	"IGNORE_ELEMENT": {
+		"message": "Παράβλεψη στοιχείου..."
+	},
+	"INVALID_URL": {
+		"message": "Μη έγκυρη διεύθυνση URL"
+	},
+	"OPEN_IN_NEW_TAB": {
+		"message": "Άνοιγμα σε νέα καρτέλα\n+Ctrl/Μεσαίο κλικ του ποντικιού: φόντο\n+Shift: αναδυόμενο παράθυρο"
+	},
+	"OPTIONS": {
+		"message": "Επιλογές"
+	},
+	"PREFERENCES": {
+		"message": "Επιλογές"
+	},
+	"ROTATE_RIGHT": {
+		"message": "Περιστρέψτε δεξιόστροφα"
+	},
+	"SAVE": {
+		"message": "Εκτός"
+	},
+	"SC_MZOOMLOCK": {
+		"message": "Κλείδωμα ζουμ"
+	},
+	"TOOLBAR_ALWAYS": {
+		"message": "πάντοτε"
+	},
+	"TOOLBAR_NEVER": {
+		"message": "ποτέ"
+	},
+	"HZ_ACTIVATION": {
+		"message": "Δραστηριοποίηση"
+	},
+	"GET_HELP": {
+		"message": "Λάβετε βοήθεια"
+	},
+	"HZ_ACTIONS": {
+		"message": "Δράσεις"
+	},
+	"HZ_CSS_OPTIONS": {
+		"message": "Προσαρμοσμένο στυλ για τη σελίδα επιλογών (CSS)"
+	},
+	"HZ_GENERAL": {
+		"message": "Γενικός"
+	},
+	"RESET_CONFIRM": {
+		"message": "Επαναφορά όλων των ρυθμίσεων και το κόσκινο στην προεπιλογή;"
+	},
+	"SIV_RULES_CNT": {
+		"message": "Συνολικός αριθμός κανόνων (πλήθος ενεργών)"
+	},
+	"SC_MFITBOTH": {
+		"message": "Προσαρμογή και στα δύο"
+	},
+	"HZ_INVERTWHEEL": {
+		"message": "Αντιστροφή της κατεύθυνσης του τροχού του ποντικιού (ένταση ήχου και χρονογραμμή)"
+	},
+	"HZ_HIDECONTROLS_TIP": {
+		"message": "<b>-1</b> - πάντα κρυφό\n<b>0</b> - πάντα ορατό\n<b>&gt;0</b> - απόκρυψη μετά τον καθορισμένο χρόνο (ms)\n\nΕπίσης ορατό όταν η αναπαραγωγή είναι σε παύση και όταν κρατάτε πατημένο το Space. Μπορεί να εναλλάσσεται με Shift+Space."
+	},
+	"HZ_SAVEDIR": {
+		"message": "Φάκελος στις Λήψεις για αποθήκευση"
+	},
+	"HZ_SAVEDIR_TIP": {
+		"message": "Υποφάκελος μέσα στον φάκελο Λήψεις του προγράμματος περιήγησης. Αφήστε το κενό για να αποθηκεύσετε απευθείας στις Λήψεις.\nΜπορείτε να χρησιμοποιήσετε αυτά τα σύμβολα αντικατάστασης:\n• <b>{page_domain}</b> - ο τομέας της σελίδας από την οποία αποθηκεύετε\n• <b>{link_domain}</b> - ο τομέας της διεύθυνσης URL στην οποία τοποθετείτε τον δείκτη του ποντικιού\n• <b>{file_domain}</b> - ο τομέας της διεύθυνσης URL που κατεβάζετε\n• <b>{y}</b> - το τρέχον έτος\n• <b>{m}</b> - ο τρέχων μήνας (01-12)\n• <b>{d}</b> - η τρέχουσα ημέρα (01-31)\n• <b>.</b> ή <b>/</b> - αποθήκευση απευθείας στις Λήψεις, αλλά εξακολουθεί να γίνεται προσπάθεια παράκαμψης άλλων επεκτάσεων\n\nΠαράδειγμα: <b>Imagus/{page_domain}/{y}{m}{d}</b>"
+	},
+	"HZ_SCALEUP": {
+		"message": "Κλιμακώστε μικρές εικόνες για να χωρέσουν στο παράθυρο"
+	},
+	"HZ_SCALEUP_TIP": {
+		"message": "Μπορεί επίσης να αλλάξει με ένα πλήκτρο πρόσβασης."
+	},
+	"COPY_URL": {
+		"message": "Αντιγραφή URL\nΔιπλό κλικ: αντιγραφή ολόκληρου του άλμπουμ"
+	},
+	"CLEAR": {
+		"message": "Εκκαθάριση"
+	},
+	"COPY_CAPTION": {
+		"message": "Αντιγραφή κειμένου λεζάντας"
+	},
+	"SEARCH_TIP": {
+		"message": "Μπορούν να χρησιμοποιηθούν κανονικές εκφράσεις.\nΤελειώστε με ένα κενό διάστημα για αναζήτηση και στις σημειώσεις.\nΤελειώστε με δύο κενά διαστήματα για αναζήτηση σε όλα τα πεδία.\nΕισαγάγετε έναν αριθμό για εύρεση κανόνα βάσει ευρετηρίου.\nΞεκινήστε με <b>!</b> για αντιστροφή της αναζήτησης."
+	},
+	"ALLRULES": {
+		"message": "Όλοι οι κανόνες"
+	},
+	"COPY_CAPTION_DONE": {
+		"message": "Το κείμενο της λεζάντας αντιγράφηκε"
+	},
+	"COPY_IMG": {
+		"message": "Αντιγραφή εικόνας"
+	},
+	"COPY_IMG_DONE": {
+		"message": "Η εικόνα αντιγράφηκε"
+	},
+	"COPY_IMG_FAIL": {
+		"message": "Η αντιγραφή εικόνας απέτυχε"
+	},
+	"COPY_IMG_START": {
+		"message": "Αντιγραφή εικόνας..."
+	},
+	"COPY_URLS_DONE": {
+		"message": "Όλες οι διευθύνσεις URL αντιγράφηκαν"
+	},
+	"COPY_URL_DONE": {
+		"message": "Η διεύθυνση URL αντιγράφηκε"
+	},
+	"DOWNLOAD_DONE": {
+		"message": "Η λήψη ολοκληρώθηκε"
+	},
+	"DOWNLOAD_START": {
+		"message": "Λήψη..."
+	},
+	"ASYNC_RULES": {
+		"message": "Επιβολή ασύγχρονων αιτημάτων"
+	},
+	"FULLSCREEN": {
+		"message": "Πλήρης οθόνη"
+	},
+	"HZ_CURSORHINTS": {
+		"message": "Εμφάνιση εικονιδίων ενεργειών τροχού κοντά στον κέρσορα"
+	},
+	"HZ_DISPLAYMESSAGES": {
+		"message": "Εμφάνιση ενημερωτικών μηνυμάτων"
+	},
+	"HZ_USEANIMATIONS": {
+		"message": "Χρήση ομαλών μεταβάσεων"
+	},
+	"SC_FULLSCREEN": {
+		"message": "εναλλαγή πλήρους οθόνης"
+	},
+	"TOOLBAR_EXPANDED": {
+		"message": "πάντα ανεπτυγμένη"
+	},
+	"SC_ACTION_POPUP_CANCEL": {
+		"message": "Ακύρωση αναδυόμενου παραθύρου που δεν εμφανίστηκε ακόμη"
+	},
+	"SC_ACTION_MEDIA_PLAY_PAUSE": {
+		"message": "Αναπαραγωγή ή παύση (κρατήστε για διπλή ταχύτητα)"
+	},
+	"SC_ACTION_GENERAL_PRELOAD": {
+		"message": "Προφόρτιση εικόνων αυτής της σελίδας"
+	},
+	"SC_ACTION_GENERAL_TOGGLE_SITE": {
+		"message": "Ενεργοποίηση ή απενεργοποίηση του Imagus για αυτόν τον ιστότοπο"
+	},
+	"SC_ACTION_SAVE_SAVE": {
+		"message": "Αποθήκευση"
+	},
+	"SC_ACTION_SAVE_COPY_IMAGE": {
+		"message": "Αντιγραφή της εικόνας ή του καρέ βίντεο"
+	},
+	"SC_ACTION_SAVE_COPY_URL": {
+		"message": "Αντιγραφή της διεύθυνσης URL (πατήστε δύο φορές για τη λεζάντα)"
+	},
+	"SC_ACTION_VIEW_ZOOM_IN": {
+		"message": "Μεγέθυνση"
+	},
+	"SC_ACTION_VIEW_ZOOM_OUT": {
+		"message": "Σμίκρυνση"
+	},
+	"SC_ACTION_ALBUM_GRID": {
+		"message": "Εμφάνιση ή απόκρυψη πλέγματος άλμπουμ"
+	},
+	"SC_ACTION_VIEW_HI_RES": {
+		"message": "Εναλλαγή μεταξύ υψηλής και χαμηλής ανάλυσης"
+	},
+	"SC_ACTION_VIEW_HI_RES_DEFAULT": {
+		"message": "Εναλλαγή ανάλυσης και αλλαγή της προεπιλογής μέχρι να επαναφορτωθεί η σελίδα"
+	},
+	"SC_ACTION_POPUP_HIDE": {
+		"message": "Απόκρυψη του αναδυόμενου παραθύρου και διακοπή φόρτωσης"
+	},
+	"SC_ACTION_VIEW_FULL_ZOOM": {
+		"message": "Είσοδος ή έξοδος από την πλήρη μεγέθυνση"
+	},
+	"SC_ACTION_VIEW_FULL_ZOOM_OTHER_MODE": {
+		"message": "Είσοδος στην πλήρη μεγέθυνση με την άλλη λειτουργία μετακίνησης ή εναλλαγή λειτουργιών"
+	},
+	"SC_ACTION_MEDIA_CONTROLS": {
+		"message": "Εμφάνιση ή απόκρυψη στοιχείων ελέγχου αναπαραγωγής"
+	},
+	"SC_ACTION_MEDIA_FORWARD": {
+		"message": "Μπροστά 5 δευτερόλεπτα"
+	},
+	"SC_ACTION_MEDIA_BACK": {
+		"message": "Πίσω 5 δευτερόλεπτα"
+	},
+	"SC_ACTION_MEDIA_FORWARD_LONG": {
+		"message": "Μπροστά 15 δευτερόλεπτα"
+	},
+	"SC_ACTION_MEDIA_BACK_LONG": {
+		"message": "Πίσω 15 δευτερόλεπτα"
+	},
+	"SC_ACTION_MEDIA_VOLUME_UP": {
+		"message": "Αύξηση έντασης"
+	},
+	"SC_ACTION_MEDIA_VOLUME_DOWN": {
+		"message": "Μείωση έντασης"
+	},
+	"SC_ACTION_MEDIA_FASTER": {
+		"message": "Πιο γρήγορα"
+	},
+	"SC_ACTION_MEDIA_SLOWER": {
+		"message": "Πιο αργά"
+	},
+	"SC_ACTION_ALBUM_NEXT": {
+		"message": "Επόμενο στοιχείο"
+	},
+	"SC_ACTION_ALBUM_PREVIOUS": {
+		"message": "Προηγούμενο στοιχείο"
+	},
+	"SC_ACTION_ALBUM_FORWARD5": {
+		"message": "Μπροστά 5 στοιχεία"
+	},
+	"SC_ACTION_ALBUM_BACK5": {
+		"message": "Πίσω 5 στοιχεία"
+	},
+	"SC_ACTION_ALBUM_FIRST": {
+		"message": "Πρώτο στοιχείο"
+	},
+	"SC_ACTION_ALBUM_LAST": {
+		"message": "Τελευταίο στοιχείο"
+	},
+	"SC_ACTION_ALBUM_JUMP": {
+		"message": "Μετάβαση σε αριθμό στοιχείου ή αναζήτηση στις λεζάντες"
+	},
+	"SC_ACTION_MEDIA_NEXT_FRAME": {
+		"message": "Επόμενο καρέ (ήχος: μπροστά 4 δευτερόλεπτα)"
+	},
+	"SC_ACTION_MEDIA_PREVIOUS_FRAME": {
+		"message": "Προηγούμενο καρέ (ήχος: πίσω 4 δευτερόλεπτα)"
+	},
+	"SC_ACTION_VIEW_SCALE_UP": {
+		"message": "Ενεργοποίηση ή απενεργοποίηση κλιμάκωσης μικρών εικόνων"
+	},
+	"SC_ACTION_VIEW_FULL_SPACE": {
+		"message": "Ενεργοποίηση ή απενεργοποίηση χρήσης όλου του διαθέσιμου χώρου"
+	},
+	"SC_ACTION_CAPTION_WRAP": {
+		"message": "Αναδίπλωση ή μη αναδίπλωση της λεζάντας"
+	},
+	"SC_ACTION_CAPTION_CYCLE": {
+		"message": "Εναλλαγή των πληροφοριών που εμφανίζει η λεζάντα"
+	},
+	"SC_ACTION_GENERAL_HISTORY": {
+		"message": "Προσθήκη ή αφαίρεση από το ιστορικό"
+	},
+	"SC_ACTION_GENERAL_AUTO_HISTORY": {
+		"message": "Ενεργοποίηση ή απενεργοποίηση αυτόματου ιστορικού μέχρι να επαναφορτωθεί η σελίδα"
+	},
+	"SC_ACTION_OPEN_SEND_TO": {
+		"message": "Αποστολή της εικόνας στους επισημασμένους ιστότοπους"
+	},
+	"SC_ACTION_OPEN_SEND_TO_BACKGROUND": {
+		"message": "Αποστολή της εικόνας στους επισημασμένους ιστότοπους σε καρτέλες παρασκηνίου"
+	},
+	"SC_ACTION_OPEN_TAB": {
+		"message": "Άνοιγμα σε νέα καρτέλα"
+	},
+	"SC_ACTION_OPEN_BACKGROUND_TAB": {
+		"message": "Άνοιγμα σε καρτέλα παρασκηνίου"
+	},
+	"SC_ACTION_OPEN_WINDOW": {
+		"message": "Άνοιγμα σε αναδυόμενο παράθυρο"
+	},
+	"SC_ACTION_MEDIA_MUTE": {
+		"message": "Σίγαση ή κατάργηση σίγασης"
+	},
+	"SC_ACTION_MEDIA_JUMP_TO_START": {
+		"message": "Μετάβαση στην αρχή"
+	},
+	"SC_ACTION_MEDIA_JUMP_TO_PERCENT": {
+		"message": "Μετάβαση στο $1%",
+		"description": "$1 is a percentage of the video's length: 10, 20, … 90."
+	},
+	"SC_GROUP_POPUP": {
+		"message": "Αναδυόμενο παράθυρο",
+		"description": "A heading for a group of actions in the shortcut editor."
+	},
+	"SC_GROUP_VIEW": {
+		"message": "Προβολή και πλήρης μεγέθυνση",
+		"description": "A heading for a group of actions in the shortcut editor."
+	},
+	"SC_GROUP_ALBUM": {
+		"message": "Άλμπουμ",
+		"description": "A heading for a group of actions in the shortcut editor."
+	},
+	"SC_GROUP_MEDIA": {
+		"message": "Βίντεο και ήχος",
+		"description": "A heading for a group of actions in the shortcut editor."
+	},
+	"SC_GROUP_CAPTION": {
+		"message": "Λεζάντα",
+		"description": "A heading for a group of actions in the shortcut editor."
+	},
+	"SC_GROUP_SAVE": {
+		"message": "Αποθήκευση και αντιγραφή",
+		"description": "A heading for a group of actions in the shortcut editor."
+	},
+	"SC_GROUP_OPEN": {
+		"message": "Άνοιγμα και αποστολή",
+		"description": "A heading for a group of actions in the shortcut editor."
+	},
+	"SC_GROUP_GENERAL": {
+		"message": "Γενικά",
+		"description": "A heading for a group of actions in the shortcut editor."
+	},
+	"SC_NOTE_SEEK_IN_ALBUMS": {
+		"message": "στα άλμπουμ, μόνο όταν είναι ενεργό το «Χρήση μεμονωμένων πλήκτρων Δεξιά/Αριστερά για μετακίνηση στα βίντεο των άλμπουμ»",
+		"description": "Explains when Right/Left (and Shift+Right/Left) seek a video in an album; shown as \"Right: …\".  Quotes the option SC_SINGLE_ARROW_SEEK, so keep the two in step.  The invisible word joiner after the slash keeps \"Right/Left\" on one line."
+	},
+	"SC_KEY_MIDDLE_BUTTON": {
+		"message": "Μεσαίο κουμπί",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_BACK_BUTTON": {
+		"message": "Κουμπί επιστροφής",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_FORWARD_BUTTON": {
+		"message": "Κουμπί προώθησης",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_BACKSPACE": {
+		"message": "Backspace",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_TAB": {
+		"message": "Tab",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_ESC": {
+		"message": "Esc",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_SPACE": {
+		"message": "Διάστημα",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_ENTER": {
+		"message": "Enter",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_INSERT": {
+		"message": "Insert",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_DELETE": {
+		"message": "Delete",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_HOME": {
+		"message": "Home",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_END": {
+		"message": "End",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_PAGE_UP": {
+		"message": "Page Up",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_PAGE_DOWN": {
+		"message": "Page Down",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_LEFT": {
+		"message": "Αριστερά",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_UP": {
+		"message": "Πάνω",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_RIGHT": {
+		"message": "Δεξιά",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_DOWN": {
+		"message": "Κάτω",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_CTRL": {
+		"message": "Ctrl",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_SHIFT": {
+		"message": "Shift",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_ALT": {
+		"message": "Alt",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_META": {
+		"message": "Meta",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_OPTION": {
+		"message": "Option",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_COMMAND": {
+		"message": "Cmd",
+		"description": "A key name, as shown in a shortcut such as \"Ctrl+Shift+O\"."
+	},
+	"SC_KEY_TAP": {
+		"message": "$1 (πάτημα)",
+		"description": "A shortcut made by tapping a modifier key by itself.  $1 is the key, such as \"Shift\"."
+	},
+	"SC_CONTEXT_PENDING": {
+		"message": "Εκκρεμές αναδυόμενο παράθυρο",
+		"description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
+	},
+	"SC_CONTEXT_POPUP": {
+		"message": "Αναδυόμενο παράθυρο",
+		"description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
+	},
+	"SC_CONTEXT_VISIBLE": {
+		"message": "Ορατό αναδυόμενο παράθυρο",
+		"description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
+	},
+	"SC_CONTEXT_FULL_ZOOM": {
+		"message": "Πλήρης μεγέθυνση",
+		"description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
+	},
+	"SC_CONTEXT_ALBUM": {
+		"message": "Άλμπουμ",
+		"description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
+	},
+	"SC_CONTEXT_VIDEO": {
+		"message": "Βίντεο/ήχος",
+		"description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
+	},
+	"SC_CONTEXT_IMAGE": {
+		"message": "Εικόνα",
+		"description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
+	},
+	"SC_CONTEXT_SINGLE_ARROW_SEEK": {
+		"message": "Μετακίνηση με μονό βέλος",
+		"description": "Where an action works, shown under its name in the shortcut editor, e.g., \"Pop-up · Video/audio\"."
+	},
+	"SC_CONTEXT_NOT": {
+		"message": "όχι $1",
+		"description": "Negates a context, e.g., \"not Full-zoom\"."
+	},
+	"SC_CONTEXT_OR": {
+		"message": "ή",
+		"description": "Joins two contexts, e.g., \"not Album, or Single-arrow seeking\"."
+	},
+	"SC_NOTE_ONLY_WHEN": {
+		"message": "μόνο όταν: $1",
+		"description": "Explains a shortcut that only works in some contexts; $1 lists them.  Shown as \"Right: only when: …\"."
+	},
+	"SC_EDITOR_STOP_LISTENING": {
+		"message": "Διακοπή ακρόασης"
+	},
+	"SC_EDITOR_LISTENING_PROMPT": {
+		"message": "Πατήστε ένα πλήκτρο ή κουμπί ποντικιού…",
+		"description": "Shown in a field that's waiting for a key or mouse button."
+	},
+	"SC_EDITOR_SEARCH_PLACEHOLDER": {
+		"message": "Αναζήτηση ενεργειών ή πλήκτρων"
+	},
+	"SC_EDITOR_CLEAR_SEARCH": {
+		"message": "Εκκαθάριση αναζήτησης"
+	},
+	"SC_EDITOR_KEY_SEARCH_TITLE": {
+		"message": "Κάντε κλικ και πατήστε ένα πλήκτρο ή κουμπί ποντικιού για να βρείτε τις συνδεδεμένες ενέργειες"
+	},
+	"SC_EDITOR_ACTION_FILTER_TITLE": {
+		"message": "Εμφάνιση ενεργειών ανάλογα με το αν έχουν τροποποιηθεί οι συντομεύσεις"
+	},
+	"SC_EDITOR_STATUS_FILTER_TITLE": {
+		"message": "Εμφάνιση ενεργειών ανάλογα με την κατάσταση των συντομεύσεων"
+	},
+	"SC_EDITOR_CLEAR_FILTERS": {
+		"message": "Εκκαθάριση φίλτρων"
+	},
+	"SC_EDITOR_CLEAR_FILTERS_TITLE": {
+		"message": "Εμφάνιση όλων των ενεργειών: επαναφορά και των δύο μενού και εκκαθάριση αναζήτησης"
+	},
+	"SC_EDITOR_RESET_HEADING": {
+		"message": "Επαναφορά συντομεύσεων"
+	},
+	"SC_EDITOR_RESET_DESCRIPTION": {
+		"message": "Επαναφορά όλων των ενεργειών στις προεπιλεγμένες συντομεύσεις και αφαίρεση όλων των τροποποιήσεων."
+	},
+	"SC_EDITOR_RESET_ALL": {
+		"message": "↺ Επαναφορά όλων των συντομεύσεων…",
+		"description": "A button; the ellipsis means it asks for confirmation."
+	},
+	"SC_EDITOR_RESET_ALL_CONFIRM": {
+		"message": "Θέλετε σίγουρα να επαναφέρετε όλες τις ενέργειες στις προεπιλεγμένες συντομεύσεις;"
+	},
+	"SC_EDITOR_FILTER_ALL": {
+		"message": "Όλες",
+		"description": "An option in the menu that filters actions by whether their shortcuts are modified."
+	},
+	"SC_EDITOR_FILTER_MODIFIED": {
+		"message": "Τροποποιημένες",
+		"description": "An option in the menu that filters actions by whether their shortcuts are modified."
+	},
+	"SC_EDITOR_FILTER_DEFAULT": {
+		"message": "Προεπιλογή",
+		"description": "An option in the menu that filters actions by whether their shortcuts are modified."
+	},
+	"SC_EDITOR_FILTER_ANY_STATUS": {
+		"message": "Οποιαδήποτε κατάσταση",
+		"description": "An option in the menu that filters actions by the status of their shortcuts."
+	},
+	"SC_EDITOR_FILTER_NOT_SET": {
+		"message": "Δεν έχει οριστεί",
+		"description": "An option in the menu that filters actions by the status of their shortcuts."
+	},
+	"SC_EDITOR_FILTER_SET": {
+		"message": "Ορισμένη",
+		"description": "An option in the menu that filters actions by the status of their shortcuts."
+	},
+	"SC_EDITOR_FILTER_UNIQUE": {
+		"message": "Μοναδική",
+		"description": "An option in the menu that filters actions by the status of their shortcuts."
+	},
+	"SC_EDITOR_FILTER_CONFLICTING": {
+		"message": "Σε σύγκρουση",
+		"description": "An option in the menu that filters actions by the status of their shortcuts."
+	},
+	"SC_EDITOR_FILTER_SHARED": {
+		"message": "Κοινόχρηστη",
+		"description": "An option in the menu that filters actions by the status of their shortcuts."
+	},
+	"SC_EDITOR_FILTER_REUSED": {
+		"message": "Σε σύγκρουση / Κοινόχρηστη",
+		"description": "An option in the menu that filters actions by the status of their shortcuts."
+	},
+	"SC_EDITOR_SHOW_CONFLICTING": {
+		"message": "Εμφάνιση ενεργειών με συντομεύσεις σε σύγκρουση"
+	},
+	"SC_EDITOR_SHOW_SHARED": {
+		"message": "Εμφάνιση ενεργειών με κοινόχρηστες συντομεύσεις"
+	},
+	"SC_EDITOR_CONFLICTING_SHORTCUT": {
+		"message": "⚠ $1 συντομεύση σε σύγκρουση",
+		"description": "Part of the line counting the shortcuts that never run.  $1 is 1."
+	},
+	"SC_EDITOR_CONFLICTING_SHORTCUTS": {
+		"message": "⚠ $1 συντομεύσεις σε σύγκρουση",
+		"description": "Part of the line counting the shortcuts that never run.  $1 is a number greater than 1."
+	},
+	"SC_EDITOR_SHARED_SHORTCUT": {
+		"message": "$1 κοινόχρηστη συντόμευση",
+		"description": "Part of the line counting the shortcuts that run different actions in different contexts.  $1 is 1."
+	},
+	"SC_EDITOR_SHARED_SHORTCUTS": {
+		"message": "$1 κοινόχρηστες συντομεύσεις",
+		"description": "Part of the line counting the shortcuts that run different actions in different contexts.  $1 is a number greater than 1."
+	},
+	"SC_EDITOR_KEY_SEARCH_LABEL": {
+		"message": "Εύρεση των ενεργειών που συνδέονται με ένα πλήκτρο",
+		"description": "The key-search button's name for screen readers."
+	},
+	"SC_EDITOR_NO_MATCHES": {
+		"message": "Δεν υπάρχουν αντίστοιχες ενέργειες."
+	},
+	"SC_EDITOR_RESET_ACTION": {
+		"message": "Τροποποιημένη: κάντε κλικ για επαναφορά των προεπιλεγμένων συντομεύσεων αυτής της ενέργειας"
+	},
+	"SC_EDITOR_BINDING_NOTE": {
+		"message": "$1: $2.",
+		"description": "A tooltip on a shortcut chip's note icon.  $1 is a shortcut, such as \"Right\"; $2 explains when it works."
+	},
+	"SC_EDITOR_ADD": {
+		"message": "Προσθήκη",
+		"description": "A button that records a new shortcut for an action."
+	},
+	"SC_EDITOR_ADD_TITLE": {
+		"message": "Προσθήκη συντόμευσης: κάντε κλικ και πατήστε τη"
+	},
+	"SC_EDITOR_NEW_SHORTCUT_FOR": {
+		"message": "Νέα συντόμευση για $1: πατήστε ένα πλήκτρο ή κουμπί ποντικιού",
+		"description": "For screen readers.  $1 is a quoted action name."
+	},
+	"SC_EDITOR_QUOTED": {
+		"message": "«$1»",
+		"description": "Quotes an action name; use your language's quotation marks."
+	},
+	"SC_EDITOR_LIST_AND": {
+		"message": "$1 και $2",
+		"description": "Joins action names, e.g., “Next item” and “Play or pause”."
+	},
+	"SC_EDITOR_ACTIVATION_KEY_CONFLICT": {
+		"message": "$1 δεν εκτελεί ποτέ αυτή την ενέργεια: κρατώντας το πλήκτρο ενεργοποιούνται τα αναδυόμενα παράθυρα, οπότε το πάτημά του δεν μπορεί να είναι συντόμευση.",
+		"description": "$1 is a modifier tap, such as \"Shift (tap)\"."
+	},
+	"SC_EDITOR_CONFLICT_ONE": {
+		"message": "$1 δεν εκτελεί ποτέ αυτή την ενέργεια: το $2 έχει προτεραιότητα όπου εφαρμόζεται.",
+		"description": "$1 is a shortcut; $2 is a quoted action name."
+	},
+	"SC_EDITOR_CONFLICT_MANY": {
+		"message": "$1 δεν εκτελεί ποτέ αυτή την ενέργεια: τα $2 έχουν προτεραιότητα όπου εφαρμόζονται.",
+		"description": "$1 is a shortcut; $2 is a list of quoted action names."
+	},
+	"SC_EDITOR_SHARED_ONE": {
+		"message": "Το $1 είναι κοινόχρηστο με το $2, το οποίο έχει προτεραιότητα όπου εφαρμόζεται επίσης.",
+		"description": "$1 is a shortcut; $2 is a quoted action name."
+	},
+	"SC_EDITOR_SHARED_MANY": {
+		"message": "Το $1 είναι κοινόχρηστο με τα $2, τα οποία έχουν προτεραιότητα όπου εφαρμόζονται επίσης.",
+		"description": "$1 is a shortcut; $2 is a list of quoted action names."
+	},
+	"SC_EDITOR_REMOVE_HERE": {
+		"message": "Αφαίρεση $1 εδώ",
+		"description": "A button.  $1 is a shortcut, such as \"Ctrl+Z\"."
+	},
+	"SC_EDITOR_REMOVE_FROM": {
+		"message": "Αφαίρεσή του από το $1",
+		"description": "A button.  $1 is a quoted action name."
+	},
+	"SC_EDITOR_TAKES_PRIORITY": {
+		"message": "Έχει προτεραιότητα έναντι του $1",
+		"description": "A tooltip on a shortcut.  $1 is one or more quoted action names."
+	},
+	"SC_EDITOR_REMOVE": {
+		"message": "Αφαίρεση",
+		"description": "The tooltip of the × on a shortcut."
+	},
+	"SC_SINGLE_ARROW_SEEK": {
+		"message": "Χρήση μεμονωμένων πλήκτρων <b>Δεξιά/Αριστερά</b> για μετακίνηση στα βίντεο των άλμπουμ",
+		"description": "An option.  SC_NOTE_SEEK_IN_ALBUMS quotes it, so keep the two in step."
+	},
+	"SC_EDITOR_HEADING": {
+		"message": "Συντομεύσεις πληκτρολογίου και ποντικιού"
+	},
+	"SC_EDITOR_ISSUES": {
+		"message": "Προβλήματα: $1",
+		"description": "The heading of an action's collapsible list of conflicting and shared shortcuts.  $1 is the counts, e.g., \"⚠ Conflicts (2) ⋅ Shared (1)\"."
+	},
+	"SC_EDITOR_ISSUES_CONFLICTS": {
+		"message": "⚠ Συγκρούσεις ($1)",
+		"description": "Part of the Issues heading.  $1 is how many of the action's shortcuts conflict."
+	},
+	"SC_EDITOR_ISSUES_SHARED": {
+		"message": "Κοινόχρηστες ($1)",
+		"description": "Part of the Issues heading.  $1 is how many of the action's shortcuts are shared with other actions."
+	},
+	"HZ_ENABLED_PAGE_RELOAD": {
+		"message": "Ενεργοποιημένο μέχρι την επαναφόρτωση της σελίδας"
+	},
+	"SIV_FULL_RULE": {
+		"message": "Ανάπτυξη/σύμπτυξη κανόνα σε πλήρη οθόνη"
+	},
+	"SIV_TEST_REGEX": {
+		"message": "Δοκιμή κανονικής έκφρασης"
+	},
+	"SIV_REGEX": {
+		"message": "Κανονική έκφραση"
+	},
+	"SIV_TEST_STRING": {
+		"message": "Συμβολοσειρές δοκιμής (μία ανά γραμμή)"
+	},
+	"SIV_TEST": {
+		"message": "Δοκιμή"
+	},
+	"SIV_CLOSE": {
+		"message": "Κλείσιμο"
+	},
+	"SIV_APPLY": {
+		"message": "Εφαρμογή"
+	},
+	"SIV_CANCEL": {
+		"message": "Ακύρωση"
+	},
+	"SIV_INVALID_REGEX": {
+		"message": "Μη έγκυρη κανονική έκφραση"
+	},
+	"SIV_MATCH": {
+		"message": "Αντιστοίχιση"
+	},
+	"SIV_NO_MATCH": {
+		"message": "Καμία αντιστοίχιση"
+	},
+	"SIV_MATCHED_TEXT": {
+		"message": "Αντιστοιχισμένο κείμενο"
+	},
+	"SIV_MATCHED_EMPTY": {
+		"message": "Αντιστοιχισμένη κενή συμβολοσειρά"
+	},
+	"SIV_GROUP": {
+		"message": "Ομάδα"
+	},
+	"SIV_UNDEFINED": {
+		"message": "μη ορισμένο"
+	},
+	"EDIT_SITE_RULE": {
+		"message": "Επεξεργασία κανόνα ιστοτόπου..."
+	},
+	"HZ_CURSORHINTSONHOVERED": {
+		"message": "Εμφάνιση υποδεικτικών κίνησης δείκτη αντί για αλλαγή του δείκτη"
+	},
+	"SC_ACTION_EDIT_SITE_RULE": {
+		"message": "Επεξεργασία κανόνα τρέχουσας ιστοσελίδας"
+	},
+	"SIV_ERR_EMPTYRULE": {
+		"message": "Η αποθήκευση απέτυχε — λείπει από τον κανόνα: Όνομα, Σύνδεσμος ή Εικόνα."
+	},
+	"SIV_ERR_MISSINGFIELDS": {
+		"message": "Η αποθήκευση απέτυχε — λείπει από τον κανόνα: Σύνδεσμος ή Εικόνα."
+	},
+	"DA_MASS_DOWNLOAD": {
+		"message": "Mass Download"
+	},
+	"DA_MAX_FILTERS": {
+		"message": "Max Concurrent Filters"
+	},
+	"DA_MAX_FILTERS_HINT": {
+		"message": "How many links are validated at the same time. More is faster, but busy sites answer 403/429 more often."
+	},
+	"DA_MAX_DOWNLOADS": {
+		"message": "Max Concurrent Downloads"
+	},
+	"DA_MAX_DOWNLOADS_HINT": {
+		"message": "How many files are saved at the same time. Set 1 to save in page order — important for albums and comics."
+	},
+	"DA_MIN_IMAGE_SIZE": {
+		"message": "Min Image Size (KB)"
+	},
+	"DA_MIN_VIDEO_SIZE": {
+		"message": "Min Video Size (MB)"
+	},
+	"DA_EXCL_EXT": {
+		"message": "Excluded Extensions"
+	},
+	"DA_EXCL_KEYWORDS": {
+		"message": "Excluded Keywords (CSS/Text)"
+	},
+	"DA_UNKNOWN": {
+		"message": "Download Unknown Types"
+	},
+	"DA_TIMEOUT": {
+		"message": "Resolution Timeout (s)"
+	},
+	"DA_TIMEOUT_HINT": {
+		"message": "How many seconds a site rule may take to resolve a preview before it is skipped (minimum 3)."
+	},
+	"DA_SHOW_PROGRESS_TAB": {
+		"message": "Show Progress Tab"
+	},
+	"DA_MAX_PROGRESS_RECORDS": {
+		"message": "Max Progress Records"
+	},
+	"PREF_EXPORT_SIEVE": {
+		"message": "Include sieve rules"
+	},
+	"PREF_EXPORT_SIEVE_HINT": {
+		"message": "Include the sieve rules (with your local _ rules) in the backup file"
+	},
+	"SIV_REPO": {
+		"message": "Sieve repository URL (GitHub raw or jsDelivr mirror)"
+	},
+	"SIEVE_CONFLICT": {
+		"message": "Sieve was updated in another window. Overwrite it with the editor content?"
+	},
+	"DA_ALBUM_CONFIRM_MIN": {
+		"message": "Warn before downloading held album images above N (0 = never)"
+	},
+	"DA_ALBUM_MODE": {
+		"message": "Album handling"
+	},
+	"DA_ALBUM_MODE_SHORT": {
+		"message": "Albums"
+	},
+	"DA_ALBUM_MODE_VISIBLE": {
+		"message": "Visible only"
+	},
+	"DA_ALBUM_MODE_VISIBLE_HINT": {
+		"message": "Only the items visible on this page. Albums are not expanded."
+	},
+	"DA_ALBUM_MODE_CURRENT": {
+		"message": "Visible + this gallery"
+	},
+	"DA_ALBUM_MODE_CURRENT_HINT": {
+		"message": "The same, plus the pages of the gallery you are in — as far as its site rule can follow them (not every site has one). Galleries linked from the page are not touched."
+	},
+	"DA_ALBUM_MODE_ALL": {
+		"message": "All galleries on the page"
+	},
+	"DA_ALBUM_MODE_ALL_HINT": {
+		"message": "Every gallery reachable from the page, the open one included, expanded as far as the site rules allow. Only what is already loaded in the page is scanned — scroll it first to load more. The most expensive mode; the scan can be stopped."
+	},
+	"DA_ALBUM_MODE_NOTE": {
+		"message": "Hover albums and Gallery Save always use the full album; this setting affects the mass scan and cross-site gallery detection."
+	},
+	"DA_ALBUM_MODE_NEXT_SCAN": {
+		"message": "Applies to the next scan while one is running."
+	},
+	"DA_GENERIC_ALBUMS": {
+		"message": "Gallery detection (experimental)"
+	},
+	"DA_GENERIC_ALBUMS_HINT": {
+		"message": "When a sieve rule produced no album, follow the thumbnail's page (same site only) and open its media as an album. Site rules always win. Hover follows one page per hover; the mass scan is limited below."
+	},
+	"DA_GENERIC_SCAN_CAP": {
+		"message": "Max gallery pages per scan"
+	},
+	"DA_GENERIC_SCAN_CAP_HINT": {
+		"message": "How many linked pages the scan may open to look for a gallery. 0 = no limit. Only new fetches count; albums already found by a hover are reused."
+	}
 }

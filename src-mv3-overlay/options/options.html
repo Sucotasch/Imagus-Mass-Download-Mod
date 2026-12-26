@@ -8,7 +8,6 @@
 	<script src="../common/app.js"></script>
 	<script src="../common/keybindings.js"></script>
 	<script src="./options.js"></script>
-	<script src="./options-init.js"></script>
 	<script src="./shortcuts.js"></script>
 	<script src="./SieveUI.js"></script>
 	<script src="../lib/ace/ace.js"></script>
@@ -19,6 +18,8 @@
 	<nav id="nav_menu">
 		<a href="#settings" data-lng="SC_PREFS"></a>
 		<a href="#tools" data-lng="SHORTCUTS"></a>
+		<!-- IMAGUS-MD: mass download tab -->
+		<a href="#mass" data-lng="DA_MASS_DOWNLOAD"></a>
 		<a href="#sieve" data-lng="NAV_SIEVE"></a>
 		<a href="#grants" data-lng="NAV_GRANTS"></a>
 		<a href="#info" data-lng="NAV_INFO"></a>
@@ -46,6 +47,11 @@
 							</svg>
 						</button>
 						<div id="menu_dropdown" class="menu_dropdown">
+							<!-- IMAGUS-MD: export sieve option -->
+							<label class="menu_check" data-lngattr="title" data-lng="PREF_EXPORT_SIEVE_HINT">
+								<input type="checkbox" id="prefs_export_sieve">
+								<span data-lng="PREF_EXPORT_SIEVE"></span>
+							</label>
 							<button type="button" data-action="prefs-export" data-lng="PREF_EXPORT"></button>
 							<button type="button" data-action="prefs-import" data-lng="PREF_IMPORT"></button>
 							<button type="button" data-action="prefs-reset" data-lng="BUTTON_RESET" class="alert"></button>
@@ -611,6 +617,130 @@
 			</div>
 		</section>
 
+		<!-- IMAGUS-MD: mass download settings tab -->
+		<section id="mass_sec" class="" style="display: none;">
+			<h4 data-lng="DA_MASS_DOWNLOAD">Mass Download</h4>
+
+			<div class="prow wrap">
+				<label for="da_maxConcurrentFilters" data-lng="DA_MAX_FILTERS">Max Concurrent Filters</label>
+				<span>
+					<input id="da_maxConcurrentFilters" name="da_maxConcurrentFilters" type="number" step="1" min="1"
+						max="20" value="5">
+				</span>
+				<span class="hint da-hint" data-lng="DA_MAX_FILTERS_HINT"></span>
+			</div>
+
+			<div class="prow wrap">
+				<label for="da_maxConcurrentDownloads" data-lng="DA_MAX_DOWNLOADS">Max Concurrent Downloads</label>
+				<span>
+					<input id="da_maxConcurrentDownloads" name="da_maxConcurrentDownloads" type="number" step="1"
+						min="1" max="10" value="3">
+				</span>
+				<span class="hint da-hint" data-lng="DA_MAX_DOWNLOADS_HINT"></span>
+			</div>
+
+			<div class="prow">
+				<label for="da_minImageSize" data-lng="DA_MIN_IMAGE_SIZE">Min Image Size (KB)</label>
+				<span>
+					<input id="da_minImageSize" name="da_minImageSize" type="number" step="5" min="0" value="45">
+				</span>
+			</div>
+
+			<div class="prow">
+				<label for="da_minVideoSize" data-lng="DA_MIN_VIDEO_SIZE">Min Video Size (MB)</label>
+				<span>
+					<input id="da_minVideoSize" name="da_minVideoSize" type="number" step="1" min="0" value="2">
+				</span>
+			</div>
+
+			<div class="prow">
+				<label for="da_excludedExtensions" data-lng="DA_EXCL_EXT">Excluded Extensions</label>
+				<span>
+					<input id="da_excludedExtensions" name="da_excludedExtensions" type="text"
+						value=".svg, .ico, .gif">
+				</span>
+			</div>
+
+			<div class="prow">
+				<label for="da_excludedKeywords" data-lng="DA_EXCL_KEYWORDS">Excluded Keywords (CSS/Text)</label>
+				<span>
+					<input id="da_excludedKeywords" name="da_excludedKeywords" type="text"
+						value="ad, banner, icon, logo, avatar, profile, user">
+				</span>
+			</div>
+
+			<div class="prow">
+				<label for="da_downloadOnUnknown" data-lng="DA_UNKNOWN">Download Unknown Types</label>
+				<span>
+					<input id="da_downloadOnUnknown" name="da_downloadOnUnknown" type="checkbox" checked>
+					<label for="da_downloadOnUnknown" class="checkbox"></label>
+				</span>
+			</div>
+
+			<div class="prow wrap">
+				<label for="da_resolutionTimeout" data-lng="DA_TIMEOUT">Resolution Timeout (s)</label>
+				<span>
+					<input id="da_resolutionTimeout" name="da_resolutionTimeout" type="number" step="1" min="1" max="60"
+						value="8">
+				</span>
+				<span class="hint da-hint" data-lng="DA_TIMEOUT_HINT"></span>
+			</div>
+
+			<div class="prow">
+				<label for="da_showProgressTab" data-lng="DA_SHOW_PROGRESS_TAB">Show Progress Tab</label>
+				<span>
+					<input id="da_showProgressTab" name="da_showProgressTab" type="checkbox" checked>
+					<label for="da_showProgressTab" class="checkbox"></label>
+				</span>
+			</div>
+
+			<div class="prow">
+				<label for="da_maxProgressRecords" data-lng="DA_MAX_PROGRESS_RECORDS">Max Progress Records</label>
+				<span>
+					<input id="da_maxProgressRecords" name="da_maxProgressRecords" type="number" step="10" min="10"
+						max="500" value="100">
+				</span>
+			</div>
+
+			<div class="prow">
+				<label for="da_albumConfirmMin" data-lng="DA_ALBUM_CONFIRM_MIN">Warn before downloading held album images above N (0 = never)</label>
+				<span>
+					<input id="da_albumConfirmMin" name="da_albumConfirmMin" type="number" step="10" min="0"
+						max="100000" value="200">
+				</span>
+			</div>
+
+			<div class="album-mode-row">
+				<label data-lng="DA_ALBUM_MODE">Album handling</label>
+				<span class="album-mode-group">
+					<label class="album-mode-opt"><input type="radio" name="da_albumMode" value="visible"> <span class="album-mode-num">1.</span> <span data-lng="DA_ALBUM_MODE_VISIBLE"></span>
+						<span class="album-mode-hint" data-lng="DA_ALBUM_MODE_VISIBLE_HINT"></span></label>
+					<label class="album-mode-opt"><input type="radio" name="da_albumMode" value="current" checked> <span class="album-mode-num">2.</span> <span data-lng="DA_ALBUM_MODE_CURRENT"></span>
+						<span class="album-mode-hint" data-lng="DA_ALBUM_MODE_CURRENT_HINT"></span></label>
+					<label class="album-mode-opt"><input type="radio" name="da_albumMode" value="all"> <span class="album-mode-num">3.</span> <span data-lng="DA_ALBUM_MODE_ALL"></span>
+						<span class="album-mode-hint" data-lng="DA_ALBUM_MODE_ALL_HINT"></span></label>
+				</span>
+				<span class="hint album-mode-note" data-lng="DA_ALBUM_MODE_NOTE"></span>
+			</div>
+
+			<div class="prow wrap">
+				<label for="da_genericAlbums" data-lng="DA_GENERIC_ALBUMS">Gallery detection (experimental)</label>
+				<span>
+					<input id="da_genericAlbums" name="da_genericAlbums" type="checkbox">
+					<label for="da_genericAlbums" class="checkbox"></label>
+				</span>
+				<span class="hint da-hint" data-lng="DA_GENERIC_ALBUMS_HINT"></span>
+			</div>
+
+			<div class="prow wrap">
+				<label for="da_genericScanCap" data-lng="DA_GENERIC_SCAN_CAP">Max pages per scan</label>
+				<span>
+					<input id="da_genericScanCap" name="da_genericScanCap" type="number" step="1" min="0" value="0">
+				</span>
+				<span class="hint da-hint" data-lng="DA_GENERIC_SCAN_CAP_HINT"></span>
+			</div>
+		</section>
+
 		<section id="tools_sec" class="" style="display: none;">
 			<h4 data-lng="SHORTCUTS"></h4>
 			<div class="prow left advanced">
@@ -707,6 +837,14 @@
 						<span>
 							<input id="tls_autoUpdateSieve" name="tls_autoUpdateSieve" type="checkbox" checked>
 							<label for="tls_autoUpdateSieve" class="checkbox"></label>
+						</span>
+					</div>
+					<!-- IMAGUS-MD: configurable sieve repository -->
+					<div class="prow tiptop right">
+						<label for="sieveRepository" data-lng="SIV_REPO"></label>
+						<span>
+							<input id="sieveRepository" name="sieveRepository" type="text" maxlength="500"
+								placeholder="https://raw.githubusercontent.com/user/repo/branch/update.txt">
 						</span>
 					</div>
 					<div class="prow tiptop right">
