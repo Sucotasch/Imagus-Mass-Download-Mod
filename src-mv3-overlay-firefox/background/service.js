@@ -2487,6 +2487,8 @@ if (chrome.contextMenus) {
 
     async function setupToolbarMenus() {
         toolbarMenuSetup = toolbarMenuSetup.then(async () => {
+            // Chrome already adds "Options" for options_ui; keep open-options here
+            // only to clean up the duplicate older builds registered.
             for (const id of ["open-options", "edit-site-rule"]) {
                 try {
                     await chrome.contextMenus.remove(id);
@@ -2495,14 +2497,6 @@ if (chrome.contextMenus) {
                 }
             }
 
-            chrome.contextMenus.create({
-                id: "open-options",
-                title: _("OPTIONS"),
-                contexts: ["action"]
-            }, function () {
-                // A repeat install must not leave an unchecked lastError.
-                void chrome.runtime.lastError;
-            });
             chrome.contextMenus.create({
                 id: "edit-site-rule",
                 title: _("EDIT_SITE_RULE"),
@@ -2521,9 +2515,7 @@ if (chrome.contextMenus) {
     setupToolbarMenus();
 
     chrome.contextMenus.onClicked.addListener((info, tab) => {
-        if (info.menuItemId === "open-options") {
-            chrome.runtime.openOptionsPage();
-        } else if (info.menuItemId === "edit-site-rule") {
+        if (info.menuItemId === "edit-site-rule") {
             openEditSiteRule(tab?.url);
         } else if (info.menuItemId === "ignore-element" && tab?.id) {
             sendTabMessage(tab.id, { cmd: "ignore_element" }, { frameId: info.frameId });

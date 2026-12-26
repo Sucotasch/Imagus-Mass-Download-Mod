@@ -4483,10 +4483,14 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         `MENU-1: ${tree} — every reconcile goes through the same chain`);
     assert.ok(/chrome\.contextMenus\.remove\("ignore-element", function \(\) \{/.test(sw),
         `MENU-1: ${tree} — remove completes before the next create (callback form)`);
-    for (const id of ['ignore-element', 'open-options']) {
-        const re = new RegExp(`chrome\\.contextMenus\\.create\\(\\{[\\s\\S]{0,300}?id: "${id}"[\\s\\S]{0,300}?\\}, function \\(\\) \\{`);
-        assert.ok(re.test(sw), `MENU-1: ${tree} — the ${id} create callback consumes lastError`);
-    }
+    const re = /chrome\.contextMenus\.create\(\{[\s\S]{0,300}?id: "ignore-element"[\s\S]{0,300}?\}, function \(\) \{/;
+    assert.ok(re.test(sw), `MENU-1: ${tree} — the ignore-element create callback consumes lastError`);
+    assert.ok(!/chrome\.contextMenus\.create\(\{\s*id: "open-options"/.test(sw),
+        `MENU-1: ${tree} — do not duplicate Chrome's built-in Options menu item (options_ui)`);
+    assert.ok(/for \(const id of \["open-options", "edit-site-rule"\]\)/.test(sw),
+        `MENU-1: ${tree} — stale open-options items from older builds are still removed`);
+    assert.ok(/chrome\.contextMenus\.create\(\{\s*id: "edit-site-rule"/.test(sw),
+        `MENU-1: ${tree} — the edit-site-rule toolbar item stays`);
 }
 
 // NAME-1 (2026-10-22): a single save whose resolved URL carries no extension
