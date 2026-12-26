@@ -3092,7 +3092,10 @@ return _mdTabSafeToClose;`)();
         assert.ok(/await readCfg\(\);[\s\S]{0,120}load\(\);/.test(opt),
             `OPTIONS: ${tree} - readCfg() must finish before the options page loads`);
         assert.ok(/const css = cfg\?\.hz\?\.customCssOptions \|\| "";/.test(opt),
-            `OPTIONS: ${tree} - custom CSS option read must tolerate an unloaded cfg`);    }
+            `OPTIONS: ${tree} - custom CSS option read must tolerate an unloaded cfg`);
+        assert.ok(/const shosts = \(Array\.isArray\(prefs\[pref\[0\]\]\) \? prefs\[pref\[0\]\] : \[\]\)\.map/.test(opt),
+            `OPTIONS: ${tree} - grants textarea must tolerate a missing/non-array grants pref (fresh Firefox profile)`);
+    }
     console.log('md-unit-smoke: the options page tolerates an unloaded cfg (both trees)');
 }
 
