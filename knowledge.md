@@ -4,7 +4,8 @@
 
 A Chrome extension (Manifest V3): Imagus "hover-to-enlarge" plus a bulk media download feature. Based on [Imagus Reborn](https://github.com/hababr/Imagus-Reborn) (hababr) + original Imagus (Zren). Mass-download is a **hybrid overlay** on upstream Imagus-Reborn: SW logic split out into `mass-download/` modules; content patches stay **inline** in `content.js` because `PVI` is IIFE-local.
 
-- **Branch:** `mv3-version` (release line) · current version `2026.12.27.1` (re-base on upstream Imagus Reborn `v2026.12.25`; see 2026-12-27 section; base release `v2026.12.24.1`) — `2026.9.21.3` is TAKEN by the reverted walk-cost telemetry build, never reuse it.
+- **Branch:** `mv3-version` (release line) · current version `2026.12.29.1` (re-base on upstream Imagus Reborn `v2026.12.25` + 12.28 backports; see 2026-12-29 section; base release `v2026.12.27.1`) — `2026.9.21.3` is TAKEN by the reverted walk-cost telemetry build, never reuse it.
+- **Released 2026-12-29: `v2026.12.29.1`.** Patch for issue #29: direct whole-album save and lazy/gallery resolver now pick the `#` HD rendition via `_mdPickVariant(cands, true)` (same as mass download) and pass the other rendition(s) as `downloadMass` fallback candidates; proven Gallery grid URLs still win. Ported upstream 2026.12.28 final fixes (`8c592e4`/`8950123`): cursor-hint blinking/option/animation fixes, `PVI.TRG?.IMGS_SVG` guard, opaque `data:`/`blob:`/`about:` grants (with host:port rule guard), and `grantUrlAdd` dedup by op+url. Owner-verified in system Chrome; all static gates + CFT smoke green.
 - **2026-12-27 re-base outcome:** upstream 12.25 (keybindings registry/editor, icon toolbar, Sieve UI, async transform, cursor hints, theme) + our overlay. Added `mass.downloadAll` (`Ctrl+Q`) and `save.saveAlbum` (`Ctrl+Shift+S`, `popup && album`) in `common/keybindings.js`, legacy `keys.downloadAll → keybindings` migration, toolbar `D`/`savealbum` + default `XSDOCFTIG#RP` (history migration), separate Options **Mass Download** tab (`#mass_sec`), shared album-save core `_mdSaveAlbumItems`/`PVI.saveAlbum` (#27), and kept F-03 closed shadow via `PVI.ROOT_SHADOW` + `eventTarget()`. Acceptance fixes (2026-12-26/27): mod icons restored, userScripts notice compact + hides on success, `processLNG` clears fallback text, range slider cursor fixed, `beforeunload` gated on `navigator.userActivation?.hasBeenActive`, `chrome.userScripts` getter read inside try (it throws without dev mode and used to escape as an unhandled rejection). All 24 static gates + `node --test test/keybindings.test.mjs` (20/20) green; CFT live green for album save/toolbar D, Gallery Save All/Selected, migrations, shortcuts remap/conflict/persistence, Options search/Reset(Ctrl)/save/export/import + legacy import, ru-RU labels, Sieve search/fullscreen/theme/resize-handle cursor, beforeunload, cancel + second scan. Not live: real e-hentai/RuTracker/YouTube pages (covered by executed unit locks), FF live UI clicks (BiDi limit; fresh FF profile has no JS errors).
 - **Released 2026-10-28: `v2026.10.28.1`.** Port of upstream v2026.9.14 / 9.27 / 10.22 / 10.25 (`archive/docs/UPSTREAM_927_PORT_PLAN_2026-10-22.md` §1–§9): full caption on hover (`#imagus-caption .side`), copy-caption button `T` + rebindable `keys.hz-copy`, `Ctrl+Space` play/pause and single-arrow album time-jump (`hz.singleArrowTimeJumpInAlbum`), `IMGS_src` instead of `PLAYER.src()` on video re-hover (#158), `textContent` in `injectCss`, SieveUI hotkeys fixed (`e.key === " "`, plus `Ctrl+Delete`), importer Clear button, `.imagus` root class, videojs `obj.merge`. P5 (grants/SPA model) declined, P6 (Turkish locale) postponed. Both trees byte-equal apart from the 3 canonical FF deltas.
 - **Released 2026-10-24: `v2026.10.24.1`.** Post-release audit fixes (session isolation in download queues, wall-clock failure delay pacing, media extensions with digits `.3gp`/`.3g2`/`.7z`, race guard in `mdAdoptIfAlreadyDownloaded`), restore-window multi-generation recovery, candidate chain reachability & own-candidate dedup, and transient interrupt retry. Annotated tag `v2026.10.24.1` on `mv3-version`.
@@ -2774,3 +2775,28 @@ full packet compare 0 diffs.
   `~/.ext-dev-loop/FEEDBACK-ext-dev-loop-2026-12-01.md`): missing network diagnostics in
   `probe.mjs`, system-profile comparison procedure caveats, programmatic userScripts grant APIs,
   and QUIC-vs-H2 lab skew.
+
+## 2026-12-29 — `v2026.12.29.1`: issue #29 album quality + upstream 12.28 backports
+
+- **#29 (our regression):** bundled `INSTAGRAM_html-p` returns `[['#1024', '640'], caption]`;
+  `_mdSaveAlbumItems` skipped `#` and saved the 640 rendition while Gallery Mode used the proven
+  `#` grid URL. Direct save, lazy page-link resolution and the Gallery lazy resolver now use the
+  existing `_mdPickVariant(cands, true)` (best rendition always, matching mass-download album /
+  lazy-page branches) and the other rendition(s) travel as `downloadMass` fallback `candidates`.
+  Proven Gallery grid cell URL still wins while the grid is open for that album. Updated
+  `ALBUM-SAVE` lock in `tools/md-unit-smoke.mjs` (both variant orders, page-link pair, fallback
+  candidates, no old `cands[i][0] !== '#'` loop) and re-synced `mass-download/content-block.js`.
+- **Upstream v2026.12.28 final state** (zip assets/`8c592e4`; note tag `v2026.12.28` still points
+  at older `300424e`): cursor-hint logic/animation/option fixes (`29bb0b4` + `8c592e4`),
+  `PVI.TRG?.IMGS_SVG` guard (`02f4172`), grants opaque schemes (`8950123`) with a guard so plain
+  `host:port` rules still parse as host rules, and `grantUrlAdd` dedup by `op + url`.
+  `test/grants.test.mjs` paths fixed to the overlay and new tests added (7/7).
+- **Verified:** all tools gates (`md-unit-smoke`, `md-marker-check`, `md-ff-delta`,
+  `keybindings-smoke`, `_chk_defaults`, `verify-album-mode`, `verify-phase1..5`), all
+  `scripts/verify-*.mjs`, `test/keybindings.test.mjs` 20/20, `test/grants.test.mjs` 7/7.
+  CFT `cft-md`: album save downloaded `hd1/hd2` regardless of pair order, `sd1/sd2` never hit,
+  404 HD fell back to `fallback-sd`; cursor hints hidden with options off, zoom hint present in
+  full zoom, wheel-off suppressed in full zoom; grants opaque/host:port checks true in SW.
+  Owner system Chrome smoke on 2026-12-29: #29 fixed, no errors.
+- **Not checked live:** Firefox UI clicks (BiDi limit); static FF delta/syntax still green.
+  Release built with `.unlazy/make-release.py` (file + directory entries, matching prior zips).
