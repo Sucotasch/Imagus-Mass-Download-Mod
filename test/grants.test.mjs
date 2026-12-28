@@ -3,16 +3,12 @@ import fs from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
-const grantsCode = fs.readFileSync(new URL("../src/common/grants.js", import.meta.url), "utf8");
-const serviceCode = fs.readFileSync(new URL("../src/background/service.js", import.meta.url), "utf8");
-const keybindingsCode = fs.readFileSync(new URL("../src/common/keybindings.js", import.meta.url), "utf8");
-const legacyKeysCode = fs.readFileSync(new URL("../src/common/keybindings-legacy.js", import.meta.url), "utf8");
-const defaults = JSON.parse(fs.readFileSync(new URL("../src/data/defaults.json", import.meta.url), "utf8"));
-const plain = value => JSON.parse(JSON.stringify(value));
+const grantsCode = fs.readFileSync(new URL("../src-mv3-overlay/common/grants.js", import.meta.url), "utf8");
+const serviceCode = fs.readFileSync(new URL("../src-mv3-overlay/background/service.js", import.meta.url), "utf8");
 
 const { Grants } = (() => {
     const context = vm.createContext({ URL, RegExp });
-    vm.runInContext(grantsCode, context, { filename: "src/common/grants.js" });
+    vm.runInContext(grantsCode, context, { filename: "src-mv3-overlay/common/grants.js" });
     return context;
 })();
 
@@ -41,6 +37,26 @@ test("grant rules can include an explicit scheme and path prefix", () => {
     const slashPathRule = { op: "!", url: "example.com/private/" };
     assert.equal(Grants.matches("https://example.com/private/a", slashPathRule), true);
     assert.equal(Grants.matches("https://example.com/private", slashPathRule), false);
+});
+
+test("grant rules support opaque and blob URL schemes", () => {
+    assert.equal(Grants.matches("data:text/plain,hello", { op: "!", url: "data:" }), true);
+    assert.equal(Grants.matches("data:text/plain,hello", { op: "!", url: "data:text/plain" }), true);
+    assert.equal(Grants.matches("data:text/html,hello", { op: "!", url: "data:text/plain" }), false);
+    assert.equal(Grants.matches("blob:https://example.com/1234", { op: "!", url: "blob:" }), true);
+    assert.equal(Grants.matches("blob:https://example.com/1234", { op: "!", url: "blob:https://example.com/" }), true);
+    assert.equal(Grants.matches("blob:https://other.example/1234", { op: "!", url: "blob:https://example.com/" }), false);
+    assert.equal(Grants.matches("about:blank", { op: "!", url: "about:" }), true);
+});
+
+test("plain host:port rules stay host rules", () => {
+    const local = { op: "!", url: "localhost:3000/" };
+    assert.equal(Grants.matches("http://localhost:3000/page", local), true);
+    assert.equal(Grants.matches("http://localhost:3001/page", local), false);
+
+    const withPort = { op: "!", url: "example.com:8080/api/" };
+    assert.equal(Grants.matches("https://example.com:8080/api/x", withPort), true);
+    assert.equal(Grants.matches("https://example.com:9090/api/x", withPort), false);
 });
 
 test("wildcards, regex rules, and malformed rules keep working safely", () => {
@@ -89,50 +105,84 @@ test("service worker grants block only matching hosts and preserve rule order", 
     assert.equal(context.grantsIsBlocked("https://www.example.com/public"), false);
 });
 
+test("grantUrlAdd skips duplicate rules but allows a different operator", async () => {
+    const context = await loadServiceWorker();
+    let writes = 0;
+    let deinitQueries = 0;
+    let stored = [{ op: "!", url: "https://example.com/image.jpg" }];
+
+    context.chrome.storage.local.get = async keys => ({
+        grantUrls: JSON.stringify(stored),
+    });
+    context.chrome.storage.local.set = async items => {
+        ++writes;
+        stored = JSON.parse(items.grantUrls);
+    };
+    context.chrome.tabs.query = async () => {
+        ++deinitQueries;
+        return [];
+    };
+
+    await context.grantUrlAdd("!:https://example.com/image.jpg");
+    assert.equal(writes, 0);
+    assert.equal(deinitQueries, 0);
+
+    await context.grantUrlAdd("!!:https://example.com/image.jpg");
+    assert.equal(writes, 1);
+    assert.deepEqual(stored.map(r => r.op).sort(), ["!", "!!"]);
+    assert.equal(deinitQueries, 1);
+
+    await context.grantUrlAdd("!!:https://example.com/image.jpg");
+    assert.equal(writes, 1);
+    assert.equal(deinitQueries, 1);
+
+    await context.grantUrlAdd("!!:^https://example\\.com/image");
+    assert.equal(writes, 2);
+    assert.equal(stored.length, 3);
+});
+
+// Loads the real grantsIsBlocked/grantUrlAdd functions from service.js with
+// only their worker dependencies stubbed (the full SW also loads the
+// mass-download modules in bg_wrapper.js).
 async function loadServiceWorker() {
-    const noop = () => {};
-    const event = { addListener: noop, removeListener: noop, hasListener: () => false };
+    const slice = (pattern) => {
+        const match = pattern.exec(serviceCode);
+        assert.ok(match, `service.js: missing ${pattern}`);
+        return match[0];
+    };
+    const grantsIsBlocked = slice(/function grantsIsBlocked\(url\) \{[\s\S]*?\n\}/);
+    const grantUrlAdd = slice(/async function grantUrlAdd\(str\) \{[\s\S]*?\n\}/);
     const chrome = {
-        runtime: {
-            getManifest: () => ({ name: "Imagus Reborn", version: "test" }),
-            getURL: path => `chrome-extension://test/${path}`,
-            getPlatformInfo: async () => ({ os: "linux" }),
-            onMessage: event, onMessageExternal: event, onUserScriptConnect: event, onUserScriptMessage: event,
-            onInstalled: event, onStartup: event, onConnect: event, onSuspend: event,
-            sendMessage: async () => ({}), openOptionsPage: async () => {},
-        },
         storage: {
             local: { get: async () => ({}), set: async () => {}, remove: async () => {} },
-            session: { get: async () => ({}), set: async () => {}, remove: async () => {} },
-            onChanged: event,
         },
-        tabs: {
-            onRemoved: event, onUpdated: event, onActivated: event,
-            query: async () => [], sendMessage: async () => {}, create: async () => ({}),
-            get: async () => ({ url: "https://example.com" }), update: async () => {},
-        },
-        action: { setTitle: noop, setBadgeText: noop, setBadgeBackgroundColor: noop, setBadgeTextColor: noop, onClicked: event },
-        contextMenus: { create: async () => {}, remove: async () => {}, onClicked: event },
-        i18n: { getMessage: key => key },
-        extension: {},
-        userScripts: { register: async () => {}, unregister: async () => {}, configureWorld: async () => {} },
-        alarms: { onAlarm: event, get: async () => null, create: async () => {} },
-        downloads: { onChanged: event, onDeterminingFilename: event, download: async () => {}, cancel: async () => {}, erase: async () => {} },
-        history: { addUrl: async () => {}, getVisits: async () => [] },
-        windows: { create: async () => ({}) },
+        tabs: { query: async () => [] },
     };
-    const context = vm.createContext({
-        chrome, console, URL, RegExp, navigator: { userAgent: "Chrome" },
-        setTimeout: () => 0, clearTimeout: noop, setInterval: () => 0, clearInterval: noop,
-        fetch: async () => ({
-            text: async () => JSON.stringify(defaults),
-            json: async () => plain(defaults),
-        }),
-    });
-    vm.runInContext(keybindingsCode, context, { filename: "src/common/keybindings.js" });
-    vm.runInContext(legacyKeysCode, context, { filename: "src/common/keybindings-legacy.js" });
-    vm.runInContext(grantsCode, context, { filename: "src/common/grants.js" });
-    vm.runInContext(serviceCode, context, { filename: "src/background/service.js" });
-    await new Promise(resolve => setImmediate(resolve));
+    const context = vm.createContext({ chrome, console, URL, RegExp, JSON });
+    vm.runInContext(grantsCode, context, { filename: "src-mv3-overlay/common/grants.js" });
+    vm.runInContext(`
+var cachedPrefs = {};
+var cfg = {
+    async get(key) {
+        const items = await chrome.storage.local.get(key);
+        const out = {};
+        for (const k in items) {
+            try {
+                if (!items[k]) throw new Error();
+                out[k] = JSON.parse(items[k]);
+            } catch { }
+        }
+        return out;
+    },
+    async set(items) {
+        for (const k in items) items[k] = JSON.stringify(items[k]);
+        await chrome.storage.local.set(items);
+    }
+};
+async function updatePrefs(prefs) { await cfg.set(prefs); }
+function deinitTabs() { chrome.tabs.query({}); }
+${grantsIsBlocked}
+${grantUrlAdd}
+`, context, { filename: "service-grants-slice" });
     return context;
 }

@@ -725,16 +725,14 @@
             // Stage 2 (resolver): the url may be a PAGE link (e-hentai
             // '/s/<imgkey>/<gid>-<n>' items) rather than a file. Resolve it
             // through the engine exactly like a mass-download thumbnail, then
-            // load the preferred candidate (non-'#' rendition first).
+            // load the best rendition (the same pick as mass download).
             var loadViaResolve = function (m) {
                 if (_mdIsDirectMedia(m.dataset.mdSrc)) { settle(m, false); return; }
                 _mdSerialized(function () { return _mdResolveCandidates(m.dataset.mdSrc); })
                     .then(function (cands) {
                         if (!m.isConnected || !cands) { settle(m, false); return; }
-                        var pick = null;
-                        for (var i = 0; i < cands.length; i++)
-                            if (cands[i][0] !== '#') { pick = cands[i]; break; }
-                        if (!pick) pick = cands[0];
+                        var pick = _mdPickVariant(cands, true);
+                        if (!pick) { settle(m, false); return; }
                         pick = pick.replace(/^#/, '');
                         if (pick.indexOf('&amp;') !== -1) pick = pick.replace(/&amp;/g, '&');
                         m.dataset.mdSrc = pick;
@@ -956,14 +954,12 @@
                         if (m2) cands.push(m2[1]);
                     }
                 }
-                // pick the candidate: proven cell url > first non-'#'
-                // rendition > first variant stripped of its '#' marker
+                // Pick like mass download's album branch: the best rendition
+                // always wins (hiRes is a display pref), the other rendition(s)
+                // travel as fallback candidates so a failing '#original' can
+                // still fall back to the normal URL.
                 var pick = cellUrl || null;
-                if (!pick && cands) {
-                    for (var ci = 0; ci < cands.length; ci++)
-                        if (cands[ci][0] !== '#') { pick = cands[ci]; break; }
-                    if (!pick && cands.length) pick = cands[0];
-                }
+                if (!pick && cands) pick = _mdPickVariant(cands, true);
                 if (!pick) {
                     // BG-2: no working preview and no resolvable candidate - a
                     // genuine death (was a silent return, invisible in the
@@ -980,7 +976,15 @@
                 var key = _normalizeUrlKey(url);
                 if (key && seen.has(key)) return;
                 if (key) seen.add(key);
-                if (_mdIsDirectMedia(url) || (gridOpen && cellUrl && mdByCell[String(i)])) batch.push({ url: url, isHd: isHd });
+                var fallbacks = null;
+                if (!cellUrl && cands && cands.length > 1) {
+                    fallbacks = cands
+                        .filter(function (u) { return typeof u === 'string' && u && u !== pick; })
+                        .map(function (u) { return { url: _resolveUrl(u.replace(/^#/, '')), isHd: u.charAt(0) === '#' }; })
+                        .filter(function (c) { return /^(?:https?:)?\/\//i.test(c.url); });
+                    if (!fallbacks.length) fallbacks = null;
+                }
+                if (_mdIsDirectMedia(url) || (gridOpen && cellUrl && mdByCell[String(i)])) batch.push({ url: url, isHd: isHd, candidates: fallbacks });
                 else links.push(url);   // page-link without a working preview:
                                         // needs one engine resolution pass
             };
@@ -1041,13 +1045,14 @@
                 if (reports.length > 0) reportSkipped(afterReports);
                 else afterReports();
             };
-            var sendMass = function (url, isHd) {
+            var sendMass = function (url, isHd, candidates) {
                 queuedCount++;
                 Port.send({
                     cmd: 'downloadMass',
                     url: url,
                     referer: window.location.href,
                     isHd: !!isHd,
+                    candidates: candidates || undefined,
                     elementInfo: { tag: tag, src: '' },
                     pageDomain: mdTopDomain(window.location.href),
                     linkDomain: '',
@@ -1058,7 +1063,7 @@
             // Part 1 - ready urls, chunked exactly like d337b12.
             (function sendChunk(from) {
                 var end = Math.min(from + CHUNK, batch.length);
-                for (var i = from; i < end; i++) sendMass(batch[i].url, batch[i].isHd);
+                for (var i = from; i < end; i++) sendMass(batch[i].url, batch[i].isHd, batch[i].candidates);
                 if (end < batch.length) setTimeout(function () { sendChunk(end); }, 10);
                 else if (batch.length > 0) finish(); // empty batch owns no part
             })(0);
@@ -1073,12 +1078,18 @@
                         nextIdx++;
                         _mdSerialized(function () { return _mdResolveCandidates(probe); })
                             .then(function (cands) {
-                                var pick = null;
-                                if (cands) for (var ci = 0; ci < cands.length; ci++)
-                                    if (cands[ci][0] !== '#') { pick = cands[ci]; break; }
-                                if (!pick && cands && cands.length) pick = cands[0];
-                                if (pick) sendMass(_resolveUrl(pick.replace(/^#/, '')), pick.charAt(0) === '#');
-                                else { unresolved++; unresolvedUrls.push(probe); }
+                                var pick = _mdPickVariant(cands, true);
+                                if (pick) {
+                                    var fallbacks = null;
+                                    if (cands.length > 1) {
+                                        fallbacks = cands
+                                            .filter(function (u) { return typeof u === 'string' && u && u !== pick; })
+                                            .map(function (u) { return { url: _resolveUrl(u.replace(/^#/, '')), isHd: u.charAt(0) === '#' }; })
+                                            .filter(function (c) { return /^(?:https?:)?\/\//i.test(c.url); });
+                                        if (!fallbacks.length) fallbacks = null;
+                                    }
+                                    sendMass(_resolveUrl(pick.replace(/^#/, '')), pick.charAt(0) === '#', fallbacks);
+                                } else { unresolved++; unresolvedUrls.push(probe); }
                             })
                             .catch(function () { unresolved++; unresolvedUrls.push(probe); });
                     })(links[nextIdx]);

@@ -899,16 +899,14 @@
             // Stage 2 (resolver): the url may be a PAGE link (e-hentai
             // '/s/<imgkey>/<gid>-<n>' items) rather than a file. Resolve it
             // through the engine exactly like a mass-download thumbnail, then
-            // load the preferred candidate (non-'#' rendition first).
+            // load the best rendition (the same pick as mass download).
             var loadViaResolve = function (m) {
                 if (_mdIsDirectMedia(m.dataset.mdSrc)) { settle(m, false); return; }
                 _mdSerialized(function () { return _mdResolveCandidates(m.dataset.mdSrc); })
                     .then(function (cands) {
                         if (!m.isConnected || !cands) { settle(m, false); return; }
-                        var pick = null;
-                        for (var i = 0; i < cands.length; i++)
-                            if (cands[i][0] !== '#') { pick = cands[i]; break; }
-                        if (!pick) pick = cands[0];
+                        var pick = _mdPickVariant(cands, true);
+                        if (!pick) { settle(m, false); return; }
                         pick = pick.replace(/^#/, '');
                         if (pick.indexOf('&amp;') !== -1) pick = pick.replace(/&amp;/g, '&');
                         m.dataset.mdSrc = pick;
@@ -1130,14 +1128,12 @@
                         if (m2) cands.push(m2[1]);
                     }
                 }
-                // pick the candidate: proven cell url > first non-'#'
-                // rendition > first variant stripped of its '#' marker
+                // Pick like mass download's album branch: the best rendition
+                // always wins (hiRes is a display pref), the other rendition(s)
+                // travel as fallback candidates so a failing '#original' can
+                // still fall back to the normal URL.
                 var pick = cellUrl || null;
-                if (!pick && cands) {
-                    for (var ci = 0; ci < cands.length; ci++)
-                        if (cands[ci][0] !== '#') { pick = cands[ci]; break; }
-                    if (!pick && cands.length) pick = cands[0];
-                }
+                if (!pick && cands) pick = _mdPickVariant(cands, true);
                 if (!pick) {
                     // BG-2: no working preview and no resolvable candidate - a
                     // genuine death (was a silent return, invisible in the
@@ -1154,7 +1150,15 @@
                 var key = _normalizeUrlKey(url);
                 if (key && seen.has(key)) return;
                 if (key) seen.add(key);
-                if (_mdIsDirectMedia(url) || (gridOpen && cellUrl && mdByCell[String(i)])) batch.push({ url: url, isHd: isHd });
+                var fallbacks = null;
+                if (!cellUrl && cands && cands.length > 1) {
+                    fallbacks = cands
+                        .filter(function (u) { return typeof u === 'string' && u && u !== pick; })
+                        .map(function (u) { return { url: _resolveUrl(u.replace(/^#/, '')), isHd: u.charAt(0) === '#' }; })
+                        .filter(function (c) { return /^(?:https?:)?\/\//i.test(c.url); });
+                    if (!fallbacks.length) fallbacks = null;
+                }
+                if (_mdIsDirectMedia(url) || (gridOpen && cellUrl && mdByCell[String(i)])) batch.push({ url: url, isHd: isHd, candidates: fallbacks });
                 else links.push(url);   // page-link without a working preview:
                                         // needs one engine resolution pass
             };
@@ -1215,13 +1219,14 @@
                 if (reports.length > 0) reportSkipped(afterReports);
                 else afterReports();
             };
-            var sendMass = function (url, isHd) {
+            var sendMass = function (url, isHd, candidates) {
                 queuedCount++;
                 Port.send({
                     cmd: 'downloadMass',
                     url: url,
                     referer: window.location.href,
                     isHd: !!isHd,
+                    candidates: candidates || undefined,
                     elementInfo: { tag: tag, src: '' },
                     pageDomain: mdTopDomain(window.location.href),
                     linkDomain: '',
@@ -1232,7 +1237,7 @@
             // Part 1 - ready urls, chunked exactly like d337b12.
             (function sendChunk(from) {
                 var end = Math.min(from + CHUNK, batch.length);
-                for (var i = from; i < end; i++) sendMass(batch[i].url, batch[i].isHd);
+                for (var i = from; i < end; i++) sendMass(batch[i].url, batch[i].isHd, batch[i].candidates);
                 if (end < batch.length) setTimeout(function () { sendChunk(end); }, 10);
                 else if (batch.length > 0) finish(); // empty batch owns no part
             })(0);
@@ -1247,12 +1252,18 @@
                         nextIdx++;
                         _mdSerialized(function () { return _mdResolveCandidates(probe); })
                             .then(function (cands) {
-                                var pick = null;
-                                if (cands) for (var ci = 0; ci < cands.length; ci++)
-                                    if (cands[ci][0] !== '#') { pick = cands[ci]; break; }
-                                if (!pick && cands && cands.length) pick = cands[0];
-                                if (pick) sendMass(_resolveUrl(pick.replace(/^#/, '')), pick.charAt(0) === '#');
-                                else { unresolved++; unresolvedUrls.push(probe); }
+                                var pick = _mdPickVariant(cands, true);
+                                if (pick) {
+                                    var fallbacks = null;
+                                    if (cands.length > 1) {
+                                        fallbacks = cands
+                                            .filter(function (u) { return typeof u === 'string' && u && u !== pick; })
+                                            .map(function (u) { return { url: _resolveUrl(u.replace(/^#/, '')), isHd: u.charAt(0) === '#' }; })
+                                            .filter(function (c) { return /^(?:https?:)?\/\//i.test(c.url); });
+                                        if (!fallbacks.length) fallbacks = null;
+                                    }
+                                    sendMass(_resolveUrl(pick.replace(/^#/, '')), pick.charAt(0) === '#', fallbacks);
+                                } else { unresolved++; unresolvedUrls.push(probe); }
                             })
                             .catch(function () { unresolved++; unresolvedUrls.push(probe); });
                     })(links[nextIdx]);
@@ -2886,6 +2897,7 @@
                 "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOng9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHZpZXdCb3g9IjAgMCAxMDAgMTAwIiBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJ4TWluWU1pbiBub25lIj48Zz48cGF0aCBpZD0icCIgZD0iTTMzIDQyYTEgMSAwIDAgMSA1NS0yMCAzNiAzNiAwIDAgMC01NSAyMCIvPjx1c2UgeDpocmVmPSIjcCIgdHJhbnNmb3JtPSJyb3RhdGUoNzIgNTAgNTApIi8+PHVzZSB4OmhyZWY9IiNwIiB0cmFuc2Zvcm09InJvdGF0ZSgxNDQgNTAgNTApIi8+PHVzZSB4OmhyZWY9IiNwIiB0cmFuc2Zvcm09InJvdGF0ZSgyMTYgNTAgNTApIi8+PHVzZSB4OmhyZWY9IiNwIiB0cmFuc2Zvcm09InJvdGF0ZSgyODggNTAgNTApIi8+PGFuaW1hdGVUcmFuc2Zvcm0gYXR0cmlidXRlTmFtZT0idHJhbnNmb3JtIiB0eXBlPSJyb3RhdGUiIHZhbHVlcz0iMzYwIDUwIDUwOzAgNTAgNTAiIGR1cj0iMS44cyIgcmVwZWF0Q291bnQ9ImluZGVmaW5pdGUiLz48L2c+PC9zdmc+";
 
             PVI.CUR.id = "imagus-cursor";
+            PVI.CUR.style.setProperty("--imagus-hover-duration", `${cfg.hz.delay}ms`);
 
             PVI.IMG.alt = "";
             PVI.IMG.id = "imagus-img";
@@ -4101,7 +4113,7 @@
 
             if ((msg === undefined && PVI.state === 4) || msg === true) {
                 msg = false;
-                if (PVI.TRG.IMGS_SVG) {
+                if (PVI.TRG?.IMGS_SVG) {
                     h = PVI.stack[PVI.IMG.src];
                     w = h[0];
                     h = h[1];
@@ -5442,10 +5454,9 @@
         },
 
         setCursorHint: function (e, target, state) {
-            const cursorHintsEnabled = state === "zoom" ? cfg?.hz?.cursorHintsOnHovered : cfg?.hz?.cursorHints;
+            const cursorHintsEnabled = cfg?.hz?.cursorHintsOnHovered || cfg?.hz?.cursorHints;
             if (!cursorHintsEnabled || e === false || target?.nodeName === 'IFRAME') {
                 PVI.CUR?.classList.remove("show");
-                if (PVI.CUR) PVI.CUR.textContent = "";
                 return;
             }
             PVI.create();
@@ -5460,28 +5471,28 @@
 
             e = e?.type ? e : PVI.lastEvent;
             target ||= getElementFromPoint(x, y) || e?.target;
-            const isTrgHover = state === "zoom" || (!PVI.fullZm && PVI.lastTRGStyle.cursor !== null);
+            const isTrgHover = state === "hover" || (!PVI.fullZm && PVI.lastTRGStyle.cursor !== null);
             if (!isTrgHover && PVI.state < 4 || target && win.getComputedStyle(target)?.cursor === "none") {
                 PVI.CUR.classList.remove("show");
                 return;
             }
 
             if (isTrgHover && PVI.state < 4) {
-                PVI.CUR.classList.remove("scroll", "scroll-h", "zoom", "hover", "key");
+                if (!cfg?.hz?.cursorHintsOnHovered) return;
+                PVI.CUR.classList.remove("show", "scroll", "scroll-h", "zoom", "hover", "key", "mouse");
                 if (cfg.hz.actTrigger === "m2" && !isDisabled()) {
                     PVI.CUR.classList.add("mouse", "show");
+                } else if (["shift", "ctrl", "alt"].includes(cfg.hz.actTrigger) && !isDisabled()) {
+                    PVI.CUR.dataset.content = cfg.hz.actTrigger;
+                    PVI.CUR.classList.add("key", "show");
+                } else if (!PVI.CUR.classList.contains("hover") && cfg.hz.delay >= 300) {
+                    PVI.CUR.classList.add("hover", "show");
                 } else {
-                    PVI.CUR.classList.remove("mouse");
-                    if (["shift", "ctrl", "alt"].includes(cfg.hz.actTrigger) && !isDisabled()) {
-                        PVI.CUR.dataset.content = cfg.hz.actTrigger[0].toUpperCase() + cfg.hz.actTrigger.slice(1);
-                        PVI.CUR.classList.add("key", "show");
-                    } else if (!PVI.CUR.classList.contains("hover")) {
-                        PVI.CUR.style.setProperty("--imagus-hover-duration", `${Math.max(cfg.hz.delay || 300, 50)}ms`);
-                        PVI.CUR.classList.add("hover");
-                    }
-                    if (!PVI.CUR.classList.contains("key")) PVI.CUR.classList.add("show");
+                    PVI.CUR.classList.remove("show");
+                    return;
                 }
             } else {
+                if (!cfg?.hz?.cursorHints) return;
                 const scroll = PVI.shouldScroll(e, target);
                 if (scroll === 0 && !PVI.fullZm) return;
                 const isControlBar = target?.closest?.(".imagus-sidebar, .vjs-control-bar") && !target?.closest?.(".vjs-progress-control, .vjs-volume-panel");
@@ -5496,6 +5507,7 @@
                     PVI.CUR.classList.toggle("show", scroll > 0 || !!PVI.fullZm);
                 } else {
                     PVI.CUR.classList.remove("show");
+                    return;
                 }
             }
 
@@ -5763,7 +5775,7 @@
                     if (cfg.hz.markOnHovered === "cr" || cfg.hz.markOnHovered === "both") {
                         PVI.lastTRGStyle.cursor = trg.style.cursor;
                         if (cfg.hz.cursorHintsOnHovered) {
-                            PVI.setCursorHint(e, null, "zoom");
+                            PVI.setCursorHint(e, null, "hover");
                         } else {
                             trg.style.cursor = "zoom-in";
                         }

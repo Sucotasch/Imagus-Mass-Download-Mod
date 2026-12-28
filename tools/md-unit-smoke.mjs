@@ -6638,12 +6638,20 @@ for (const tree of ['src-mv3-overlay', 'src-mv3-overlay-firefox']) {
         `CURSOR-HINTS: ${tree} - the cursor hint element must be created in the shadow root`);
     assert.ok(/setCursorHint: function \(e, target, state\)/.test(contentSrc)
         && /PVI\.setCursorHint\(e, target\)/.test(contentSrc)
-        && /PVI\.setCursorHint\(e, null, "zoom"\)/.test(contentSrc),
-        `CURSOR-HINTS: ${tree} - full-zoom and hover hints must be wired`);
+        && /PVI\.setCursorHint\(e, null, "hover"\)/.test(contentSrc)
+        && /cursorHintsOnHovered \|\| cfg\?\.hz\?\.cursorHints/.test(contentSrc)
+        && /if \(!cfg\?\.hz\?\.cursorHintsOnHovered\) return;/.test(contentSrc)
+        && /if \(!cfg\?\.hz\?\.cursorHints\) return;/.test(contentSrc)
+        && /PVI\.CUR\.style\.setProperty\("--imagus-hover-duration"/.test(contentSrc),
+        `CURSOR-HINTS: ${tree} - full-zoom, hover and option-gated hints must be wired`);
+    assert.ok(/if \(PVI\.TRG\?\.IMGS_SVG\) \{/.test(contentSrc),
+        `CURSOR-HINTS: ${tree} - show() must guard a missing target before reading IMGS_SVG`);
     const css = readNorm(tree, 'content/styles.css');
     assert.ok(/#imagus-cursor\s*\{/.test(css)
         && /#imagus-cursor\.show/.test(css)
-        && /#imagus-popup\.dragging ~ #imagus-cursor/.test(css),
+        && /#imagus-popup\.dragging ~ #imagus-cursor/.test(css)
+        && /100% \{ rotate: -360deg; \}/.test(css)
+        && /text-transform: capitalize;/.test(css),
         `CURSOR-HINTS: ${tree} - cursor hint styles must be present`);
     const en = JSON.parse(readNorm(tree, '_locales/en/messages.json'));
     assert.ok(en.HZ_CURSORHINTS && en.HZ_CURSORHINTS.message,
@@ -6709,6 +6717,7 @@ const _resolveUrl = function (u) { try { return new URL(u, 'https://page.test/')
 const mdTopDomain = function () { return 'example.test'; };
 const CHUNK = 25;
 const _ = function (s) { return s; };
+${cutVarFn(content, '_mdPickVariant')}
 ${seg}
 return { PVI, saveAlbum: PVI.saveAlbum, core: _mdSaveAlbumItems, isSaving: () => saving, setAlbumRef: v => { albumRef = v; } };
 `);
@@ -6724,7 +6733,7 @@ return { PVI, saveAlbum: PVI.saveAlbum, core: _mdSaveAlbumItems, isSaving: () =>
         assert.ok(/"save\.saveAlbum": function \(e\) \{\s*if \(!PVI\.saveAlbum\) return false;\s*return PVI\.saveAlbum\(\) === false \? false : undefined;\s*\}/.test(content),
             `ALBUM-SAVE: ${tree} - save.saveAlbum action handler`);
 
-        // Direct save: dedup, non-# preferred, direct/page-link handling, # tags skipped.
+        // Direct save: dedup, best rendition + fallback candidates, direct/page-link handling, empty item[0] skipped.
         const list = [
             1,
             ['https://cdn.test/a.jpg', 'a'],
@@ -6742,14 +6751,50 @@ return { PVI, saveAlbum: PVI.saveAlbum, core: _mdSaveAlbumItems, isSaving: () =>
         assert.strictEqual(h.api.isSaving(), false, `ALBUM-SAVE: ${tree} - saving lock released after status`);
         const downloads = h.sent.filter(m => m.cmd === 'downloadMass');
         assert.deepStrictEqual(downloads.map(m => m.url).sort(), [
-            'https://cdn.test/a.jpg', 'https://cdn.test/resolved.jpg', 'https://cdn.test/sd.jpg', 'https://cdn.test/x.jpg',
-        ].sort(), `ALBUM-SAVE: ${tree} - picks first non-# variant, resolves page links, skips empty item[0]`);
+            'https://cdn.test/a.jpg', 'https://cdn.test/hd.jpg', 'https://cdn.test/resolved.jpg', 'https://cdn.test/x.jpg',
+        ].sort(), `ALBUM-SAVE: ${tree} - picks best rendition, resolves page links, skips empty item[0]`);
+        const hdDownload = downloads.find(m => m.url === 'https://cdn.test/hd.jpg');
+        assert.strictEqual(hdDownload && hdDownload.isHd, true, `ALBUM-SAVE: ${tree} - # HD rendition keeps isHd`);
+        assert.deepStrictEqual(hdDownload && hdDownload.candidates,
+            [{ url: 'https://cdn.test/sd.jpg', isHd: false }], `ALBUM-SAVE: ${tree} - other rendition travels as fallback candidate`);
+        const xDownload = downloads.find(m => m.url === 'https://cdn.test/x.jpg');
+        assert.deepStrictEqual(xDownload && xDownload.candidates,
+            [{ url: 'https://cdn.test/y.jpg', isHd: false }], `ALBUM-SAVE: ${tree} - non-# pair keeps its fallback candidate`);
+        assert.ok(content.match(/_mdPickVariant\(cands, true\)/g)?.length >= 3
+            && !/cands\[[^\]]+\]\[0\] !== '#'/.test(content),
+            `ALBUM-SAVE: ${tree} - every album candidate pick (direct/lazy/gallery) uses _mdPickVariant`);
         assert.ok(downloads.every(m => m.elementInfo && m.elementInfo.tag === 'album'), `ALBUM-SAVE: ${tree} - elementInfo.tag album`);
         assert.ok(downloads.every(m => m.pageDomain === 'example.test' && m.fileDomain === 'example.test'), `ALBUM-SAVE: ${tree} - domains filled`);
         const open = h.sent.find(m => m.cmd === 'openDownloadProgress');
         assert.ok(open, `ALBUM-SAVE: ${tree} - progress session opened for standalone save`);
         const done = h.sent.find(m => m.cmd === 'updateStatus' && m.done === true);
         assert.ok(done && done.status === 'Album save: 4 item(s) queued.', `ALBUM-SAVE: ${tree} - status Album save: N queued`);
+
+        // Reversed variant order still takes the # HD rendition, not the first element.
+        const hr = makeSaveHarness(tree);
+        hr.PVI.stack.alb = [1, [['https://cdn.test/sd2.jpg', '#https://cdn.test/hd2.jpg'], 'rev']];
+        assert.strictEqual(hr.api.saveAlbum(), true, `ALBUM-SAVE: ${tree} - reversed pair save starts`);
+        await flush();
+        const rd = hr.sent.filter(m => m.cmd === 'downloadMass');
+        assert.deepStrictEqual(rd.map(m => m.url), ['https://cdn.test/hd2.jpg'],
+            `ALBUM-SAVE: ${tree} - reversed pair picks the # rendition`);
+        assert.strictEqual(rd[0] && rd[0].isHd, true, `ALBUM-SAVE: ${tree} - reversed pair marks isHd`);
+        assert.deepStrictEqual(rd[0] && rd[0].candidates,
+            [{ url: 'https://cdn.test/sd2.jpg', isHd: false }], `ALBUM-SAVE: ${tree} - reversed pair fallback candidate`);
+
+        // A lazy page-link resolved to a variant pair also takes the best rendition + fallback.
+        const hp = makeSaveHarness(tree, {
+            resolveCandidates: async () => ['https://cdn.test/page-sd.jpg', '#https://cdn.test/page-hd.jpg'],
+        });
+        hp.PVI.stack.alb = [1, ['https://site.test/gallery-page', 'p']];
+        assert.strictEqual(hp.api.saveAlbum(), true, `ALBUM-SAVE: ${tree} - page-link save starts`);
+        await flush();
+        const pd = hp.sent.filter(m => m.cmd === 'downloadMass');
+        assert.deepStrictEqual(pd.map(m => m.url), ['https://cdn.test/page-hd.jpg'],
+            `ALBUM-SAVE: ${tree} - resolved page link picks the # rendition`);
+        assert.strictEqual(pd[0] && pd[0].isHd, true, `ALBUM-SAVE: ${tree} - resolved page link marks isHd`);
+        assert.deepStrictEqual(pd[0] && pd[0].candidates,
+            [{ url: 'https://cdn.test/page-sd.jpg', isHd: false }], `ALBUM-SAVE: ${tree} - resolved page link fallback candidate`);
 
         // No active popup / album / too-short stack / no valid targets -> false, no toast.
         for (const mut of [

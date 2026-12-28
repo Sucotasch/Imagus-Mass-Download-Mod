@@ -14,10 +14,20 @@ var Grants = (() => {
     }
 
     function parseRule(rule) {
-        if (/^[a-z][a-z0-9+.-]*:\/\//i.test(rule)) {
+        // Opaque schemes (`data:`, `blob:`, `about:`, …) have a single colon,
+        // but a plain host:port rule (`example.com:8080/…`) must stay a host
+        // rule instead of being parsed as a scheme.
+        if (/^[a-z][a-z0-9+.-]*:\/\//i.test(rule)
+            || /^[a-z][a-z0-9+.-]*:(?!\d+(?:[/?#]|$))/i.test(rule)) {
             return { url: parseUrl(rule), explicitProtocol: true };
         }
         return { url: parseUrl("https://" + rule), explicitProtocol: false };
+    }
+
+    function opaqueMatches(target, rule) {
+        if (target.protocol !== rule.protocol) return false;
+        if (rule.href === rule.protocol) return true;
+        return target.href === rule.href || target.href.startsWith(rule.href);
     }
 
     function pathMatches(target, rule) {
@@ -45,10 +55,14 @@ var Grants = (() => {
         }
         if (typeof rule !== "string" || !rule) return false;
 
-        const target = parseUrl(url);
+        const target = parseRule(url).url;
         const parsed = parseRule(rule);
         const ruleUrl = parsed.url;
-        if (!target || !ruleUrl?.hostname) return false;
+        if (!target || !ruleUrl) return false;
+        if (!target.hostname || !ruleUrl.hostname) {
+            if (!target.hostname && !ruleUrl.hostname) return opaqueMatches(target, ruleUrl);
+            return false;
+        }
         if (parsed.explicitProtocol && target.protocol !== ruleUrl.protocol) return false;
         if (target.port !== ruleUrl.port) return false;
         if (target.hostname !== ruleUrl.hostname && !target.hostname.endsWith("." + ruleUrl.hostname)) return false;
